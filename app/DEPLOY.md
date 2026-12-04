@@ -1,32 +1,24 @@
-# デプロイ手順
+# デプロイ
 
-## 環境と Worker
+`app/wrangler.json` の `dev` は `c0mpiled15-dev`、`submission` は `c0mpiled15-submission` に対応します。Worker 名を変更する場合は Terraform の管理設定とも整合させてください。
 
-`app/wrangler.json` の `name` と `env` で Worker を分けます。`dev` は `c0mpiled15-dev`、`submission` は `c0mpiled15-submission` です。Worker 名を変える場合は `name` または各環境の `name` を変更し、Terraform の管理設定とも整合させてください。公開 URL はデプロイ時に表示されます。
+## 手元から
 
-Cloudflare Vite plugin はビルド時の `CLOUDFLARE_ENV` を使います。環境を変更するときは必ずビルドし直してください。`vars` や bindings は環境ごとに設定します。
-
-## 手元からデプロイ
-
-Node.js 22 と npm、Cloudflare の認証を用意し、リポジトリのルートから実行します。
+リポジトリのルートから実行します。環境を切り替えるときはビルドし直してください。
 
 ```sh
 cd app
-npm ci
-npm run typecheck
 CLOUDFLARE_ENV=dev npm run build
 CLOUDFLARE_ENV=dev npm run deploy
 ```
 
-提出用には両方の `dev` を `submission` に変更します。表示された URL へ `curl -sI URL` と `curl -s URL` でアクセスし、HTTP 200 とページ内容を確認します。
+提出用は両方の `dev` を `submission` に変更します。表示された URL に `curl -sI URL` と `curl -s URL` でアクセスし、HTTP 200 とページ内容を確認します。
 
-## GitHub Actions の切り替え
+## GitHub Actions
 
-`.github/workflows/deploy.yml` は `main` への `app/` の変更を検出し、選択した環境をビルドしてデプロイします。手動実行もできます。変数が未設定の間はデプロイを実行しません。
+`.github/workflows/deploy.yml` は `main` に push された `app/` の変更をデプロイします。手動実行もできます。設定先のリポジトリで次を登録してください。
 
-1. デプロイ元のリポジトリに `app/` と `.github/workflows/deploy.yml` を置きます。
-2. そのリポジトリの Settings → Secrets and variables → Actions で、Secrets に `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を登録します。API トークンには対象アカウントの Workers 編集権限を付けます。
-3. 同じ画面の Variables に `CLOUDFLARE_ENV` を登録します。private 側では `dev`、提出用では `submission` にします。Worker 名は `app/wrangler.json` で設定します。
-4. `app/` の変更を `main` に push するか、Actions から Deploy Worker を手動実行します。実行ログに表示された URL の HTTP 応答とページ内容を確認します。
+- Secrets: `CLOUDFLARE_API_TOKEN`（対象アカウントの Workers 編集権限）、`CLOUDFLARE_ACCOUNT_ID`
+- Variable: `CLOUDFLARE_ENV`。private 側は `dev`、提出用は `submission`
 
-提出用へ切り替える際は、private 側の自動デプロイを止めるなら private 側の `CLOUDFLARE_ENV` 変数を削除します。提出用リポジトリには改めて secrets と変数を登録します。リポジトリ名の変更は workflow の編集を必要としません。
+変数が未設定の場合はデプロイをスキップします。提出用リポジトリに `app/` と `.github/workflows/deploy.yml` を置き、secrets と変数を登録してください。private 側の自動デプロイを止める場合は、そのリポジトリの `CLOUDFLARE_ENV` を削除します。Worker 名は `app/wrangler.json` で変更します。
