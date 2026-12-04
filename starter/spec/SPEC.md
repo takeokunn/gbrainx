@@ -1,16 +1,16 @@
-# Product spec (the factory's only input)
+# プロダクトの仕様（工場が受け取る唯一の入力）
 
-## User and problem
-- Who: <e.g. a city hall clerk who checks building-permit applications>
-- Pain today: <one measurable sentence, e.g. "each application takes 40 minutes to check">
+## 利用者と課題
+- 誰が: <例: 建築確認の申請を審査する市役所の職員>
+- いま困っていること: <測れる 1 文。例: 「1 件の申請の審査に 40 分かかる」>
 
-## Behaviour
-1. <input> -> <expected output>
+## 振る舞い
+1. <入力> -> <期待する出力>
 2. ...
 
-## Acceptance (public; the builder sees these)
-- `npm test` passes.
-- <observable check>
+## 受け入れ条件（公開。builder も見る）
+- `npm test` が通る。
+- <外から確かめられる条件>
 
-## Out of scope
-- <what the factory must not build>
+## 範囲外
+- <工場が作ってはいけないもの>

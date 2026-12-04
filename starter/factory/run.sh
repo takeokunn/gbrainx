@@ -20,8 +20,10 @@ log() { # stage status detail
   printf '[%s] %-8s %s\n' "$(date +%T)" "$1" "$2"
 }
 
-agent() { # mode prompt  (runs inside app/)
-  (cd "$APP" && claude -p "$2" --permission-mode "$1" \
+agent() { # mode prompt
+  # Runs from the repo root so .claude/settings.json and .claude/hooks apply. FACTORY_ROLE=builder makes
+  # .claude/hooks/guard.sh confine edits to app/ and block push and deploy.
+  (cd "$ROOT" && FACTORY_ROLE=builder claude -p "$2" --permission-mode "$1" \
     --max-budget-usd "$BUDGET_USD" --output-format json) | jq -r '.result'
 }
 
@@ -52,7 +54,7 @@ log plan ok "$plan"
 
 feedback=""
 for round in $(seq 1 "$MAX_ROUNDS"); do
-  agent acceptEdits "Implement the spec in this directory. Write unit tests and make \`npm test\` pass.
+  agent acceptEdits "Implement the spec in app/ (edit nothing outside app/). Write unit tests and make \`npm --prefix app test\` pass (use \`npm --prefix app install\` for dependencies).
 Spec:
 $(cat "$SPEC")
 Plan:
@@ -73,7 +75,7 @@ $feedback}" >/dev/null
   fi
 done
 
-review="$(agent plan "Review this codebase for security issues and spec violations. List findings by severity; say NONE if there are none.")"
+review="$(agent plan "Review app/ for security issues and spec violations. List findings by severity; say NONE if there are none.")"
 log review ok "$review"
 
 if [ -x "$ROOT/factory/deploy.sh" ]; then
