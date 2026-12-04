@@ -1,0 +1,51 @@
+{
+  "event": {
+    "name": "c0mpiled-15: SanFransokyo #3",
+    "date": "2026-12-05",
+    "timezone": "Asia/Tokyo",
+    "language": "English"
+  },
+  "times": {
+    "doors": "12:00",
+    "g1_lock": "12:30",
+    "opening": "14:30",
+    "scenarios_done": "14:30",
+    "factory_loop": "16:00",
+    "script_ready": "17:30",
+    "freeze": "18:30",
+    "publish": "18:45",
+    "public_deploy": "19:00",
+    "url_lock": "19:15",
+    "video_uploaded": "19:20",
+    "submit_open": "19:30",
+    "fallback_deadline": "20:00",
+    "submit_close": "20:30"
+  },
+  "submission": {
+    "video_seconds": 90,
+    "github_url_required": true,
+    "repo_must_be_public": "unconfirmed",
+    "video_host": "unconfirmed",
+    "judging_criteria": "unconfirmed",
+    "special_prizes": "unconfirmed"
+  },
+  "team": {
+    "factory_owner": "unset",
+    "product_owner": "unset",
+    "presenter": "unset"
+  },
+  "product": {
+    "rfs": "unset",
+    "user": "unset",
+    "problem": "unset",
+    "first_customer": "unset"
+  },
+  "budget": {
+    "usd_per_stage": 2,
+    "max_rounds": 3
+  },
+  "deploy": {
+    "doc": "app/DEPLOY.md",
+    "command": "cd app && CLOUDFLARE_ENV=dev npm run build && CLOUDFLARE_ENV=dev npm run deploy"
+  }
+}

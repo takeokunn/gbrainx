@@ -1,0 +1,9 @@
+# Extended regular expressions (grep -E). scan.sh and smoke.sh fail when any of them matches an
+# exported file or the deployed page. Copy this file to publish/denylist.local (untracked) and add
+# the team's own entries there: personal names, employer and client names, private hostnames,
+# account IDs.
+/Users/
+/home/[a-z]
+tk=
+[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}
+takeokunn/c0mpiled15([^-]|$)

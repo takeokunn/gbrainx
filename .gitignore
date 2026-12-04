@@ -4,3 +4,5 @@
 .playwright-mcp/
 node_modules/
 **/factory/log.jsonl
+.work/
+publish/denylist.local

@@ -1,0 +1,26 @@
+# Files copied to the public submission repo. Only tracked files are read, and anything not listed
+# stays private (fail closed). Secret values are caught by gitleaks in scan.sh, not by this list.
+# include <prefix>    copy every tracked file whose path starts with <prefix>
+# exclude <pattern>   drop a matching path even when included (bash case pattern, * matches /)
+# map <src> <dest>    copy one tracked file to another path in the public repo
+include app/
+include .github/workflows/deploy.yml
+include factory/
+include scenarios/
+include spec/
+include CLAUDE.md
+include .claude/settings.json
+include .claude/hooks/
+include .claude/agents/
+include .claude/commands/
+include .claude/skills/factory-core/
+include .claude/skills/factory-loop/
+include .claude/skills/cloudflare-deploy/
+exclude .claude/agents/judge.md
+exclude .claude/commands/kickoff.md
+exclude .claude/commands/pitch.md
+exclude .claude/commands/publish.md
+exclude .claude/commands/retro.md
+exclude .claude/commands/submit-check.md
+exclude */node_modules/*
+map publish/README.md README.md

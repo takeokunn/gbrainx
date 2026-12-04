@@ -1,0 +1,102 @@
+{
+  "permissions": {
+    "allow": [
+      "Read",
+      "Edit",
+      "Write",
+      "Glob",
+      "Grep",
+      "Bash(npm --prefix app *)",
+      "Bash(npm install *)",
+      "Bash(npm ci)",
+      "Bash(npm test)",
+      "Bash(npm test *)",
+      "Bash(npm run *)",
+      "Bash(node *)",
+      "Bash(ls *)",
+      "Bash(jq *)",
+      "Bash(date)",
+      "Bash(date *)",
+      "Bash(curl -sI *)",
+      "Bash(jj file list *)",
+      "Bash(bash factory/verify.sh *)",
+      "Bash(jj status)",
+      "Bash(jj log *)",
+      "Bash(jj diff *)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(bash factory/event.sh *)",
+      "Bash(bash factory/clock.sh)",
+      "Bash(bash factory/clock.sh *)",
+      "Bash(bash factory/doctor.sh)",
+      "Bash(bash factory/adopt.sh *)",
+      "Bash(bash publish/export.sh)",
+      "Bash(bash publish/export.sh *)",
+      "Bash(bash publish/scan.sh)",
+      "Bash(bash publish/smoke.sh *)",
+      "Bash(bash publish/check-public.sh)",
+      "Bash(jj workspace add *)",
+      "Bash(jj workspace list)",
+      "Bash(jj workspace forget *)",
+      "Bash(jj commit *)",
+      "Bash(jj squash --from *)",
+      "Bash(jj describe *)",
+      "Bash(npx wrangler dev*)",
+      "Bash(npx wrangler whoami*)"
+    ],
+    "ask": [
+      "Bash(jj git push *)",
+      "Bash(git push *)",
+      "Bash(gh repo edit *)",
+      "Bash(npx wrangler deploy*)",
+      "Bash(npx wrangler versions upload*)",
+      "Bash(npx wrangler versions deploy*)",
+      "Bash(npx wrangler d1 * --remote*)",
+      "Bash(gh workflow *)"
+    ],
+    "deny": [
+      "Read(./scenarios/**)",
+      "Edit(./scenarios/**)",
+      "Write(./scenarios/**)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Bash(jj git push *--force*)",
+      "Bash(git push *--force*)",
+      "Bash(gh repo delete *)",
+      "Bash(gh pr merge *)",
+      "Bash(rm -rf *)",
+      "Bash(bash factory/run.sh*)",
+      "Bash(bash publish/push.sh*)",
+      "Bash(npx wrangler login*)",
+      "Bash(npx wrangler logout*)",
+      "Bash(gh secret set*)",
+      "Bash(gh secret delete*)",
+      "Bash(npx wrangler secret*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Edit|Write|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.sh\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/log-edit.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}
