@@ -1,4 +1,4 @@
-import { useReducer, type DragEvent } from "react";
+import { useReducer, useState, type DragEvent } from "react";
 import { parse, scrub, type DistilledField } from "../../packages/core/src/index";
 import { createFactoryPack, factoryReducer, initialFactoryState } from "./factory-state";
 import { palette } from "../demo/palette";
@@ -28,10 +28,12 @@ async function readFiles(files: File[]): Promise<SourceFile[]> {
   return Promise.all(files.filter((file) => /\.md$/i.test(file.name)).map(async (file) => ({ name: file.name, markdown: await file.text() })));
 }
 
-export function useFactory(setMessage: (message: string) => void) {
+export function useFactory(setMessage: (message: string) => void, lang: "ja" | "en" = "en") {
   const [state, dispatch] = useReducer(factoryReducer, initialFactoryState);
+  const [packError, setPackError] = useState("");
   function reset() {
     dispatch({ type: "reset" });
+    setPackError("");
   }
   function load(source: SourceFile[]) {
     const pages = parse(source);
@@ -59,16 +61,27 @@ export function useFactory(setMessage: (message: string) => void) {
   const scrubCount = scrubResults.flatMap((result) => result.scrubbed).reduce((sum, item) => sum + item.count, 0);
   const remaining = scrubResults.reduce((sum, result) => sum + result.remaining, 0);
   function makePack() {
+    setPackError("");
     try {
       const draft = createFactoryPack(state, new Date().toISOString());
       dispatch({ type: "draft", draft });
       setMessage("");
-    } catch (error) { setMessage(error instanceof Error ? error.message : "パックを作れませんでした。"); }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "パックを作れませんでした。";
+      if (message === "Static evaluation failed" || message === "Static evaluation input is required") {
+        const messages = {
+          "Static evaluation failed": { ja: "静的検査に合格しませんでした。出典と評価入力を確認してください。", en: "Static evaluation failed. Check the sources and evaluation inputs." },
+          "Static evaluation input is required": { ja: "静的検査の入力が必要です。テスト名またはテストコードを入力してください。", en: "Static evaluation inputs are required. Enter a test name or test code." },
+        };
+        setMessage("");
+        setPackError(messages[message][lang]);
+      } else setMessage(message);
+    }
   }
   function updateField(field: "title" | "domain" | "signature", value: string) {
     dispatch({ type: "field", field, value });
   }
-  return { state, reset, load, loadSelected, drop, runClassify, kept, scrubCount, remaining, makePack, updateField, dispatch };
+  return { state, reset, load, loadSelected, drop, runClassify, kept, scrubCount, remaining, makePack, updateField, dispatch, packError };
 }
 
 type Factory = ReturnType<typeof useFactory>;
@@ -102,6 +115,7 @@ function PackGate({ factory, ready, publish }: { factory: Factory; ready: boolea
   if (state.stage < 3) return null;
   return <>
     <h3>パック</h3>
+    {factory.packError && <p role="alert">{factory.packError}</p>}
     <label>パック名 <input value={state.title} onChange={(event) => factory.updateField("title", event.target.value)} /></label><br />
     <label>ドメイン <input value={state.domain} onChange={(event) => factory.updateField("domain", event.target.value)} /></label><br />
     <label>エラー文の例 <input value={state.signature} onChange={(event) => factory.updateField("signature", event.target.value)} /></label><br />

@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router";
+import { getLang } from "../root-i18n";
 import { FactoryScreen, useFactory } from "../gbrainx/factory";
 import { EarningsScreen, MarketScreen } from "../gbrainx/market";
 import { palette } from "../demo/palette";
@@ -8,7 +10,8 @@ export function meta() { return [{ title: "GBrainX" }]; }
 
 export default function Gbrainx() {
   const app = useStore();
-  const factory = useFactory(app.setMessage);
+  const [params] = useSearchParams();
+  const factory = useFactory(app.setMessage, getLang(params.toString()));
   const [view, setView] = useState<"factory" | "agent" | "earnings">("factory");
   const [earnSeen, setEarnSeen] = useState(false);
   const published = app.store.packs.some((pack) => pack.author === "you");
