@@ -321,3 +321,14 @@ test("after loading, the sample button is a compact tag, the drop area is gone a
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("the Earnings heading is an h1 at the same position as the demo, without the demo-data badge", async ({ page }) => {
+  await page.goto("/app?lang=en");
+  await expect(page.getByRole("button", { name: "Reset to initial state" })).toBeEnabled();
+  await page.getByRole("tab", { name: /Earnings/ }).click();
+  const heading = page.getByRole("heading", { level: 1, name: "Earnings" });
+  await expect(heading).toBeVisible();
+  expect(Math.round((await heading.boundingBox())!.y)).toBe(100);
+  await expect(page.getByText("Last 30 days")).toBeVisible();
+  await expect(page.getByText("Demo test data")).toHaveCount(0);
+});
