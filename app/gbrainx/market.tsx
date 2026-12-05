@@ -1,17 +1,16 @@
-import { type Pack, type Store } from "../../packages/core/src/index";
+import { type SearchResult, type Store } from "../../packages/core/src/index";
 import { calculateEarnings } from "../../packages/web/src/index";
 import { palette } from "../demo/palette";
 
 const card = { background: palette.white, border: `1px solid ${palette.border}`, borderRadius: 14, padding: 22 } as const;
 
-type Result = { pack: Pack; score: number };
-export function MarketScreen({ query, setQuery, searched, search, results, store, ready, sessionId, buy, download }: {
-  query: string; setQuery: (value: string) => void; searched: boolean; search: () => void; results: Result[];
-  store: Store; ready: boolean; sessionId: string; buy: (pack: Pack) => void; download: (pack: Pack) => void;
+export function MarketScreen({ query, setQuery, searched, search, results, ready, sessionId, buy, download }: {
+  query: string; setQuery: (value: string) => void; searched: boolean; search: () => void; results: SearchResult[];
+  ready: boolean; sessionId: string; buy: (pack: SearchResult) => void; download: (pack: SearchResult) => void;
 }) {
   return <section aria-labelledby="market" style={{ padding: "28px 24px 48px", background: palette.background, color: palette.navy }}><h2 id="market">Claude Code</h2><div style={{ ...card, background: palette.navy, color: palette.white, fontFamily: "ui-monospace, monospace" }}><p>● ● ●　Claude Code</p><form onSubmit={(event) => { event.preventDefault(); search(); }}><label>検索 <input value={query} onChange={(event) => setQuery(event.target.value)} /></label> <button type="submit">検索する</button></form>
     {searched && results.length === 0 && <p>一致するパックはありません。</p>}
-    <ul>{results.map(({ pack, score }) => <li key={pack.id}><strong>{pack.title}</strong> · 一致度 {Math.round(score * 100)}% · ${pack.priceUsd.toFixed(2)} <button type="button" onClick={() => buy(pack)} disabled={!ready || !sessionId}>購入する</button> <button type="button" disabled={!store.ledger.some((tx) => tx.packId === pack.id)} onClick={() => download(pack)}>スキルを書き出す</button></li>)}</ul></div>
+    <ul>{results.map((pack) => <li key={pack.id}><strong>{pack.title}</strong> · 一致度 {Math.round(pack.score * 100)}% · ${pack.priceUsd.toFixed(2)} <button type="button" onClick={() => buy(pack)} disabled={!ready || !sessionId}>購入する</button> <button type="button" disabled={!pack.owned} onClick={() => download(pack)}>スキルを書き出す</button></li>)}</ul></div>
   </section>;
 }
 
