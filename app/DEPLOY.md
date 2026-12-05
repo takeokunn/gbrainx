@@ -1,10 +1,10 @@
-# LLM のデプロイ設定
+# LLM deployment configuration
 
-OpenAI API を dev Worker で使うには、次のどちらかで `OPENAI_API_KEY` を登録します。キーの値をリポジトリに書かないでください。
+To use the OpenAI API in the dev Worker, register `OPENAI_API_KEY` using one of the following methods. Do not write the key value to the repository.
 
-- A: private-terraform で GitHub Actions secret `OPENAI_API_KEY` を作成します。デプロイ時に Worker secret に設定されます。
-- B: リポジトリのルートで `pnpm exec wrangler secret put OPENAI_API_KEY --env dev` を実行し、プロンプトにキーを入力します。
+- A: Create the GitHub Actions secret `OPENAI_API_KEY` with private-terraform. It is set as a Worker secret during deployment.
+- B: Run `pnpm exec wrangler secret put OPENAI_API_KEY --env dev` from the repository root and enter the key at the prompt.
 
-A と B を併用すると、次回のデプロイで Actions secret の値が B で登録した Worker secret を上書きします。
+If you use both A and B, the next deployment overwrites the Worker secret registered through B with the Actions secret value.
 
-任意の `OPENAI_MODEL` と `LLM_PROVIDER` は GitHub Actions variables または Worker secret に設定できます。デプロイはダッシュボードで設定した変数を上書きしますが、secret は保持します。最大出力トークン数とローカル開発の設定は[デプロイ手順](../DEPLOY.md#llm-の設定)を参照してください。
+You can set the optional `OPENAI_MODEL` and `LLM_PROVIDER` as GitHub Actions variables or Worker secrets. Deployment overwrites variables configured in the dashboard but preserves secrets. For maximum output tokens and local development settings, see the [deployment instructions](../DEPLOY.md#llm-configuration).
