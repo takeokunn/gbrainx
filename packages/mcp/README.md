@@ -1,21 +1,27 @@
-# gbrainx MCP
+# @takeokunn/gbrainx-mcp
 
-Node.js 20 以上と pnpm が必要です。このリポジトリで依存をインストールし、アプリをビルドしてローカル版を起動します。
-
-```sh
-pnpm --dir packages/mcp install --frozen-lockfile
-pnpm build
-node packages/local/bin/gbrainx.mjs
-```
-
-Claude Code に登録するときは、`<repo>` をこのリポジトリのパスに置き換えてください。
+GbrainX のローカル API を MCP クライアントから使うためのサーバーです。Node.js 20 以上が必要です。先に Node.js 22 以上でローカル版を起動してください。
 
 ```sh
-claude mcp add gbrainx -- node <repo>/packages/mcp/bin.js
+npx @takeokunn/gbrainx
 ```
 
-MCP サーバーは既定で `http://127.0.0.1:4747` のローカル API に接続します。別の接続先を使う場合は、Claude Code を起動する環境に `GBRAINX_API_URL` を設定します。
+Claude Code に登録します。
 
-`gbrainx.search` でパックを検索し、`gbrainx.buy` で購入してから `gbrainx.load` で本文を読み込みます。検索の一致度が 0.5 未満の場合は購入しません。購入上限の判定はローカル API が行います。
+```sh
+claude mcp add gbrainx -- npx -y @takeokunn/gbrainx-mcp
+```
 
-このパッケージは npm には公開していません。検証は `pnpm --dir packages/mcp test` で実行します。
+既定では `http://127.0.0.1:4747` に接続します。接続先を変える場合は、MCP サーバーを起動する環境に `GBRAINX_API_URL` を設定してください。
+
+## ツール
+
+- `gbrainx.search` はパックを検索し、一致度と購入済みかどうかを返します。
+- `gbrainx.buy` は直前の検索結果を使って購入します。ローカル API が購入を拒否し HTTP 402 を返した場合、結果は `bought: false` と `needsApproval: true` になります。
+- `gbrainx.load` は購入済みパックの要約を返します。`page` を指定すると、そのページだけを返します。キャッシュに内容がなく未購入の場合、ローカル API は HTTP 402 を返し、MCP ツールはエラーを返します。
+
+読み込んだ内容は `~/.gbrainx/cache/` に保存されます。キャッシュは `npx @takeokunn/gbrainx cache clear` で消せます。
+
+## License
+
+MIT
