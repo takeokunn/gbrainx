@@ -35,7 +35,7 @@ The local server can read an exported GBrain, and the MCP server can search, buy
 
 You need Node.js 22 or later, the `gbrain` command from your GBrain install (step 1), and, for the MCP steps, Claude Code.
 
-The `npx` commands below need the packages on npm; `.github/workflows/npm-publish.yml` publishes them when an `NPM_TOKEN` secret is set. Until they are there, run the same flow from a checkout, replacing each `npx` command with the `node` command shown here:
+Both packages are on npm: [`@takeokunn/gbrainx`](https://www.npmjs.com/package/@takeokunn/gbrainx) (the local app and the `gbrainx` command) and [`@takeokunn/gbrainx-mcp`](https://www.npmjs.com/package/@takeokunn/gbrainx-mcp) (the MCP server). The `npx` commands below fetch them. To run the same flow from a checkout instead, replace each `npx` command with the `node` command shown here:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -55,7 +55,7 @@ node packages/local/bin/gbrainx.mjs import <pack-id> --to ./brain           # st
 2. Start the local app with the export folder. It listens on `127.0.0.1:4747` and keeps its data in `~/.gbrainx` (set `GBRAINX_STORE_DIR` to change that). The folder argument only seeds a store that does not exist yet.
 
    ```sh
-   npx @takeokunn/gbrainx ./my-brain-export
+   npx -y @takeokunn/gbrainx ./my-brain-export
    ```
 
 3. Open `http://127.0.0.1:4747/app` to try the browser flow. Its packs and purchases stay in browser storage; they are not shared with the local server or MCP server.
@@ -66,12 +66,12 @@ node packages/local/bin/gbrainx.mjs import <pack-id> --to ./brain           # st
    claude mcp add gbrainx -- npx -y @takeokunn/gbrainx-mcp
    ```
 
-   Ask Claude Code about a pack in the local store, for example "webhook signature verification failed" for a sample pack. Claude Code calls `gbrainx.search`, and `gbrainx.buy` only when the match score is 0.5 or higher and the purchase is within the budget caps the local app enforces. `gbrainx.load` with a pack id returns the short summary, and with a page id it returns that one page. Purchases move a balance inside the local store; no real payment is made. Loaded content is saved in `~/.gbrainx/cache`, so a second load needs no network call.
+   Ask Claude Code about a pack in the local store, for example "webhook signature verification failed" for a sample pack. Claude Code calls `gbrainx.search`, and `gbrainx.buy` only when the match score is 0.5 or higher and the purchase is within the budget caps the local app enforces. `gbrainx.load` with a pack id returns the short summary, and with a page id it returns that one page. Purchases move a balance inside the local store; no real payment is made. Loaded content is saved in `~/.gbrainx/cache`, so a second load needs no network call. `npx -y @takeokunn/gbrainx cache clear` empties that cache.
 
 5. Import the pack into a GBrain when you want to keep it. This writes Markdown files with front matter into the target folder and keeps `[[wikilinks]]`. It stops when a file already exists unless you pass `--force`, and it never writes into GBrain itself: it prints the `gbrain import` command for you to run.
 
    ```sh
-   npx @takeokunn/gbrainx import <pack-id> --to ./brain
+   npx -y @takeokunn/gbrainx import <pack-id> --to ./brain
    ```
 
    The pack id is a slug of the pack title, and `gbrainx.search` returns it as `id`.
