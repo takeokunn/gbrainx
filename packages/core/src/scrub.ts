@@ -12,8 +12,8 @@ const patterns: { kind: string; pattern: RegExp; group?: number }[] = [
   { kind: 'CONNECTION', pattern: /\b[a-zA-Z][a-zA-Z0-9+.-]{0,31}:\/\/[^\s/@]+@/g },
   { kind: 'QUERY_TOKEN', pattern: /[?&](?:access_token|token|api_key|apikey|key|secret|password)=([^&#\s]+)/gi, group: 1 },
   { kind: 'ENV', pattern: /^[ \t]*(?:export[ \t]+)?[A-Za-z_][A-Za-z0-9_]{0,127}[ \t]*=[ \t]*("[^\r\n]*|'[^\r\n]*|[^\s#]+)/gm, group: 1 },
-  { kind: 'EMAIL', pattern: /[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,256}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,8}/g },
-  { kind: 'HOST', pattern: /[\w.-]{1,256}\.(?:local|internal|corp)\b/gi },
+  { kind: 'EMAIL', pattern: /[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,8}/g },
+  { kind: 'HOST', pattern: /[\w.-]{1,253}\.(?:local|internal|corp)\b/gi },
   { kind: 'IP', pattern: /\b(?:\d{1,3}\.){3}\d{1,3}\b/g },
 ];
 

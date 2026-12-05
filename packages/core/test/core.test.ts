@@ -134,7 +134,7 @@ describe('pack and search', () => {
 });
 
 describe('ledger', () => {
-  it('records a purchase and rejects another of the same pack in the same session', () => {
+  it('returns the existing purchase without charging again', () => {
     const store = withSession();
     const first = purchase(store, store.packs[0].id, 'session', 'web', input.createdAt, 'tx-1');
     expect(first.ok).toBe(true);
@@ -142,23 +142,24 @@ describe('ledger', () => {
     expect(first.tx).toMatchObject({ amountUsd: 0.5, authorUsd: 0.45, feeUsd: 0.05, packId: store.packs[0].id });
     expect(first.store.wallet.buyerUsd).toBe(9.5);
     const second = purchase(first.store, store.packs[0].id, 'session', 'web', input.createdAt, 'tx-2');
-    expect(second.ok).toBe(false);
-    if (second.ok) throw new Error('duplicate purchase accepted');
-    expect(second.reason.length).toBeGreaterThan(0);
+    expect(second.ok).toBe(true);
+    if (!second.ok) throw new Error(second.reason);
+    expect(second.tx).toEqual(first.tx);
+    expect(second.store).toEqual(first.store);
   });
 
   it.each([
-    ['purchase cap', { buyerUsd: 10, perPurchaseCapUsd: 0.49, sessionCapUsd: 3 }, 0],
-    ['balance', { buyerUsd: 0.49, perPurchaseCapUsd: 1, sessionCapUsd: 3 }, 0],
-    ['session cap', { buyerUsd: 10, perPurchaseCapUsd: 1, sessionCapUsd: 3 }, 2.51],
-  ])('rejects %s with a reason', (_name, wallet, spentUsd) => {
+    ['purchase cap', { buyerUsd: 10, perPurchaseCapUsd: 0.49, sessionCapUsd: 3 }, 0, 'over_purchase_cap'],
+    ['balance', { buyerUsd: 0.49, perPurchaseCapUsd: 1, sessionCapUsd: 3 }, 0, 'insufficient_balance'],
+    ['session cap', { buyerUsd: 10, perPurchaseCapUsd: 1, sessionCapUsd: 3 }, 2.51, 'over_session_cap'],
+  ])('rejects %s with a code', (_name, wallet, spentUsd, code) => {
     const store = withSession();
     store.wallet = wallet;
     store.sessions[0].spentUsd = spentUsd;
     const result = purchase(store, store.packs[0].id, 'session', 'mcp', input.createdAt, 'tx');
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('purchase accepted');
-    expect(result.reason.length).toBeGreaterThan(0);
+    expect(result.code).toBe(code);
   });
 });
 
