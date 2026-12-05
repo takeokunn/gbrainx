@@ -19,7 +19,9 @@ describe("parseLang", () => {
 
   it.each([["", "en"], ["?lang=fr", "en"], ["?lang=ja", "ja"], ["?lang=en", "en"]] as const)("uses %s for metadata", (search, lang) => {
     const args = { location: { search } } as Parameters<typeof meta>[0];
-    expect(meta(args)[1].content).toBe(getLpDict(lang).sub);
+    const t = getLpDict(lang);
+    expect(meta(args)[0].title).toBe(`GbrainX | ${t.h1a} ${t.h1b}`);
+    expect(meta(args)[1].content).toBe(t.pD);
   });
 });
 
@@ -35,8 +37,7 @@ describe("Landing", () => {
     expect(html).toContain(`<div class="buyer" lang="${lang}"`);
     expect(html).toContain(`aria-label="${t.navLabel}"`);
     expect(html.match(/href="https:\/\/github\.com\/garrytan\/gbrain"/g)).toHaveLength(1);
-    expect(html).not.toContain(t.eyebrow);
-    expect(html).not.toContain(t.sub);
+    expect(html).not.toContain('class="buyer-sub"');
     for (const key of ["h1a", "h1b", "pT", "sT", "howTitle", "s1t", "s2t", "s3t", "safeTitle", "k1t", "k2t", "k3t", "footer"] as const) {
       expect(html).toContain(t[key]);
     }

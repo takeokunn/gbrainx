@@ -21,6 +21,7 @@ describe("seller landing page", () => {
     const t = sellerCopy(lang);
     const html = renderToStaticMarkup(<Seller lang={lang} onLang={() => {}} />);
     expect(html.match(/<h1[ >]/g)).toHaveLength(1);
+    expect(html).toContain(`<h1>${t.h1a}<span>${t.h1b}</span></h1>`);
     expect(html).toMatch(new RegExp(`^<div class="sell" lang="${lang}"`));
     for (const key of ["h1a", "h1b", "pT", "sT", "howTitle", "s1t", "s2t", "s3t", "s4t", "safeTitle", "k1t", "k2t", "k3t", "footer"] as const) expect(html).toContain(t[key]);
     expect(html).not.toContain("undefined");
@@ -28,18 +29,14 @@ describe("seller landing page", () => {
     expect(html).toContain(t.f3d);
     expect(html).toContain(t.gbBody);
     expect(html.match(/href="https:\/\/github\.com\/garrytan\/gbrain"/g)).toHaveLength(1);
-    expect(html).not.toContain(t.sub);
-    expect(html).not.toContain(t.eyebrow);
     expect(html).toContain(t.s4d);
     expect(html.match(new RegExp(`>${t.ctaVideo}</button>`, "g"))).toHaveLength(2);
     expect(html).toContain(`href="/demo?lang=${lang}"`);
     expect(html).toContain(`href="/?lang=${lang}"`);
     expect(html).toContain(`aria-pressed="true">${lang.toUpperCase()}</button>`);
   });
-  it("uses the requested language in metadata", () => {
-    expect(meta({ location: { search: "?lang=en" } })[1].content).toBe(sellerCopy("en").sub);
-    expect(meta({ location: { search: "?lang=ja" } })[1].content).toBe(sellerCopy("ja").sub);
-    expect(meta({ location: { search: "" } })[1].content).toBe(sellerCopy("en").sub);
-    expect(meta({ location: { search: "?lang=fr" } })[1].content).toBe(sellerCopy("en").sub);
+  it.each([["?lang=en", "en"], ["?lang=ja", "ja"], ["", "en"], ["?lang=fr", "en"]] as const)("uses localized metadata for %s", (search, lang) => {
+    const t = sellerCopy(lang);
+    expect(meta({ location: { search } })).toEqual([{ title: `GbrainX | ${t.h1a} ${t.h1b}` }, { name: "description", content: t.pD }]);
   });
 });

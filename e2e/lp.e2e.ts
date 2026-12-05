@@ -27,8 +27,8 @@ for (const audience of ["buyer", "seller"] as const) {
         expect(response.ok()).toBeTruthy();
         const html = await response.text();
         expect(html).toMatch(new RegExp(`<html[^>]+lang="${lang}"`));
-        expect(html).toContain(`<title>GbrainX | ${t.eyebrow}</title>`);
-        expect(html).toContain(`name="description" content="${t.sub.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}"`);
+        expect(html).toContain(`<title>GbrainX | ${t.h1a} ${t.h1b}</title>`);
+        expect(html).toContain(`name="description" content="${t.pD.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}"`);
       });
 
       test("shows the translated content and keeps Typeform dormant on initial load", async ({ page, baseURL }) => {
@@ -36,7 +36,7 @@ for (const audience of ["buyer", "seller"] as const) {
         await page.goto(path);
         await expect(page.locator("html")).toHaveAttribute("lang", lang);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${t.h1a}${t.h1b}`);
-        await expect(page.getByText(t.sub, { exact: true })).toHaveCount(0);
+
         const hero = page.locator(audience === "buyer" ? ".buyer-hero" : ".sell-hero");
         await expect(hero.locator('a[href="https://github.com/garrytan/gbrain"]')).toHaveCount(0);
         await expect(page.locator("body")).not.toContainText(/装着|mount/i);
@@ -102,9 +102,9 @@ for (const audience of ["buyer", "seller"] as const) {
       for (const [key, value] of Object.entries({ utm_source: "test-source", utm_medium: "test-medium", utm_campaign: "test-campaign" })) expect(new URL(page.url()).searchParams.get(key)).toBe(value);
       expect(new URL(page.url()).pathname).toBe(path);
       await expect(page.locator("html")).toHaveAttribute("lang", lang);
-      await expect(page).toHaveTitle("GbrainX | " + copy.eyebrow);
-      await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", copy.sub);
-      await expect(page.getByText(copy.sub, { exact: true })).toHaveCount(0);
+      await expect(page).toHaveTitle("GbrainX | " + copy.h1a + " " + copy.h1b);
+      await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", copy.pD);
+
       const demo = page.locator('a[href^="/demo"]').first();
       await expect(demo).toBeVisible();
       const demoUrl = new URL((await demo.getAttribute("href"))!, page.url());
@@ -116,8 +116,8 @@ for (const audience of ["buyer", "seller"] as const) {
     await page.goto(audience === "buyer" ? "/" : "/sell");
     const en = audience === "buyer" ? lpDict("en") : seller.en;
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await expect(page).toHaveTitle("GbrainX | " + en.eyebrow);
-    await expect(page.getByText(en.sub, { exact: true })).toHaveCount(0);
+    await expect(page).toHaveTitle("GbrainX | " + en.h1a + " " + en.h1b);
+
   });
 }
 

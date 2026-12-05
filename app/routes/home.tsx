@@ -6,8 +6,8 @@ import type { Route } from "./+types/home";
 export function meta({ location }: Route.MetaArgs) {
   const t = getLpDict(parseLang(new URLSearchParams(location.search).get("lang")));
   return [
-    { title: `GbrainX | ${t.eyebrow}` },
-    { name: "description", content: t.sub },
+    { title: `GbrainX | ${t.h1a} ${t.h1b}` },
+    { name: "description", content: t.pD },
   ];
 }
 

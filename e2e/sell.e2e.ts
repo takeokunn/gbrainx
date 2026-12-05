@@ -4,18 +4,23 @@ test("seller page links, language and optional form", async ({ page }) => {
   await page.goto("/sell?lang=ja");
   const repository = page.locator('.sell-about-links a[href="https://github.com/garrytan/gbrain"]');
   await expect(repository).toHaveText("garrytan/gbrain");
-  await expect(page.locator(".sell-eyebrow")).toHaveAttribute("href", "https://github.com/garrytan/gbrain");
+  await expect(page.locator(".sell-hero h1")).toHaveText("GBrain に残した経験を、誰かの AI に売る。");
+  await expect(page.locator(".sell-hero").getByRole("button", { name: "動画を見る" })).toBeVisible();
+  await expect(page.locator(".sell-hero").getByRole("link", { name: "デモを触る" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "出品まで 4ステップ" })).toBeVisible();
   if (process.env.EXPECT_SELL_CTA_UNSET === "1") {
-    await expect(page.getByRole("button", { name: "出品者として申し込む" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "出品する" })).toHaveCount(0);
     await expect(page.locator(".sell-form-note")).toHaveCount(0);
   }
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page).toHaveURL(/lang=en/);
+  await expect(page.locator(".sell-hero h1")).toHaveText("Let every agent work with your brain.Get paid like an expert.");
+  await expect(page.locator(".sell-hero").getByRole("button", { name: "Watch video" })).toBeVisible();
+  await expect(page.locator(".sell-hero").getByRole("link", { name: "Try the demo" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Four steps to list" })).toBeVisible();
   await expect(page.locator('.sell-actions a[href="/demo?lang=en"]').first()).toBeVisible();
   if (process.env.EXPECT_SELL_CTA_UNSET === "1") {
-    await expect(page.getByRole("button", { name: "Apply as an author" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Apply to list" })).toHaveCount(0);
   }
   await page.getByRole("button", { name: "JA", exact: true }).click();
   await expect(page.getByRole("heading", { name: "出品まで 4ステップ" })).toBeVisible();
