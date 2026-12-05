@@ -49,8 +49,9 @@
     "k3t": "効かないものは出さない",
     "k3d": "効果がなければ出品されず、理由が出る。",
     "endSub": "あなたの専門知識が、他の人の AI の中で働き続ける。",
-    "ctaForm": "出品者として申し込む",
-    "ctaDemo": "デモを見る",
+    "ctaForm": "出品を申し込む",
+    "ctaVideo": "動画を見る",
+    "ctaDemo": "デモを触る",
     "formNote": "Typeform が開きます · 質問は 5つ"
   },
   "en": {
@@ -103,8 +104,9 @@
     "k3t": "No effect, no listing",
     "k3d": "No effect, no listing, with the reason shown.",
     "endSub": "Your expertise keeps working in other people’s agents.",
-    "ctaForm": "Apply as an author",
-    "ctaDemo": "Watch the demo",
+    "ctaForm": "Apply to list",
+    "ctaVideo": "Watch video",
+    "ctaDemo": "Try the demo",
     "formNote": "Opens in Typeform · 5 questions"
   }
 }

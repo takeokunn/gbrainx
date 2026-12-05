@@ -42,6 +42,7 @@ jobs:
       CLOUDFLARE_ENV: ${{ vars.CLOUDFLARE_ENV }}
       NEXT_PUBLIC_TYPEFORM_WAITLIST_ID: ${{ vars.NEXT_PUBLIC_TYPEFORM_WAITLIST_ID }}
       NEXT_PUBLIC_TYPEFORM_AUTHOR_ID: ${{ vars.NEXT_PUBLIC_TYPEFORM_AUTHOR_ID }}
+      NEXT_PUBLIC_YOUTUBE_DEMO_ID: ${{ vars.NEXT_PUBLIC_YOUTUBE_DEMO_ID || 'sXq7G5g-LhI' }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: pnpm/action-setup@v6.1.1

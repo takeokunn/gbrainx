@@ -51,8 +51,8 @@ function OpenPopup({ PopupButton, id, lang, audience, onClose, onFailure }: {
     onClose={close} style={{ display: "none" }} />;
 }
 
-export function TypeformButton({ audience, lang, children, className }: {
-  audience: Audience; lang: "ja" | "en"; children: ReactNode; className?: string;
+export function TypeformButton({ audience, lang, children, className, title }: {
+  audience: Audience; lang: "ja" | "en"; children: ReactNode; className?: string; title?: string;
 }) {
   const id = formId(audience);
   const [PopupButton, setPopupButton] = useState<Popup | null>(null);
@@ -79,8 +79,8 @@ export function TypeformButton({ audience, lang, children, className }: {
       setLoading(false);
     }
   };
-  return <>{showLink ? <a className={className} href={fallbackUrl(id, lang, audience)} target="_blank" rel="noopener noreferrer">{children}</a>
-    : <button type="button" className={className} onClick={open}>{children}</button>}
+  return <>{showLink ? <a className={className} href={fallbackUrl(id, lang, audience)} target="_blank" rel="noopener noreferrer" title={title}>{children}</a>
+    : <button type="button" className={className} onClick={open} title={title}>{children}</button>}
     {PopupButton && <OpenPopup PopupButton={PopupButton} id={id} lang={lang} audience={audience}
       onClose={done} onFailure={fail} />}</>;
 }

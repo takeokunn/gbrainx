@@ -50,6 +50,8 @@ describe("Landing", () => {
     }
     expect(html).toContain('id="safety"');
     expect(html).toContain(`href="/demo?lang=${lang}"`);
+    expect(html.match(new RegExp(`>${t.ctaVideo}</button>`, "g"))).toHaveLength(2);
+    expect(html).not.toContain(`>${t.formNote}</span>`);
     expect(html).toContain(`href="/sell?lang=${lang}"`);
     expect(html).toContain("claude mcp add gbrainx -- npx -y @takeokunn/gbrainx-mcp");
     expect(html).toContain("Stripe Double-Charge Prevention");

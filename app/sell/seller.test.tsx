@@ -29,6 +29,7 @@ describe("seller landing page", () => {
     expect(html).toContain(t.gbBody);
     expect(html.match(/href="https:\/\/github\.com\/garrytan\/gbrain"/g)).toHaveLength(2);
     expect(html).toContain(t.s4d);
+    expect(html.match(new RegExp(`>${t.ctaVideo}</button>`, "g"))).toHaveLength(2);
     expect(html).toContain(`href="/demo?lang=${lang}"`);
     expect(html).toContain(`href="/?lang=${lang}"`);
     expect(html).toContain(`aria-pressed="true">${lang.toUpperCase()}</button>`);

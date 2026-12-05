@@ -53,7 +53,7 @@ for (const audience of ["buyer", "seller"] as const) {
         } else {
           expect(formCount).toBe(3);
           for (const button of await formButtons.all()) await expect(button).toBeVisible();
-          await expect(formNote).toBeVisible();
+          await expect(formNote).toHaveCount(0);
         }
         const demos = page.locator('a[href^="/demo"]');
         await expect(demos).toHaveCount(2);
@@ -195,3 +195,36 @@ test("buyer mobile hides desktop navigation and scrolls the brain cards horizont
   await expect.poll(() => grid.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+for (const audience of ["buyer", "seller"] as const) {
+  for (const lang of ["en", "ja"] as const) {
+    test(`${audience} ${lang} video opens and closes three ways`, async ({ page }) => {
+      await page.route("https://www.youtube-nocookie.com/**", route => route.fulfill({ status: 200, body: "" }));
+      await page.goto(`${audience === "buyer" ? "/" : "/sell"}?lang=${lang}`);
+      const t = audience === "buyer" ? lpDict(lang) : seller[lang];
+      const buttons = page.getByRole("button", { name: t.ctaVideo, exact: true });
+      await expect(buttons).toHaveCount(2);
+      const dialog = page.getByRole("dialog", { name: t.ctaVideo });
+      await buttons.first().click();
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toHaveAttribute("aria-modal", "true");
+      await expect(dialog.locator("iframe")).toHaveAttribute("src", /youtube-nocookie\.com\/embed\/sXq7G5g-LhI\?autoplay=1&rel=0&playsinline=1/);
+      const nextLang = lang === "en" ? "ja" : "en";
+      const nextCopy = audience === "buyer" ? lpDict(nextLang) : seller[nextLang];
+      await page.getByRole("button", { name: nextLang.toUpperCase(), exact: true }).evaluate((button: HTMLButtonElement) => button.click());
+      const translatedDialog = page.getByRole("dialog", { name: nextCopy.ctaVideo });
+      await expect(translatedDialog).toBeVisible();
+      await translatedDialog.getByRole("button", { name: "Close" }).click();
+      await expect(translatedDialog).toHaveCount(0);
+      await page.getByRole("button", { name: lang.toUpperCase(), exact: true }).click();
+      await buttons.last().click();
+      await expect(dialog).toBeVisible();
+      await page.locator("[data-demo-video-backdrop]").click({ position: { x: 5, y: 5 } });
+      await expect(dialog).toHaveCount(0);
+      await buttons.first().click();
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+    });
+  }
+}
