@@ -38,7 +38,7 @@ test("imports a large folder without reading excluded files and keeps long lists
       };
     });
     await page.goto("/app?lang=ja");
-    await page.getByLabel("GBrain フォルダを選択").setInputFiles(directory);
+    await page.getByLabel("フォルダを選ぶ", { exact: true }).setInputFiles(directory);
     await expect(page.getByTestId("upload-progress")).toBeVisible();
     await expect(page.getByTestId("upload-progress")).not.toBeEmpty();
     const summary = page.getByTestId("upload-summary");

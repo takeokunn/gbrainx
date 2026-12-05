@@ -52,6 +52,6 @@ it("switches to Japanese with the JA button", async () => {
 it("renders Japanese with ?lang=ja", async () => {
   const { container, root } = await render("/app?lang=ja");
   expect(container.textContent).toContain("4ゲート");
-  expect(container.textContent).toContain("GBrain フォルダを選択");
+  expect(container.textContent).toContain("フォルダを選ぶ");
   await act(async () => root.unmount());
 });

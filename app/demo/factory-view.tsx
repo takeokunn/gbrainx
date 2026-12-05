@@ -41,7 +41,7 @@ export function FactoryResults({ children }: { children: ReactNode }) {
   return <div className="fv-results" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))", gap: 20 }}>{children}</div>;
 }
 
-function Brain({ color = palette.mutedLight }: { color?: string }) {
+export function Brain({ color = palette.mutedLight }: { color?: string }) {
   return <svg width="44" height="44" viewBox="72 36 56 56" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M100 40c-10 0-22 2-24 12-10 2-14 14-8 22-4 10 4 20 14 18 4 6 12 6 18 2M100 40c10 0 22 2 24 12 10 2 14 14 8 22 4 10-4 20-14 18-4 6-12 6-18 2M100 40v56" />
     <path d="M88 56l12 6 10-7M92 71l8-9 11 7" strokeWidth="1.5" />

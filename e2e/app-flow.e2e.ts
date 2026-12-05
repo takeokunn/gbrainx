@@ -10,7 +10,7 @@ test("a page without a symptom heading offers a cited candidate for author revie
     await writeFile(join(directory, "payments.md"), "# Payments\nA charge is repeated on retry.\n");
     await page.goto("/app?lang=ja");
     await expect(page.getByRole("button", { name: "初期状態に戻す" })).toBeEnabled();
-    await page.getByLabel("GBrain フォルダを選択").setInputFiles(directory);
+    await page.getByLabel("フォルダを選ぶ", { exact: true }).setInputFiles(directory);
     await expect(page.getByRole("status")).toHaveText("1 ページを読み込みました。");
     await page.getByRole("button", { name: "分類する" }).click();
     await page.getByRole("button", { name: "コンパイル＆検証" }).click();
@@ -48,7 +48,7 @@ for (const lang of ["ja", "en"] as const) test(`only isolated pages are removed 
     await writeFile(join(directory, "epsilon.md"), "# Epsilon\n\nRelated advice links [[delta]].\n");
     await page.goto(`/app?lang=${lang}`);
     await expect(page.getByRole("button", { name: "初期状態に戻す" })).toBeEnabled();
-    await page.getByLabel("GBrain フォルダを選択").setInputFiles(directory);
+    await page.getByLabel("フォルダを選ぶ", { exact: true }).setInputFiles(directory);
     await expect(page.getByRole("status")).toHaveText("5 ページを読み込みました。");
     await page.getByRole("button", { name: "分類する" }).click();
     const pending = page.getByTestId("paragraph-review-pending");

@@ -108,3 +108,29 @@ it.each([ ["ja", "要約", "ページ", "既存か生成か判別できません
   expect(gate.textContent).toContain(ambiguous);
   await act(async () => root.unmount());
 });
+
+describe("file picker", () => {
+  it("hides native inputs with a visually-hidden class and labels them with buttons", async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    function Harness() {
+      const factory = useFactory(vi.fn(), "en");
+      return <FactoryScreen factory={factory} ready={false} publish={vi.fn()} />;
+    }
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    await act(async () => createRoot(container).render(<Harness />));
+    const inputs = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="file"]'));
+    expect(inputs).toHaveLength(2);
+    for (const input of inputs) {
+      expect(input.className).toContain("app-vh");
+      expect(input.hidden).toBe(false);
+      expect(input.closest("label.app-pick")).not.toBeNull();
+    }
+    expect(inputs[0]!.hasAttribute("webkitdirectory")).toBe(true);
+    expect(inputs[1]!.hasAttribute("webkitdirectory")).toBe(false);
+    expect(inputs[0]!.closest("label")!.textContent).toBe("Choose a folder");
+    expect(inputs[1]!.closest("label")!.textContent).toBe("Choose Markdown files");
+    expect(container.textContent).toContain("Drop a folder or Markdown files here");
+    expect(container.textContent).toContain("Try with the sample GBrain");
+  });
+});
