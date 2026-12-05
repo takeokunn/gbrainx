@@ -3,17 +3,23 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { getLpDict, parseLang, type LpLang } from "./i18n";
 import { Landing } from "./landing";
+import { meta } from "../routes/home";
 
 function render(lang: LpLang): string {
   return renderToStaticMarkup(<MemoryRouter><Landing lang={lang} onLang={() => {}} /></MemoryRouter>);
 }
 
 describe("parseLang", () => {
-  it("uses English only when requested", () => {
+  it("uses Japanese only when requested", () => {
     expect(parseLang("en")).toBe("en");
     expect(parseLang("ja")).toBe("ja");
-    expect(parseLang(null)).toBe("ja");
-    expect(parseLang("fr")).toBe("ja");
+    expect(parseLang(null)).toBe("en");
+    expect(parseLang("fr")).toBe("en");
+  });
+
+  it.each([["", "en"], ["?lang=fr", "en"], ["?lang=ja", "ja"], ["?lang=en", "en"]] as const)("uses %s for metadata", (search, lang) => {
+    const args = { location: { search } } as Parameters<typeof meta>[0];
+    expect(meta(args)[1].content).toBe(getLpDict(lang).sub);
   });
 });
 
@@ -28,15 +34,15 @@ describe("Landing", () => {
     expect(html.match(/<h1[ >]/g)).toHaveLength(1);
     expect(html).toMatch(new RegExp(`^<div class="buyer" lang="${lang}"`));
     expect(html).toContain(`aria-label="${t.navLabel}"`);
-    expect(html).toContain(`href="https://github.com/garrytan/gbrain"`);
+    expect(html.match(/href="https:\/\/github\.com\/garrytan\/gbrain"/g)).toHaveLength(2);
     for (const key of ["h1a", "h1b", "pT", "sT", "howTitle", "s1t", "s2t", "s3t", "safeTitle", "k1t", "k2t", "k3t", "footer"] as const) {
       expect(html).toContain(t[key]);
     }
     expect(html).not.toContain("undefined");
     expect(html).toContain('id="how"');
     expect(html).toContain('id="safety"');
-    expect(html).toContain(`href="${lang === "en" ? "/demo?lang=en" : "/demo"}"`);
-    expect(html).toContain(`href="${lang === "en" ? "/sell?lang=en" : "/sell"}"`);
+    expect(html).toContain(`href="/demo?lang=${lang}"`);
+    expect(html).toContain(`href="/sell?lang=${lang}"`);
     expect(html).toContain("claude mcp add gbrainx -- npx -y gbrainx-mcp");
     expect(html).toContain("Stripe Double-Charge Prevention");
     expect(html).toContain("$0.50");
@@ -55,5 +61,11 @@ describe("Landing", () => {
     const html = render("en");
     expect(html).toContain("From the official GBrain README, by Garry Tan");
     expect(html).toContain("GBrain is the open-source memory published by Garry Tan.");
+  });
+
+  it("attributes the Japanese GBrain source in the rendered copy", () => {
+    const html = render("ja");
+    expect(html).toContain("GBrain 公式リポジトリ（Garry Tan 氏作）の README より");
+    expect(html).toContain("GBrain は Garry Tan 氏が公開したオープンソースのメモリ。");
   });
 });

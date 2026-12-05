@@ -8,6 +8,7 @@ import { Header } from "../demo/header";
 import { useDemo } from "../demo/use-demo";
 import { demoTerminalData } from "../demo/terminal-data";
 import { demoEarningsData, demoFactoryData } from "../demo/display-data";
+import { getLang } from "../root-i18n";
 
 export function parseDemoParams(params: URLSearchParams) {
   const session = params.get("session") ?? "";
@@ -21,14 +22,14 @@ export function demoDataAttributes(mode: "mock" | "live", source: "mock" | "live
   return { "data-mode": mode, "data-source": source, "data-fallback": fallback.length ? fallback.join(",") : undefined };
 }
 
-export function meta() {
-  return [{ title: "GbrainX demo" }];
+export function meta({ location }: { location: { search: string } }) {
+  return [{ title: getLang(location.search) === "ja" ? "GbrainX デモ" : "GbrainX demo" }];
 }
 
 export default function Demo() {
   const [params] = useSearchParams();
   const { mode, session } = parseDemoParams(params);
-  const view = useDemo(params.get("lang") === "en" ? "en" : "ja", mode, session);
+  const view = useDemo(getLang(params.toString()), mode, session);
   const { lang } = view.state;
   useEffect(() => {
     document.documentElement.lang = lang;

@@ -23,14 +23,16 @@ describe("seller landing page", () => {
     expect(html).not.toMatch(/装着|\bmount(?:ed|ing)?\b/i);
     expect(html).toContain(t.f3d);
     expect(html).toContain(t.gbBody);
-    expect(html).toContain(`href="https://github.com/garrytan/gbrain"`);
+    expect(html.match(/href="https:\/\/github\.com\/garrytan\/gbrain"/g)).toHaveLength(2);
     expect(html).toContain(t.s4d);
-    expect(html).toContain(`href="${lang === "en" ? "/demo?lang=en" : "/demo"}"`);
-    expect(html).toContain(`href="${lang === "en" ? "/?lang=en" : "/"}"`);
+    expect(html).toContain(`href="/demo?lang=${lang}"`);
+    expect(html).toContain(`href="/?lang=${lang}"`);
     expect(html).toContain(`aria-pressed="true">${lang.toUpperCase()}</button>`);
   });
   it("uses the requested language in metadata", () => {
     expect(meta({ location: { search: "?lang=en" } })[1].content).toBe(sellerCopy("en").sub);
-    expect(meta({ location: { search: "" } })[1].content).toBe(sellerCopy("ja").sub);
+    expect(meta({ location: { search: "?lang=ja" } })[1].content).toBe(sellerCopy("ja").sub);
+    expect(meta({ location: { search: "" } })[1].content).toBe(sellerCopy("en").sub);
+    expect(meta({ location: { search: "?lang=fr" } })[1].content).toBe(sellerCopy("en").sub);
   });
 });

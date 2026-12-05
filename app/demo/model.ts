@@ -9,7 +9,7 @@ export type TerminalPhase = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export type Lang = "ja" | "en";
 
 export interface DemoState {
-  lang: Lang; // initial: ?lang=en, else "ja". The restart button never changes it.
+  lang: Lang; // initial: ?lang=ja, else "en". The restart button never changes it.
   view: View; // initial "factory"
   loaded: boolean; // initial false
   review: null | "keep" | "drop";

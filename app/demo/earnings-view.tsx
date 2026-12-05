@@ -112,7 +112,7 @@ export function EarningsView(props: EarningsProps) {
         <h2>{t.splitTitle}</h2>
         <div style={{ display: "flex", borderRadius: 8, overflow: "hidden", color: palette.white }}>
           <div style={{ width: "90%", background: palette.navy, padding: 10 }}>{t.splitYou} 90%</div>
-          <div style={{ width: "10%", background: palette.blue, padding: 10 }}>10%</div>
+          <div style={{ width: "10%", minWidth: 53, background: palette.blue, padding: 10 }}>10%</div>
         </div>
         <p>{t.splitFee}</p>
       </div>

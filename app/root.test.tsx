@@ -5,7 +5,7 @@ import { ErrorBoundary } from "./root";
 import { errorMessages, getLang } from "./root-i18n";
 
 describe("document language", () => {
-  it.each([["", "ja"], ["?lang=ja", "ja"], ["?lang=en", "en"], ["?lang=fr", "ja"]] as const)(
+  it.each([["", "en"], ["?lang=ja", "ja"], ["?lang=en", "en"], ["?lang=fr", "en"]] as const)(
     "selects %s as %s", (search, expected) => expect(getLang(search)).toBe(expected),
   );
 });

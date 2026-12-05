@@ -25,7 +25,7 @@ const AGENT_EXPECTED = { phase1: 0, phase2: 800, phase3: 1600, phase4: 2400, pha
 const chip = (page: Page, id: string) => page.locator("button").filter({ hasText: new RegExp(`^${id}$`) });
 
 async function open(page: Page, lang: Lang = "ja") {
-	await page.goto(lang === "en" ? "/demo?lang=en" : "/demo");
+	await page.goto(`/demo?lang=${lang}`);
 	await expect(page.getByRole("button", { name: demoDict(lang).upload })).toBeVisible();
 	await expect(page).toHaveTitle(demoDict(lang).title);
 	await expect(page.locator("[data-mode]")).toHaveAttribute("lang", lang);
@@ -181,8 +181,30 @@ test.describe("factory screen", () => {
 	});
 });
 
+test("demo defaults to English", async ({ page }) => {
+  await page.goto("/demo");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("button", { name: demoDict("en").upload })).toBeVisible();
+  await expect(page).toHaveTitle(demoDict("en").title);
+});
+
 test.describe("Claude Code and earnings", () => {
   const t = demoDict("ja");
+
+  test("shows the full revenue split label on mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+    await page.getByRole("button", { name: t.tabEarn }).click();
+    const segment = page.getByText("10%", { exact: true });
+    await expect(segment).toBeVisible();
+    const bounds = await segment.evaluate((element) => {
+      const text = document.createRange();
+      text.selectNodeContents(element);
+      return { text: text.getBoundingClientRect().toJSON(), bar: element.parentElement!.getBoundingClientRect().toJSON() };
+    });
+    expect(bounds.text.left).toBeGreaterThanOrEqual(bounds.bar.left);
+    expect(bounds.text.right).toBeLessThanOrEqual(bounds.bar.right);
+  });
 
   for (const lang of ["ja", "en"] as const) {
     test(`imports the resolved pack and clears it on replay and reset (${lang})`, async ({ page }) => {

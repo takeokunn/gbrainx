@@ -1,5 +1,5 @@
 export function getLang(search: string): "ja" | "en" {
-  return new URLSearchParams(search).get("lang") === "en" ? "en" : "ja";
+  return new URLSearchParams(search).get("lang") === "ja" ? "ja" : "en";
 }
 
 export const errorMessages = {

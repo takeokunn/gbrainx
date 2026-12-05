@@ -18,9 +18,8 @@ function trackForeignRequests(page: Page, baseURL: string | undefined): string[]
 for (const audience of ["buyer", "seller"] as const) {
   for (const lang of ["ja", "en"] as Lang[]) {
     const t = audience === "buyer" ? lpDict(lang) : seller[lang];
-    const path = `${audience === "buyer" ? "/" : "/sell"}${lang === "en" ? "?lang=en" : ""}`;
-    const demoPath = lang === "en" ? "/demo?lang=en" : "/demo";
-    const otherPath = audience === "buyer" ? (lang === "en" ? "/sell?lang=en" : "/sell") : (lang === "en" ? "/?lang=en" : "/");
+    const path = `${audience === "buyer" ? "/" : "/sell"}?lang=${lang}`;
+    const otherPath = audience === "buyer" ? "/sell" : "/";
 
     test.describe(`${audience} LP (${lang})`, () => {
       test("serves localized metadata and HTML language before hydration", async ({ request }) => {
@@ -45,8 +44,16 @@ for (const audience of ["buyer", "seller"] as const) {
         await expect(page.getByRole("contentinfo").getByText(t.footer, { exact: true })).toBeVisible();
         await expect(page.getByRole("button", { name: t.ctaForm, exact: true })).toHaveCount(0);
         await expect(page.getByText(t.formNote, { exact: true })).toHaveCount(0);
-        await expect(page.locator(`a[href="${demoPath}"]`)).toHaveCount(2);
-        await expect(page.locator(`a[href="${otherPath}"]`).first()).toBeVisible();
+        const demos = page.locator('a[href^="/demo"]');
+        await expect(demos).toHaveCount(2);
+        for (const href of await demos.evaluateAll(nodes => nodes.map(node => (node as HTMLAnchorElement).href))) {
+          expect(new URL(href).searchParams.get("lang") ?? "en").toBe(lang);
+        }
+        const other = page.locator("a").filter({ hasText: t.navOther }).first();
+        await expect(other).toBeVisible();
+        const otherUrl = new URL((await other.getAttribute("href"))!, page.url());
+        expect(otherUrl.pathname).toBe(otherPath);
+        expect(otherUrl.searchParams.get("lang") ?? "en").toBe(lang);
         expect(foreign, "initial page must not contact Typeform or other third parties").toEqual([]);
       });
 
@@ -56,7 +63,7 @@ for (const audience of ["buyer", "seller"] as const) {
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
         expect(widths.scroll).toBeLessThanOrEqual(widths.client);
-        const ctas = page.locator(`a[href="${demoPath}"]`);
+        const ctas = page.locator('a[href^="/demo"]');
         await expect(ctas).toHaveCount(2);
         for (let i = 0; i < 2; i++) {
           const box = await ctas.nth(i).boundingBox();
@@ -65,31 +72,45 @@ for (const audience of ["buyer", "seller"] as const) {
           expect(box!.width).toBeGreaterThanOrEqual(44);
         }
         await ctas.first().click();
-        await expect(page).toHaveURL(new RegExp(lang === "en" ? "/demo\\?lang=en$" : "/demo$"));
+        await expect(page).toHaveURL(/\/demo(?:\?.*)?$/);
+        expect(new URL(page.url()).searchParams.get("lang") ?? "en").toBe(lang);
       });
     });
   }
 
   test(`${audience} language controls switch copy and links`, async ({ page }) => {
     const path = audience === "buyer" ? "/" : "/sell";
-    await page.goto(path + "?utm_source=test-source&utm_medium=test-medium&utm_campaign=test-campaign");
+    await page.goto(path + "?lang=ja&utm_source=test-source&utm_medium=test-medium&utm_campaign=test-campaign");
     const en = audience === "buyer" ? lpDict("en") : seller.en;
     const ja = audience === "buyer" ? lpDict("ja") : seller.ja;
     await page.getByRole("button", { name: "EN", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`\\?utm_source=test-source&utm_medium=test-medium&utm_campaign=test-campaign&lang=en$`));
+    await expect.poll(() => new URL(page.url()).searchParams.get("lang")).toBe("en");
+    for (const [key, value] of Object.entries({ utm_source: "test-source", utm_medium: "test-medium", utm_campaign: "test-campaign" })) expect(new URL(page.url()).searchParams.get(key)).toBe(value);
     expect(new URL(page.url()).pathname).toBe(path);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(page).toHaveTitle("GbrainX | " + en.eyebrow);
     await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", en.sub);
     await expect(page.getByText(en.sub, { exact: true })).toBeVisible();
-    await expect(page.locator('a[href="/demo?lang=en"]').first()).toBeVisible();
+    await expect(page.locator('a[href^="/demo"]').first()).toBeVisible();
+    const enDemoUrl = new URL((await page.locator('a[href^="/demo"]').first().getAttribute("href"))!, page.url());
+    expect(enDemoUrl.searchParams.get("lang") ?? "en").toBe("en");
     await page.getByRole("button", { name: "JA", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`\\?utm_source=test-source&utm_medium=test-medium&utm_campaign=test-campaign&lang=ja$`));
+    await expect.poll(() => new URL(page.url()).searchParams.get("lang")).toBe("ja");
+    for (const [key, value] of Object.entries({ utm_source: "test-source", utm_medium: "test-medium", utm_campaign: "test-campaign" })) expect(new URL(page.url()).searchParams.get(key)).toBe(value);
     expect(new URL(page.url()).pathname).toBe(path);
     await expect(page.locator("html")).toHaveAttribute("lang", "ja");
     await expect(page).toHaveTitle("GbrainX | " + ja.eyebrow);
     await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", ja.sub);
     await expect(page.getByText(ja.sub, { exact: true })).toBeVisible();
-    await expect(page.locator('a[href="/demo"]').first()).toBeVisible();
+    const demoUrl = new URL((await page.locator('a[href^="/demo"]').first().getAttribute("href"))!, page.url());
+    expect(demoUrl.searchParams.get("lang")).toBe("ja");
+  });
+
+  test(`${audience} defaults to English`, async ({ page }) => {
+    await page.goto(audience === "buyer" ? "/" : "/sell");
+    const en = audience === "buyer" ? lpDict("en") : seller.en;
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page).toHaveTitle("GbrainX | " + en.eyebrow);
+    await expect(page.getByText(en.sub, { exact: true })).toBeVisible();
   });
 }

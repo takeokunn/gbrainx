@@ -1,9 +1,14 @@
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
-import Demo, { demoDataAttributes, parseDemoParams } from "../../routes/demo";
+import Demo, { demoDataAttributes, meta, parseDemoParams } from "../../routes/demo";
 
 describe("demo URL and attributes", () => {
+  it.each([["", "en", "GbrainX demo"], ["?lang=ja", "ja", "GbrainX デモ"], ["?lang=fr", "en", "GbrainX demo"]] as const)("renders the language for %s", (search, lang, title) => {
+    const html = renderToString(<MemoryRouter initialEntries={[`/demo${search}`]}><Demo /></MemoryRouter>);
+    expect(html).toContain(`lang="${lang}"`);
+    expect(meta({ location: { search } })[0].title).toBe(title);
+  });
   it("validates mode and session", () => {
     expect(parseDemoParams(new URLSearchParams())).toEqual({ mode: "mock", session: "demo" });
     expect(parseDemoParams(new URLSearchParams("mode=live&session=a_B-9"))).toEqual({ mode: "live", session: "a_B-9" });

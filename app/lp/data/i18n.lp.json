@@ -2,9 +2,9 @@
   "ja": {
     "navLabel": "ページ内",
     "footer": "GbrainX · c0mpiled ハッカソン作品 · 2026",
-    "gbSrc": "GBrain 公式リポジトリの README より",
+    "gbSrc": "GBrain 公式リポジトリ（Garry Tan 氏作）の README より",
     "gbNote": "GbrainX は GBrain の形式を使う独立したハッカソン作品で、GBrain の公式製品ではありません。",
-    "gbBody": "GBrain はオープンソースのメモリ。メモは Markdown のまま保存され、[[wikilink]] で知識グラフになり、答えには出典が付く。GbrainX はその上に「専門知識の出品と購入」を足す拡張です。",
+    "gbBody": "GBrain は Garry Tan 氏が公開したオープンソースのメモリ。メモは Markdown のまま保存され、[[wikilink]] で知識グラフになり、答えには出典が付く。GbrainX はその上に「専門知識の出品と購入」を足す拡張です。",
     "navHow": "使い方",
     "navSafety": "安全性",
     "navOther": "出品者の方へ",

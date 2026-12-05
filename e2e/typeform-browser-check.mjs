@@ -122,7 +122,7 @@ try {
   ]) {
     const context = await contextFor({ failImport: true });
     const page = await context.newPage();
-    await page.goto(`${base}${path}?utm_source=alpha&utm_medium=beta&utm_campaign=gamma`);
+    await page.goto(`${base}${path}?lang=ja&utm_source=alpha&utm_medium=beta&utm_campaign=gamma`);
     await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: jaLabel }).first().click();
     await page.getByRole("link", { name: jaLabel }).waitFor();
