@@ -9,11 +9,12 @@ import type { DemoView, PACK } from "./model";
 
 const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
-const panel: CSSProperties = {
+export const factoryPanelStyle: CSSProperties = {
   background: palette.white,
   border: `1px solid ${palette.border}`,
   borderRadius: 20,
 };
+const panel = factoryPanelStyle;
 
 const solidButton: CSSProperties = {
   border: 0,
@@ -36,6 +37,10 @@ const CSS = `
 @media(max-width:640px){.fv-root{padding-left:14px!important;padding-right:14px!important}.fv-gcell{width:66px!important}.fv-gcirc{width:46px!important;height:46px!important}.fv-gline{margin-top:22px!important}.fv-glabel{font-size:11.5px!important;text-align:center}.fv-gstat{font-size:10.5px!important}.fv-root section{max-width:100%!important}.fv-results{grid-template-columns:minmax(0,1fr)!important}}
 `;
 
+export function FactoryResults({ children }: { children: ReactNode }) {
+  return <div className="fv-results" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))", gap: 20 }}>{children}</div>;
+}
+
 function Brain({ color = palette.mutedLight }: { color?: string }) {
   return <svg width="44" height="44" viewBox="72 36 56 56" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M100 40c-10 0-22 2-24 12-10 2-14 14-8 22-4 10 4 20 14 18 4 6 12 6 18 2M100 40c10 0 22 2 24 12 10 2 14 14 8 22 4 10-4 20-14 18-4 6-12 6-18 2M100 40v56" />
@@ -55,7 +60,7 @@ const icon = {
   "aria-hidden": true,
 } as const;
 
-function GateIcon({ index }: { index: GateView["index"] }) {
+export function GateIcon({ index }: { index: GateView["index"] }) {
   switch (index) {
     case 1:
       return (
@@ -513,13 +518,7 @@ export function FactoryView({ view, data }: { view: DemoView; data: FactoryData 
         </section>
       </div>
 
-      <div className="fv-results"
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
-          gap: 20,
-        }}
-      >
+      <FactoryResults>
           <ResultCard card="graph" opacity={results.distillOpacity} title={t.distTitle} meta={t.distMeta} metaColor={palette.muted}>
             {data.distilled.map(([label, value, source]) => <div key={source}><strong>{label}</strong> · {value} <code>{source}</code></div>)}
           </ResultCard>
@@ -530,7 +529,7 @@ export function FactoryView({ view, data }: { view: DemoView; data: FactoryData 
           <ResultCard card="eval" opacity={results.evalOpacity} title={t.evalTitle} meta={done ? t.evalMetaDone : "—"} metaColor={palette.greenText}>
             {data.evalStages.map(([label, detail, calls]) => <div key={label}><strong>{done ? "✓ " : ""}{label}</strong> · {detail} · {calls}</div>)}
           </ResultCard>
-      </div>
+      </FactoryResults>
     </div>
   );
 }

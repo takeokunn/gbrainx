@@ -59,7 +59,7 @@ function clearWork(state: FactoryState): FactoryState {
     evaluation: { ...state.evaluation, static: null, keyword: null } };
 }
 
-export function buildFactoryPackInput(state: FactoryState, createdAt: string): { pages: Page[]; input: PackInput } {
+export function buildFactoryPackInput(state: FactoryState, createdAt: string, existingIds?: string[]): { pages: Page[]; input: PackInput } {
   if (!state.distilled || !state.scrub) throw new Error("コンパイルが必要です。");
   const sourceIds = new Map<string, string>();
   const pages = state.pages.flatMap((page) => {
@@ -73,7 +73,7 @@ export function buildFactoryPackInput(state: FactoryState, createdAt: string): {
     entries.map((entry) => ({ ...entry, sourceId: sourceIds.get(entry.sourceId) ?? "" }))])) as DistilledPack["fields"];
   const distilled = { ...state.distilled, fields };
   const input: PackInput = {
-    title: state.title, domain: state.domain, version: "v1", errorSignatures: distilled.errorSignatures,
+    title: state.title, domain: state.domain, version: "v1", errorSignatures: distilled.errorSignatures, existingIds,
     eval: { without: "事前に記録した結果", with: "事前に記録した結果", recorded: true }, createdAt,
     forbiddenDictionary: state.scrub.dictionary,
     staticEvaluation: { distilled, testNames: state.evaluation.testNames, testCode: [...state.evaluation.testCode, ...state.evaluation.problem.split(/\r?\n/)], keywords: state.evaluation.keywords },
@@ -81,8 +81,8 @@ export function buildFactoryPackInput(state: FactoryState, createdAt: string): {
   return { pages, input };
 }
 
-export function createFactoryPack(state: FactoryState, createdAt: string): Pack {
-  const { pages, input } = buildFactoryPackInput(state, createdAt);
+export function createFactoryPack(state: FactoryState, createdAt: string, existingIds?: string[]): Pack {
+  const { pages, input } = buildFactoryPackInput(state, createdAt, existingIds);
   return createPack(pages, input);
 }
 

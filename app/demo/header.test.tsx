@@ -20,6 +20,11 @@ describe("Header", () => {
     const html = render(initialState(lang));
     expect(html).toMatch(new RegExp(`<a href="${href.replace("?", "\\?")}"[^>]*>.*GbrainX</span></a>`));
   });
+  it.each([["ja", "/?lang=ja"], ["en", "/"]] as const)("links the app %s logo to the matching home language", (lang, href) => {
+    const app = { view: "factory" as const, lang, current: 0, setView() {}, setLang() {}, restart() {}, resetDisabled: false };
+    const html = renderToStaticMarkup(<Header app={app} t={getDict(lang)} />);
+    expect(html).toMatch(new RegExp(`<a href="${href.replace("?", "\\?")}"[^>]*>.*GbrainX</span></a>`));
+  });
   it.each([
     ["initial", {}, 0],
     ["verifying", { fPhase: 4 }, 0],

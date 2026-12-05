@@ -5,8 +5,9 @@ import { EvaluationFeedback } from "./evaluation-feedback";
 import { readImportEntries, readImportFiles, type ImportProgress } from "../../packages/web/src/import-input";
 import { ScrollList } from "./scroll-list";
 import { palette } from "../demo/palette";
+import { factoryPanelStyle, FactoryResults, GateIcon } from "../demo/factory-view";
 
-const card = { background: palette.white, border: `1px solid ${palette.border}`, borderRadius: 20, padding: 20 } as const;
+const card = { ...factoryPanelStyle, padding: 20, minWidth: 0 } as const;
 const button = { background: palette.navy, color: palette.white, border: 0, borderRadius: 999, padding: "12px 20px", cursor: "pointer" } as const;
 
 const sample = Object.entries(import.meta.glob<string>("../../samples/brain/**/*.md", { eager: true, query: "?raw", import: "default" }))
@@ -15,7 +16,7 @@ const sample = Object.entries(import.meta.glob<string>("../../samples/brain/**/*
 type SourceFile = { name: string; markdown: string };
 
 
-export function useFactory(setMessage: (message: string) => void, lang: "ja" | "en" = "en") {
+export function useFactory(setMessage: (message: string) => void, lang: "ja" | "en" = "en", existingIds: string[] = []) {
   const [state, dispatch] = useReducer(factoryReducer, initialFactoryState);
   const [packError, setPackError] = useState("");
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
@@ -68,7 +69,7 @@ export function useFactory(setMessage: (message: string) => void, lang: "ja" | "
   function makePack() {
     setPackError("");
     try {
-      const draft = createFactoryPack(state, new Date().toISOString());
+      const draft = createFactoryPack(state, new Date().toISOString(), existingIds);
       dispatch({ type: "draft", draft });
       setMessage("");
     } catch (error) {
@@ -149,17 +150,16 @@ export function FactoryScreen({ factory, ready, publish }: { factory: Factory; r
     const next = { ...evaluation, ...patch };
     dispatch({ type: "evaluation-input", problem: next.problem, testNames: next.testNames, testCode: next.testCode, keywords: next.keywords });
   }
-  return <section aria-labelledby="factory" style={{ color: palette.navy, padding: "28px 24px 48px", background: palette.background, minWidth: 0, overflowWrap: "anywhere" }}><h2 id="factory">ファクトリー</h2>
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(280px,100%),1fr))", gap: 20 }}>
-      <div style={card}><InputGate factory={factory} /><ClassifyGate factory={factory} /></div>
-      <div style={card}><h3>4ゲート</h3><div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>{["枝刈り", "蒸留", "秘密除去", "効果測定"].map((label, index) => <div key={label} style={{ textAlign: "center", flex: "1 1 70px" }}><div style={{ margin: "0 auto 8px", width: 54, height: 54, borderRadius: "50%", display: "grid", placeItems: "center", background: [state.pruningPassed, state.distillationCheck?.passed, state.scrub?.confirmed, state.evaluation.static?.passed && state.evaluation.keyword?.passed][index] ? palette.green : palette.background, color: palette.navy }}>{index + 1}</div>{label}</div>)}</div><PackGate factory={factory} ready={ready} publish={publish} /></div>
+  return <section className="app-factory" aria-labelledby="factory" style={{ color: palette.navy, padding: "28px 24px 48px", background: palette.background, minWidth: 0, overflowWrap: "anywhere" }}><style>{`.app-factory-top{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr) minmax(0,320px);gap:20px}@media(max-width:900px){.app-factory-top{grid-template-columns:minmax(0,1fr)}.app-factory{padding-left:14px!important;padding-right:14px!important}}`}</style><h2 id="factory" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}>ファクトリー</h2>
+    <div className="app-factory-top">
+      <div style={card} data-testid="gate-prune" data-status={state.pruningPassed ? "passed" : "pending"}><InputGate factory={factory} /><ClassifyGate factory={factory} /></div>
+      <div style={card}><h3>4ゲート</h3><div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>{["枝刈り", "蒸留", "秘密除去", "効果測定"].map((label, index) => <div key={label} style={{ textAlign: "center", flex: "1 1 70px" }}><div style={{ margin: "0 auto 8px", width: 54, height: 54, borderRadius: "50%", display: "grid", placeItems: "center", background: [state.pruningPassed, state.distillationCheck?.passed, state.scrub?.confirmed, state.evaluation.static?.passed && state.evaluation.keyword?.passed][index] ? palette.green : palette.background, color: palette.navy }}>{<GateIcon index={(index + 1) as 1 | 2 | 3 | 4} />}</div>{label}</div>)}</div><PackGate factory={factory} ready={ready} publish={publish} /></div>
       <div style={{ ...card, background: factory.state.draft ? palette.navy : palette.background, color: factory.state.draft ? palette.white : palette.muted }}><h3>Expert brain</h3>{factory.state.draft ? <><strong>{factory.state.draft.title}</strong><p>{factory.state.draft.nodes.length} ページ</p></> : <p>パックを作成するとここに表示されます。</p>}</div>
     </div>
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(260px,100%),1fr))", gap: 20, marginTop: 20 }}>
-      <div style={card} data-testid="gate-prune" data-status={state.pruningPassed ? "passed" : "pending"}><h3>枝刈り</h3><p>{state.unconfirmed ? "要確認の段落があります。" : state.pruningPassed ? "判定完了" : "分類後に結果を表示します。"}</p></div>
+    <div style={{ marginTop: 20 }}><FactoryResults>
       <div style={card} data-testid="gate-distill" data-status={state.distillationCheck?.passed ? "passed" : "pending"}><h3>蒸留</h3>{state.distilled ? <>{!!state.distilled.fallbackCandidates?.length && <p>保持した段落から低確信度の候補を表示しています。内容を確認し、5項目を記入してください。</p>}{fields.map((field) => { const entries = state.distilled!.fields[field]; const candidates = state.distilled!.fallbackCandidates?.filter(candidate => (candidate.field ?? "symptom") === field) ?? []; return <div key={field}><label style={{ display: "block" }}>{field}<textarea data-testid={`distill-${field}`} value={entries.map(entry => entry.text).join("\n")} onChange={(event) => dispatch({ type: "distill-field", field, entries: [{ text: event.target.value, sourceId: entries[0]?.sourceId ?? state.distilled!.sourceIds[0] ?? "" }] })} /><small>{entries.map(entry => entry.sourceId).join(", ")}</small></label>{candidates.length > 0 && <div data-testid={field === "symptom" ? "distill-fallback-candidates" : `distill-fallback-${field}`}><ul>{candidates.map((candidate, index) => <li key={`${candidate.sourceId}-${index}`}><p>{candidate.text}</p><small>出典 {candidate.sourceId} · 確信度 {candidate.confidence}</small><br /><button type="button" onClick={() => dispatch({ type: "distill-field", field, entries: [{ text: candidate.text, sourceId: candidate.sourceId }] })}>{fieldLabels[field]}に使う</button></li>)}</ul></div>}</div>; })}<label>検索語（改行区切り）<textarea value={state.distilled.errorSignatures.join("\n")} onChange={(event) => dispatch({ type: "signatures", values: event.target.value.split("\n").filter(Boolean) })} /></label></> : <p>コンパイル後に結果を表示します。</p>}</div>
       <div style={card} data-testid="gate-scrub" data-status={state.scrub?.confirmed && state.scrub.result.remaining === 0 ? "passed" : "pending"}><ScrubGate factory={factory} />{!state.scrub && <><h3>秘密情報の除去</h3><p>コンパイル後に結果を表示します。</p></>}</div>
       <div style={card} data-testid="gate-evaluation" data-status={evaluation.static?.passed && evaluation.keyword?.passed ? "passed" : "pending"}><h3>効果測定</h3>{state.distilled && <><label>課題<textarea data-testid="evaluation-problem" value={evaluation.problem} onChange={(event) => updateEvaluation({ problem: event.target.value })} /></label><label>テスト名（改行区切り）<textarea value={evaluation.testNames.join("\n")} onChange={(event) => updateEvaluation({ testNames: event.target.value.split("\n") })} /></label><label>テストコード<textarea value={evaluation.testCode.join("\n")} onChange={(event) => updateEvaluation({ testCode: event.target.value.split("\n") })} /></label><label>合言葉（カンマ区切り）<input data-testid="evaluation-keywords" value={evaluation.keywords.join(", ")} onChange={(event) => updateEvaluation({ keywords: event.target.value.split(",").map(v => v.trim()).filter(Boolean) })} /></label><p data-testid="evaluation-stage-0" data-status={evaluation.static?.passed ? "passed" : "pending"}>静的検査 {evaluation.static?.passed ? "✓" : "未完了"}</p><p data-testid="evaluation-stage-1" data-status={evaluation.keyword?.passed ? "passed" : "pending"}>合言葉 {evaluation.keyword?.passed ? "✓" : "未完了"}</p></>}</div>
-    </div>
+    </FactoryResults></div>
   </section>;
 }

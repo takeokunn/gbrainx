@@ -1,9 +1,15 @@
 import { palette } from "./palette";
-import type { DemoView } from "./model";
+import type { DemoView, Lang, View } from "./model";
+import type { Dict } from "./i18n";
 
-export function Header({ view }: { view: DemoView }) {
-  const { state, t, actions } = view;
-  const current = state.earnSeen ? 4 : state.tPhase >= 6 ? 3 : state.published ? 2 : state.fPhase === 5 ? 1 : 0;
+type AppHeader = { view: View; lang: Lang; current: number; setView: (view: View) => void; setLang: (lang: Lang) => void; restart: () => void; resetDisabled: boolean; undo?: () => void };
+export function Header(props: { view: DemoView } | { app: AppHeader; t: Dict }) {
+  const demo = "view" in props ? props.view : undefined;
+  const app = "app" in props ? props.app : undefined;
+  const state = demo?.state ?? app!;
+  const t = demo?.t ?? ("t" in props ? props.t : undefined)!;
+  const actions = demo?.actions ?? app!;
+  const current = demo ? (demo.state.earnSeen ? 4 : demo.state.tPhase >= 6 ? 3 : demo.state.published ? 2 : demo.state.fPhase === 5 ? 1 : 0) : app!.current;
   const tabStyle = (selected: boolean) => ({
     border: 0, cursor: "pointer", padding: "7px 16px", borderRadius: 999,
     fontSize: 13, fontWeight: 600, minHeight: 36,
@@ -32,10 +38,8 @@ export function Header({ view }: { view: DemoView }) {
           </a>
           <span className="demo-hdrtag" style={{ fontSize: 12, color: palette.headerAccent, border: `1px solid ${palette.navyBorder}`, borderRadius: 999, padding: "2px 10px" }}>{t.ext}</span>
         </div>
-        <nav aria-label={t.viewsLabel} style={{ display: "flex", gap: 4, padding: 4, background: palette.navyRaised, borderRadius: 999 }}>
-          <button className="demo-tab" type="button" onClick={() => actions.setView("factory")} aria-pressed={state.view === "factory"} style={tabStyle(state.view === "factory")}>{t.tabFactory}</button>
-          <button className="demo-tab" type="button" onClick={() => actions.setView("agent")} aria-pressed={state.view === "agent"} style={tabStyle(state.view === "agent")}>{t.tabAgent}</button>
-          <button className="demo-tab" type="button" onClick={() => actions.setView("earnings")} aria-pressed={state.view === "earnings"} style={tabStyle(state.view === "earnings")}>{t.tabEarn}</button>
+        <nav role={app ? "tablist" : undefined} aria-label={t.viewsLabel} style={{ display: "flex", gap: 4, padding: 4, background: palette.navyRaised, borderRadius: 999 }}>
+          {([['factory', t.tabFactory], ['agent', t.tabAgent], ['earnings', t.tabEarn]] as const).map(([id, label]) => <button key={id} className="demo-tab" type="button" role={app ? "tab" : undefined} id={app ? `tab-${id}` : undefined} aria-controls={app ? `panel-${id}` : undefined} aria-selected={app ? state.view === id : undefined} onClick={() => actions.setView(id)} aria-pressed={app ? undefined : state.view === id} style={tabStyle(state.view === id)}>{label}</button>)}
         </nav>
         <div style={{ flex: "1 1 auto" }} />
         <div role="img" aria-label={t.progressLabel} style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -47,12 +51,13 @@ export function Header({ view }: { view: DemoView }) {
           <button type="button" onClick={() => actions.setLang("en")} aria-pressed={state.lang === "en"} style={langStyle(state.lang === "en")}>EN</button>
           <button type="button" onClick={() => actions.setLang("ja")} aria-pressed={state.lang === "ja"} style={{ ...langStyle(state.lang === "ja"), borderLeft: `1px solid ${palette.navyBorder}` }}>JA</button>
         </div>
-        <button type="button" onClick={() => actions.restart()} aria-label={t.restart} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 36, height: 36, border: `1px solid ${palette.navyBorder}`, background: "transparent", color: palette.textOnNavy, borderRadius: 8, cursor: "pointer" }}>
+        <button type="button" onClick={() => actions.restart()} disabled={app?.resetDisabled} aria-label={app ? "初期状態に戻す" : t.restart} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 36, height: 36, border: `1px solid ${palette.navyBorder}`, background: "transparent", color: palette.textOnNavy, borderRadius: 8, cursor: "pointer" }}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
             <path d="M3 3v5h5" />
           </svg>
         </button>
+        {app?.undo && <button type="button" onClick={app.undo}>元に戻す</button>}
       </div>
     </header>
   );

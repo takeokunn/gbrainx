@@ -1,11 +1,17 @@
 import type { DemoView } from "./model";
 import type { Dict } from "./i18n";
 import { palette } from "./palette";
+import type { ReactNode } from "react";
 
-const card = {
+export const earningsCardStyle = {
   background: palette.white, border: `1px solid ${palette.border}`,
   borderRadius: 14, padding: 22,
 } as const;
+const card = earningsCardStyle;
+
+export function EarningsShell({ children, labelledBy }: { children: ReactNode; labelledBy?: string }) {
+  return <section className="demo-earnings" aria-labelledby={labelledBy} style={{ padding: "32px 24px 48px", minWidth: 0, overflowWrap: "anywhere" }}>{children}</section>;
+}
 
 export interface EarningsData {
   balance: string;
@@ -36,7 +42,7 @@ export function EarningsView(props: EarningsProps) {
   const columns = [t.colPack, t.colPrice, t.colMounts, t.colSolved, t.colEval, t.colEarned, t.colStatus];
 
   return (
-    <section className="demo-earnings" style={{ padding: "32px 24px 48px" }}>
+    <EarningsShell>
       <style>{`@media(max-width:640px){.demo-earnings{padding-left:14px!important;padding-right:14px!important}.demo-earnings table{min-width:0!important;table-layout:fixed}.demo-earnings .demo-mhide{display:none}.demo-earnings td,.demo-earnings th{overflow-wrap:anywhere}.demo-earnings p,.demo-earnings small{overflow-wrap:anywhere}}`}</style>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
         <div><h1>{t.earnTitle}</h1><p>{t.earnSub}</p></div>
@@ -118,6 +124,6 @@ export function EarningsView(props: EarningsProps) {
         </div>
         <p>{t.splitFee}</p>
       </div>
-    </section>
+    </EarningsShell>
   );
 }

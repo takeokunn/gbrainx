@@ -1,6 +1,15 @@
 import type { DemoView } from "./model";
 import type { TerminalData } from "./terminal-data";
 import { palette } from "./palette";
+import type { ReactNode } from "react";
+
+export function TerminalShell({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
+  return <div className="demo-term" style={{ background: palette.navy, color: palette.textOnNavy, borderRadius: 16, overflow: "hidden", fontFamily: '"JetBrains Mono", monospace', fontSize: 13, lineHeight: 1.9 }}>
+    <div style={{ padding: "12px 20px", borderBottom: `1px solid ${palette.navyBorder}` }}><span aria-hidden="true" style={{ display: "inline-flex", gap: 6 }}>{[0, 1, 2].map(i => <span key={i} style={{ width: 8, height: 8, borderRadius: "50%", background: palette.muted }} />)}</span><span style={{ marginLeft: 10, fontSize: 12, color: "#7E97B3" }}>{title}</span></div>
+    <div className="demo-term-body" aria-live="polite" style={{ padding: "20px 24px 22px", minHeight: 470, overflowWrap: "anywhere" }}>{children}</div>
+    {footer && <div style={{ padding: "12px 24px", borderTop: `1px solid ${palette.navyBorder}`, display: "flex", gap: 24, flexWrap: "wrap" }}>{footer}</div>}
+  </div>;
+}
 
 export function AgentView({ view, data }: { view: DemoView; data: TerminalData }) {
   const { state, t, actions } = view;
@@ -9,16 +18,12 @@ export function AgentView({ view, data }: { view: DemoView; data: TerminalData }
   const button = { border: 0, borderRadius: 999, padding: "0 26px", minHeight: 50, cursor: "pointer", fontSize: 15, fontWeight: 700 } as const;
   return <section className="demo-agent" style={{ maxWidth: 1000, margin: "0 auto", padding: "30px 24px 48px" }}>
     <style>{`@keyframes demo-cursor { 50% { opacity: 0; } } @media(max-width:640px){.demo-agent{padding-left:14px!important;padding-right:14px!important}.demo-term{font-size:11.5px!important;line-height:1.7!important}.demo-term-body{padding:16px 14px!important}}`}</style>
-    <div className="demo-term" style={{ background: palette.navy, color: palette.textOnNavy, borderRadius: 16, overflow: "hidden", fontFamily: '"JetBrains Mono", monospace', fontSize: 13, lineHeight: 1.9 }}>
-      <div style={{ padding: "12px 20px", borderBottom: `1px solid ${palette.navyBorder}` }}><span aria-hidden="true" style={{ display: "inline-flex", gap: 6 }}>{[0, 1, 2].map(i => <span key={i} style={{ width: 8, height: 8, borderRadius: "50%", background: palette.muted }} />)}</span><span style={{ marginLeft: 10, fontSize: 12, color: "#7E97B3" }}>{t.termTitle}</span></div>
-      <div className="demo-term-body" aria-live="polite" style={{ padding: "20px 24px 22px", minHeight: 470, overflowWrap: "anywhere" }}>
+    <TerminalShell title={t.termTitle} footer={<><span>{t.budget} {data.budget} / {data.budgetLimit}</span><span>{t.statusMounted} · {data.loadedPack}</span></>}>
         {data.rows.filter(row => row.phase <= phase).map((row, index) => (
           <div key={index} data-t-phase={row.phase || undefined}>{row.content}</div>
         ))}
         {running && <span aria-hidden="true" style={{ animation: "demo-cursor 1s steps(1) infinite" }}>▍</span>}
-      </div>
-      <div style={{ padding: "12px 24px", borderTop: `1px solid ${palette.navyBorder}`, display: "flex", gap: 24, flexWrap: "wrap" }}><span>{t.budget} {data.budget} / {data.budgetLimit}</span><span>{t.statusMounted} · {data.loadedPack}</span></div>
-    </div>
+    </TerminalShell>
     <div style={{ display: "flex", gap: 12, marginTop: 20, flexWrap: "wrap", alignItems: "center" }}>
       <button type="button" onClick={actions.play} disabled={running} style={{ ...button, border: `1.5px solid ${palette.navy}`, opacity: running ? 0.6 : 1, background: phase === 6 ? palette.white : palette.navy, color: phase === 6 ? palette.navy : palette.white }}>{running ? t.playing : phase === 6 ? t.replay : t.play}</button>
       {phase === 6 && <button type="button" onClick={() => actions.setView("earnings")} style={{ ...button, display: "inline-flex", alignItems: "center", gap: 8, background: palette.navy, color: palette.white }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2" /></svg>{t.toEarn} →</button>}

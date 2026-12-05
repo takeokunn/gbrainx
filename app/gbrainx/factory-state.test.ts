@@ -97,6 +97,13 @@ describe("factory state", () => {
     expect(factoryReducer(copied, { type: "draft", draft: placeholder }).draft).toBeNull();
     const draft = createFactoryPack(state, "2026-01-01");
     const packInput = buildFactoryPackInput(state, "2026-01-01");
+    const seedIds = createInitialStore().packs.map((pack) => pack.id);
+    expect(seedIds).toContain(draft.id);
+    expect(createFactoryPack(state, "2026-01-01", seedIds).id).toBe(`${draft.id}-2`);
+    const existingIds = [draft.id, `${draft.id}-2`];
+    expect(buildFactoryPackInput(state, "2026-01-01", existingIds).input.existingIds).toEqual(existingIds);
+    expect(createFactoryPack(state, "2026-01-01", existingIds).id).toBe(`${draft.id}-3`);
+    expect(createFactoryPack(state, "2026-01-01").id).toBe(draft.id);
     const redactions = previewPackRedactions(packInput.pages, packInput.input);
     expect(redactions.some((item) => typeof item.location === "object" && item.location.pageId === "a" && item.kind === "NAME" && draft.pages.find((page) => page.id === "a")!.markdown.includes(item.symbol))).toBe(true);
     for (const item of redactions) {
