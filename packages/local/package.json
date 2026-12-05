@@ -1,11 +1,15 @@
 {
   "name": "@takeokunn/gbrainx",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "description": "Local app and CLI for GBrain: serves the four compile gates (secret scrubbing, pruning, distillation and evaluation) that turn exported pages into knowledge packs, and imports purchased packs into a GBrain folder.",
+  "keywords": ["gbrain", "knowledge-pack", "memory", "secret-scrubbing", "claude-code", "mcp", "cli"],
+  "homepage": "https://github.com/takeokunn/gbrainx#readme",
+  "bugs": { "url": "https://github.com/takeokunn/gbrainx/issues" },
   "type": "module",
   "license": "MIT",
-  "repository": { "type": "git", "url": "https://github.com/takeokunn/gbrainx.git" },
-  "engines": { "node": ">=22" },
+  "repository": { "type": "git", "url": "git+https://github.com/takeokunn/gbrainx.git", "directory": "packages/local" },
+  "engines": { "node": ">=22.13" },
   "files": ["dist"],
   "scripts": { "build": "node build-package.mjs", "test": "node build-core.mjs && node --test test/*.node-test.mjs" },
-  "bin": { "gbrainx": "./dist/gbrainx.mjs" }
+  "bin": { "gbrainx": "dist/gbrainx.mjs" }
 }

@@ -1,12 +1,16 @@
 {
   "name": "@takeokunn/gbrainx-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "description": "Stdio MCP server that lets Claude Code search, buy and load GBrain knowledge packs from a local GbrainX app: a short summary first, then one page at a time, with a local cache.",
+  "keywords": ["mcp", "model-context-protocol", "claude-code", "gbrain", "knowledge-pack", "memory"],
+  "homepage": "https://github.com/takeokunn/gbrainx#readme",
+  "bugs": { "url": "https://github.com/takeokunn/gbrainx/issues" },
   "license": "MIT",
-  "repository": { "type": "git", "url": "https://github.com/takeokunn/gbrainx.git" },
+  "repository": { "type": "git", "url": "git+https://github.com/takeokunn/gbrainx.git", "directory": "packages/mcp" },
   "type": "module",
   "files": ["dist"],
   "bin": {
-    "gbrainx-mcp": "./dist/bin.cjs"
+    "gbrainx-mcp": "dist/bin.cjs"
   },
   "scripts": {
     "build": "esbuild bin.js --bundle --platform=node --format=cjs --target=node20 --outfile=dist/bin.cjs",
