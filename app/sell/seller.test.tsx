@@ -7,6 +7,12 @@ describe("seller landing page", () => {
   it("has matching dictionary keys for both languages", () => {
     expect(Object.keys(sellerCopy("ja")).sort()).toEqual(Object.keys(sellerCopy("en")).sort());
   });
+  it.each([
+    ["ja", "GBrain 公式リポジトリ（Garry Tan 氏作）の README より"],
+    ["en", "From the official GBrain README, by Garry Tan"],
+  ] as const)("renders the GBrain attribution in %s", (lang, attribution) => {
+    expect(renderToStaticMarkup(<Seller lang={lang} onLang={() => {}} />)).toContain(attribution);
+  });
   it.each(["ja", "en"] as const)("renders the sections and navigation in %s", (lang: SellerLang) => {
     const t = sellerCopy(lang);
     const html = renderToStaticMarkup(<Seller lang={lang} onLang={() => {}} />);

@@ -50,4 +50,10 @@ describe("Landing", () => {
     expect(ja).toMatch(/aria-pressed="true"[^>]*>JA</);
     expect(en).toMatch(/aria-pressed="true"[^>]*>EN</);
   });
+
+  it("attributes the English GBrain source in the rendered copy", () => {
+    const html = render("en");
+    expect(html).toContain("From the official GBrain README, by Garry Tan");
+    expect(html).toContain("GBrain is the open-source memory published by Garry Tan.");
+  });
 });

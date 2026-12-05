@@ -59,9 +59,9 @@
   "en": {
     "navLabel": "On this page",
     "footer": "GbrainX · built at the c0mpiled hackathon · 2026",
-    "gbSrc": "From the official GBrain README",
+    "gbSrc": "From the official GBrain README, by Garry Tan",
     "gbNote": "GbrainX is an independent hackathon project built on the GBrain format. It is not an official GBrain product.",
-    "gbBody": "GBrain is the open-source memory. Notes stay Markdown, [[wikilinks]] turn them into a knowledge graph, and answers come with sources. GbrainX adds listing and buying expertise on top of it.",
+    "gbBody": "GBrain is the open-source memory published by Garry Tan. Notes stay Markdown, [[wikilinks]] turn them into a knowledge graph, and answers come with sources. GbrainX adds listing and buying expertise on top of it.",
     "navHow": "How it works",
     "navSafety": "Safety",
     "navOther": "For authors",
