@@ -38,6 +38,8 @@ for (const audience of ["buyer", "seller"] as const) {
         await expect(page.locator("html")).toHaveAttribute("lang", lang);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${t.h1a}${t.h1b}`);
         await expect(page.getByText(t.sub, { exact: true })).toBeVisible();
+        await expect(page.locator("body")).not.toContainText(/装着|mount/i);
+        if (audience === "buyer") await expect(page.getByRole("img", { name: "Claude Code loading an expert brain" })).toBeVisible();
         for (const text of [t.pT, t.sT, t.howTitle, t.safeTitle]) await expect(page.getByRole("heading", { name: text, exact: true })).toBeVisible();
         for (const text of [t.s1t, t.s2t, t.s3t, t.k1t, t.k2t, t.k3t]) await expect(page.getByText(text, { exact: true })).toBeVisible();
         await expect(page.getByRole("contentinfo").getByText(t.footer, { exact: true })).toBeVisible();

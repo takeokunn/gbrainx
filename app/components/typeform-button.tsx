@@ -25,13 +25,13 @@ function fallbackUrl(id: string, lang: string, audience: Audience) {
   return url.toString();
 }
 
-function OpenPopup({ PopupButton, id, lang, audience, onReady, onClose, onFailure }: {
+function OpenPopup({ PopupButton, id, lang, audience, onClose, onFailure }: {
   PopupButton: Popup; id: string; lang: "ja" | "en"; audience: Audience;
-  onReady: () => void; onClose: () => void; onFailure: () => void;
+  onClose: () => void; onFailure: () => void;
 }) {
   const embedRef = useRef<GenericEmbed | undefined>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const ready = useCallback(() => { clearTimeout(timer.current); onReady(); }, [onReady]);
+  const ready = useCallback(() => clearTimeout(timer.current), []);
   const close = useCallback(() => { clearTimeout(timer.current); onClose(); }, [onClose]);
 
   useEffect(() => {
@@ -58,31 +58,17 @@ export function TypeformButton({ audience, lang, children, className }: {
   const [PopupButton, setPopupButton] = useState<Popup | null>(null);
   const [loading, setLoading] = useState(false);
   const [link, setLink] = useState<string | null>(null);
-  const reserved = useRef<Window | null>(null);
-  const closeReserved = useCallback(() => {
-    reserved.current?.close();
-    reserved.current = null;
-  }, []);
-  const done = useCallback(() => { closeReserved(); setPopupButton(null); }, [closeReserved]);
+  const done = useCallback(() => setPopupButton(null), []);
   const fail = useCallback(() => {
     if (!id) return;
-    const url = fallbackUrl(id, lang, audience);
-    if (reserved.current && !reserved.current.closed) {
-      reserved.current.location.replace(url);
-      reserved.current = null;
-    } else {
-      setLink(url);
-    }
+    setLink(fallbackUrl(id, lang, audience));
     setPopupButton(null);
   }, [id, lang, audience]);
-  useEffect(() => closeReserved, [closeReserved]);
 
   if (!id) return null;
   const open = async () => {
     if (loading || PopupButton) return;
     setLink(null);
-    reserved.current = window.open("", "_blank");
-    if (reserved.current) reserved.current.opener = null;
     setLoading(true);
     try {
       const module = await import("@typeform/embed-react");
@@ -93,8 +79,8 @@ export function TypeformButton({ audience, lang, children, className }: {
       setLoading(false);
     }
   };
-  return <><button type="button" className={className} onClick={open}>{children}</button>
-    {link && <a className={className} href={link} target="_blank" rel="noopener noreferrer">{children}</a>}
+  return <>{link ? <a className={className} href={link} target="_blank" rel="noopener noreferrer">{children}</a>
+    : <button type="button" className={className} onClick={open}>{children}</button>}
     {PopupButton && <OpenPopup PopupButton={PopupButton} id={id} lang={lang} audience={audience}
-      onReady={closeReserved} onClose={done} onFailure={fail} />}</>;
+      onClose={done} onFailure={fail} />}</>;
 }
