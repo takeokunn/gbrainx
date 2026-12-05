@@ -22,7 +22,7 @@
 | D9 | | - | `gbrainx-mcp` を npm に公開するか | A: 当日は公開せず `claude mcp add gbrainx -- node <repo>/mcp/bin.js` のローカルパスで使う、B: npm に公開して `npx -y gbrainx-mcp` を使う | A。B は人の認証と公開が要る | |
 | D10 | | - | live の蒸留ノード数をどうするか | A: 入力ページ ID の 3 件に限る、B: 件数を緩める | A。SPEC T9 に従う。保持ページが 3 件に満たないと常に mock に戻る | |
 | D11 | | - | dev Worker に認証を付けるか | A: 付けない、B: 簡易トークンを付ける | A。デモ用の dev Worker とする。公開 dev に認証なしで書き込める | |
-| D12 | 14:53 | - | T21 が見つけた公開 URL の欠陥（job SSE は phase 1 の後に `gate_failed`、session SSE は POST が seq 1・2 を返した後に GET 200 で 0 件終了）をどう扱うか | A: 原因を調べて修正し、E2E を再実行する、B: レベル B の通しを未検証として扱う | A。レベル B の通しを確認するため。`e2e/api/level-b.e2e.ts` の該当する 2 件の `test.skip` を `test` に戻し、`nix develop path:./nix -c pnpm exec playwright test e2e/api/level-b.e2e.ts --reporter=list` で再現できる | 15:08 |
+| D12 | 14:53 | - | T21 が見つけた公開 URL の問題（job SSE の `gate_failed` はテスト ID を高エントロピー文字列として検出したためで、T19b でこの過剰拒否を修正する、session SSE は POST が seq 1・2 を返した後に GET 200 で 0 件終了）をどう扱うか | A: 原因を調べて修正し、E2E を再実行する、B: レベル B の通しを未検証として扱う | A。レベル B の通しを確認するため。`e2e/api/level-b.e2e.ts` の該当する 2 件の `test.skip` を `test` に戻し、修正前の公開環境に対して `nix develop path:./nix -c pnpm exec playwright test e2e/api/level-b.e2e.ts --reporter=list` で再現できる | 15:08 |
 | D13 | 14:51 | - | 参考データに含まれる識別子形式の例をどう扱うか | A: 無害なプレースホルダーに置き換える、B: 参考データをそのまま使う | A。公開されるファイルに個人情報や秘密の形式を持ち込まない | 15:06 |
 | D14 | 14:52 | - | 再試行のホットスワップ完了表示の時刻をどうするか | A: design に合わせて 0.9 秒で灰色、2.1 秒で緑にする、B: SPEC の表に合わせて 2.1 秒に表示する | A。画面の正本を優先し、解決時刻は維持する | 15:07 |
 | D15 | 14:52 | - | Typeform の埋め込みをいつ読み込むか | A: ボタンを押した後に動的 import する、B: ページ表示時に読み込む | A。PopupButton はマウント時に埋め込みを初期化するため、初回表示時の通信を避ける | 15:07 |

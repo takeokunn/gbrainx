@@ -88,7 +88,7 @@ describe("compile gates", () => {
     expect(distillInput.sessionDiff.length).toBeGreaterThan(0);
     expect(pack.markdown).not.toContain(DEMO_AWS_KEY);
     expect(pack.markdown).toContain("[REDACTED_AWS_KEY]");
-    expect(pack.scrub).toContainEqual({ kind: "AWS_KEY", count: 1 });
+    expect(pack.scrub).toContainEqual({ kind: "AWS_KEY", count: 2 });
     expect(pack.nodes).toEqual(["stripe-idempotency", "webhook-dedupe", "payment-retries"]);
     expect(pack.eval).toMatchObject({ passedWithout: 0, passedWith: 3, lift: 1 });
     expect(sources).toEqual(["live", "live", "live", "mock"]);
@@ -183,7 +183,7 @@ describe("compile gates", () => {
     const result = stream.text();
     await vi.runAllTimersAsync();
     const events = (await result).trim().split("\n\n").map((event) => JSON.parse(event.slice(5)));
-    expect(events).toEqual([{ phase: 1, atMs: 0 }, { error: "gate_failed" }]);
+    expect(events).toEqual([{ phase: 1, atMs: 0 }, { error: "gate_failed", gate: "prune" }]);
   });
 
   it("streams on the timetable and publishes the scrubbed pack without exposing the key", async () => {
@@ -216,7 +216,7 @@ describe("compile gates", () => {
         expect(published.status).toBe(200);
         expect(body).not.toContain(DEMO_AWS_KEY);
         expect(body).not.toContain(apiKey);
-        expect(JSON.parse(body).pack).toMatchObject({ markdown: event.pack.markdown, nodes: ["stripe-idempotency", "webhook-dedupe", "payment-retries"], scrub: [{ kind: "AWS_KEY", count: 1 }], eval: event.pack.eval });
+        expect(JSON.parse(body).pack).toMatchObject({ markdown: event.pack.markdown, nodes: ["stripe-idempotency", "webhook-dedupe", "payment-retries"], scrub: expect.arrayContaining([{ kind: "AWS_KEY", count: 2 }, { kind: "HOST", count: 1 }, { kind: "GH_TOKEN", count: 1 }]), eval: event.pack.eval });
       }
     }
   });

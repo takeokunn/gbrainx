@@ -9,6 +9,10 @@ import type { GateRunner } from "./handler";
 
 const mockClient: LlmClient = { async complete() { throw new Error("Mock"); } };
 
+export class GateError extends Error {
+  constructor(readonly gate: "input" | "prune" | "distill" | "scrub") { super("gate_failed"); }
+}
+
 export function createGates(options: { llm?: LlmClient; scrub?: typeof scrub } = {}): GateRunner {
   return {
     async run(pages, env, onGate, sessionDiff) {
@@ -16,35 +20,39 @@ export function createGates(options: { llm?: LlmClient; scrub?: typeof scrub } =
       const llm = options.llm ?? (liveEnv.ANTHROPIC_API_KEY ? createAnthropicClient(liveEnv) : mockClient);
       const key = liveEnv.ANTHROPIC_API_KEY;
       const removeKey = (text: string) => key ? text.split(key).join("[REDACTED]") : text;
-      const cleanInput = (text: string) => {
+      const counts = new Map<string, number>();
+      const cleanInput = (text: string, collect = false) => {
         const result = scrub(removeKey(text));
-        if (result.rescan !== 0) throw new Error("gate_failed");
+        if (result.rescan !== 0) throw new GateError(collect ? "input" : "scrub");
+        if (collect) for (const item of result.report) counts.set(item.kind, (counts.get(item.kind) ?? 0) + item.count);
         return result.text;
       };
       const safePages = pages.map((page) => {
-        if (cleanInput(page.id) !== page.id) throw new Error("gate_failed");
-        return { ...page, title: cleanInput(page.title), markdown: cleanInput(page.markdown) };
+        const idReport = scrub(removeKey(page.id));
+        if (!/^[A-Za-z0-9._-]{1,64}$/.test(page.id) || idReport.report.some(({ kind }) => ["AWS_KEY", "GH_TOKEN", "PRIVATE_KEY", "JWT", "HOST"].includes(kind)) || removeKey(page.id) !== page.id) throw new GateError("input");
+        return { ...page, title: cleanInput(page.title, true), markdown: cleanInput(page.markdown, true) };
       });
-      const safeDiff = cleanInput(sessionDiff ?? buildDemoSessionLog());
+      const safeDiff = cleanInput(sessionDiff ?? buildDemoSessionLog(), true);
       const classification = await classifyPages(safePages, llm);
       const selected = classification.pages.map((page, index) => ({ ...page, keep: pages[index].keep }));
-      if (!passesPruneGate(selected)) throw new Error("gate_failed");
+      if (!passesPruneGate(selected)) throw new GateError("prune");
       onGate?.(1, classification.source);
 
       const result = await distill(selected.filter((page) => page.keep), safeDiff, llm);
-      if (!hasCitationsForEveryClaim(result.markdown, result.citations)) throw new Error("gate_failed");
+      if (!hasCitationsForEveryClaim(result.markdown, result.citations)) throw new GateError("distill");
       onGate?.(2, result.source);
 
       const cleaned = (options.scrub ?? scrub)(removeKey(result.markdown));
-      if (cleaned.rescan !== 0) throw new Error("gate_failed");
+      if (cleaned.rescan !== 0) throw new GateError("scrub");
+      for (const item of cleaned.report) counts.set(item.kind, (counts.get(item.kind) ?? 0) + item.count);
       onGate?.(3, "live");
 
       const pack = {
         id: "nixos-native-clib-linking", version: "1.0", title: PACK.title,
         errorSignatures: [AGENT.symptom], markdown: cleaned.text,
-        nodes: result.nodes.map(cleanInput),
+        nodes: result.nodes.map((node) => cleanInput(node)),
         citations: result.citations.map(({ id, source }) => ({ id: cleanInput(id), source: cleanInput(source) })),
-        scrub: cleaned.report,
+        scrub: [...counts].map(([kind, count]) => ({ kind, count })),
         eval: { tasks: PACK.nodes.map((name) => ({ name, without: false, with: true, seconds: 0 })), passedWithout: 0, passedWith: 3, lift: 1 },
         priceUsd: PRICE_USD, creatorShare: CREATOR_SHARE, status: "verified" as const, createdAt: new Date().toISOString(),
       };

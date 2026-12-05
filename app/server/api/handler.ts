@@ -3,7 +3,7 @@ import { Ledger } from "../ledger";
 import { demoMemoryPages } from "../demo-data";
 import { AUTO_BUY_MIN_PREDICTION, CREATOR_SHARE, PRICE_USD, type GBrainPack, type MemoryPage, type SessionEvent } from "../types";
 import { MAX_SESSION_EVENTS, readSessionEvent, validSessionId } from "./session-event";
-import { createGates } from "./gates";
+import { createGates, GateError } from "./gates";
 
 type GateSource = "live" | "mock" | undefined;
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -156,8 +156,9 @@ export function createApi(options: { store?: Store; gates?: GateRunner; ledger?:
                 const source = await job.progress[index - 1];
                 const pack = index === FACTORY_TIMELINE_MS.length - 1 ? await job.result : undefined;
                 if (!cancelled) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ phase: index + 1, atMs, ...(source ? { source } : {}), ...(pack ? { pack } : {}) })}\n\n`));
-              } catch {
-                if (!cancelled) controller.enqueue(encoder.encode('data: {"error":"gate_failed"}\n\n'));
+              } catch (error) {
+                const gate = error instanceof GateError ? error.gate : "unknown";
+                if (!cancelled) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: "gate_failed", gate })}\n\n`));
                 break;
               }
             } else controller.enqueue(encoder.encode(`data: ${JSON.stringify({ phase: index + 1, atMs })}\n\n`));
