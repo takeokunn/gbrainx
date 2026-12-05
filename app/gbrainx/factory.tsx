@@ -1,6 +1,6 @@
-import { useMemo, useReducer, useRef, useState, type DragEvent } from "react";
+import { useMemo, useReducer, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { parse, previewPackRedactions, scrub, type DistilledField, type PackRedaction } from "../../packages/core/src/index";
-import { buildFactoryPackInput, createFactoryPack, factoryReducer, initialFactoryState } from "./factory-state";
+import { buildFactoryPackInput, createFactoryPack, factoryReducer, initialFactoryState, isPending, reviewCounts, type ReviewScope } from "./factory-state";
 import { EvaluationFeedback } from "./evaluation-feedback";
 import { readImportEntries, readImportFiles, type ImportProgress } from "../../packages/web/src/import-input";
 import { ScrollList } from "./scroll-list";
@@ -138,7 +138,65 @@ function InputGate({ factory }: { factory: Factory }) {
 function ClassifyGate({ factory }: { factory: Factory }) {
   if (factory.state.stage < 2) return null;
   const t = getT(factory.lang);
-  return <div><h3>{t.paraTitle}</h3><ScrollList lang={factory.lang} label={t.paraTitle} items={factory.state.paragraphs} render={(paragraph) => <div key={paragraph.id} data-testid={`paragraph-${paragraph.id}`} style={{ border: `1px solid ${palette.border}`, borderRadius: 10, padding: 10, marginTop: 8 }}><div data-testid={paragraph.confidence < 0.7 && !paragraph.confirmed ? "paragraph-review-pending" : undefined}><code>{paragraph.id}</code> · {paragraph.reason}<p>{paragraph.markdown}</p><button type="button" aria-pressed={paragraph.keep} onClick={() => factory.dispatch({ type: "review", id: paragraph.id, keep: true })}>{t.keep}</button> <button type="button" aria-pressed={!paragraph.keep} onClick={() => factory.dispatch({ type: "review", id: paragraph.id, keep: false })}>{t.drop}</button></div></div>} /><p>{fill(t.keptCount, { n: factory.state.paragraphs.filter(p => p.keep).length })}</p><button type="button" style={button} disabled={!factory.state.pruningPassed || !factory.state.paragraphs.some(p => p.keep)} onClick={() => factory.dispatch({ type: "compile", emptyFieldText: getDict(factory.lang).distillEmpty })}>{t.compile}</button></div>;
+  return <ReviewPanel factory={factory} t={t} />;
+}
+
+const smallButton = { background: palette.white, color: palette.navy, border: `1.5px solid ${palette.navy}`, borderRadius: 999, padding: "6px 14px", cursor: "pointer", fontSize: 13, fontWeight: 600 } as const;
+// Beyond this many undecided paragraphs the one-by-one list is folded so the bulk actions come first.
+const FOLD_AT = 20;
+
+function ReviewPanel({ factory, t }: { factory: Factory; t: ReturnType<typeof getT> }) {
+  const { state, dispatch } = factory;
+  const counts = useMemo(() => reviewCounts(state.paragraphs), [state.paragraphs]);
+  const groups = useMemo(() => {
+    const pages = new Map<string, number>();
+    const reasons = new Map<string, number>();
+    for (const paragraph of state.paragraphs) {
+      if (!isPending(paragraph)) continue;
+      pages.set(paragraph.pageId, (pages.get(paragraph.pageId) ?? 0) + 1);
+      reasons.set(paragraph.reason, (reasons.get(paragraph.reason) ?? 0) + 1);
+    }
+    return { pages: [...pages], reasons: [...reasons] };
+  }, [state.paragraphs]);
+  // Undecided paragraphs first so the current one is always at the top of the scroll area.
+  const ordered = useMemo(() => [...state.paragraphs.filter(isPending), ...state.paragraphs.filter((paragraph) => !isPending(paragraph))], [state.paragraphs]);
+  const folded = counts.pending > FOLD_AT;
+  const bulk = (scope: ReviewScope, keep: boolean) => dispatch({ type: "bulk-review", scope, keep });
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement;
+    if (event.ctrlKey || event.metaKey || event.altKey || target.closest("input, textarea, select, [contenteditable]")) return;
+    const key = event.key.toLowerCase();
+    if (key !== "k" && key !== "d") return;
+    const current = state.paragraphs.find(isPending);
+    if (!current) return;
+    event.preventDefault();
+    dispatch({ type: "review", id: current.id, keep: key === "k" });
+  }
+  const groupRow = (label: string, n: number, scope: ReviewScope) => <div key={label} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, borderBottom: `1px solid ${palette.border}`, padding: "6px 10px" }}><span style={{ flex: "1 1 120px", minWidth: 0 }}>{label} · {fill(t.pendingIn, { n })}</span><button type="button" style={smallButton} onClick={() => bulk(scope, true)}>{t.keep}</button><button type="button" style={smallButton} onClick={() => bulk(scope, false)}>{t.drop}</button></div>;
+  return <div data-testid="review-panel" onKeyDown={onKeyDown}>
+    <h3>{t.paraTitle}</h3>
+    <div style={{ border: `1px solid ${palette.border}`, borderRadius: 12, background: palette.background, padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+      <strong style={{ fontSize: 13 }}>{t.bulkTitle}</strong>
+      <p data-testid="review-counts" role="status" style={{ margin: 0 }}>{fill(t.reviewCounts, { pending: counts.pending, kept: counts.kept, dropped: counts.dropped })}</p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <button type="button" data-testid="keep-all" style={{ ...button, padding: "8px 16px", fontSize: 13 }} disabled={!counts.pending} onClick={() => bulk({ by: "all" }, true)}>{t.keepAll}</button>
+        <button type="button" data-testid="drop-all" style={{ ...smallButton, padding: "8px 16px" }} disabled={!counts.pending} onClick={() => bulk({ by: "all" }, false)}>{t.dropAll}</button>
+        {state.undoParagraphs && <button type="button" data-testid="undo-bulk" style={{ ...smallButton, padding: "8px 16px" }} onClick={() => dispatch({ type: "undo-bulk" })}>{t.undoBulk}</button>}
+      </div>
+      <small style={{ color: palette.muted }}>{t.bulkScrubNote}</small>
+      {counts.pending > 0 && <>
+        <details data-testid="review-by-page"><summary style={{ cursor: "pointer", fontWeight: 600 }}>{t.byPage}</summary><ScrollList lang={factory.lang} label={t.byPage} items={groups.pages} render={([pageId, n]) => groupRow(pageId, n, { by: "page", pageId })} /></details>
+        <details data-testid="review-by-reason"><summary style={{ cursor: "pointer", fontWeight: 600 }}>{t.byReason}</summary><ScrollList lang={factory.lang} label={t.byReason} items={groups.reasons} render={([reason, n]) => groupRow(reason, n, { by: "reason", reason })} /></details>
+      </>}
+    </div>
+    <details open={!folded} style={{ marginTop: 10 }} data-testid="review-each">
+      <summary style={{ cursor: "pointer", fontWeight: 600 }}>{fill(t.reviewEach, { n: counts.pending })}</summary>
+      <small style={{ color: palette.muted }}>{counts.pending ? t.reviewKeys : t.reviewDone}</small>
+      <ScrollList lang={factory.lang} label={t.paraTitle} items={ordered} render={(paragraph) => { const pending = isPending(paragraph); const current = pending && paragraph.id === state.paragraphs.find(isPending)?.id; return <div key={paragraph.id} data-testid={`paragraph-${paragraph.id}`} data-current={current || undefined} style={{ border: `${current ? 2 : 1}px solid ${current ? palette.blue : palette.border}`, borderRadius: 10, padding: 10, marginTop: 8 }}><div data-testid={pending ? "paragraph-review-pending" : undefined}><code>{paragraph.id}</code> · {paragraph.reason}{current && <> · <strong>{t.reviewCurrent}</strong></>}<p>{paragraph.markdown}</p><button type="button" aria-pressed={paragraph.keep} onClick={() => dispatch({ type: "review", id: paragraph.id, keep: true })}>{t.keep}</button> <button type="button" aria-pressed={!paragraph.keep} onClick={() => dispatch({ type: "review", id: paragraph.id, keep: false })}>{t.drop}</button></div></div>; }} />
+    </details>
+    <p>{fill(t.keptCount, { n: state.paragraphs.filter((p) => p.keep).length })}</p>
+    <button type="button" style={button} disabled={!state.pruningPassed || !state.paragraphs.some((p) => p.keep)} onClick={() => dispatch({ type: "compile" })}>{t.compile}</button>
+  </div>;
 }
 
 function ScrubGate({ factory }: { factory: Factory }) {

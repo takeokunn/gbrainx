@@ -22,6 +22,8 @@ export type FactoryState = {
   signature: string;
   domain: string;
   paragraphs: Paragraph[];
+  // Paragraphs as they were before the last bulk review; only the next action can use it.
+  undoParagraphs: Paragraph[] | null;
   unconfirmed: boolean;
   removedIsolatedCount: number;
   pruningPassed: boolean;
@@ -35,14 +37,36 @@ const emptyEvaluation = (): FactoryEvaluation => ({ problem: "", testNames: [], 
 export const initialFactoryState: FactoryState = {
   pages: [], stage: 0, draft: null,
   title: "Stripe Double-Charge Prevention", signature: "duplicate charge", domain: "payments",
-  paragraphs: [], unconfirmed: false, removedIsolatedCount: 0, pruningPassed: false,
+  paragraphs: [], undoParagraphs: null, unconfirmed: false, removedIsolatedCount: 0, pruningPassed: false,
   distilled: null, distillationCheck: null, scrub: null, evaluation: emptyEvaluation(),
 };
+
+export type ReviewScope = { by: "all" } | { by: "page"; pageId: string } | { by: "reason"; reason: string };
+
+// Yellow paragraphs (confidence below 0.7) need a person; confident ones are decided by the classifier.
+export const isPending = (paragraph: Paragraph) => paragraph.confidence < 0.7 && !paragraph.confirmed;
+
+export type ReviewCounts = { pending: number; kept: number; dropped: number };
+export function reviewCounts(paragraphs: readonly Paragraph[]): ReviewCounts {
+  const counts = { pending: 0, kept: 0, dropped: 0 };
+  for (const paragraph of paragraphs) {
+    if (isPending(paragraph)) counts.pending++;
+    else if (paragraph.keep) counts.kept++;
+    else counts.dropped++;
+  }
+  return counts;
+}
+
+export function scopeMatches(scope: ReviewScope, paragraph: Paragraph): boolean {
+  return scope.by === "all" || (scope.by === "page" ? paragraph.pageId === scope.pageId : paragraph.reason === scope.reason);
+}
 
 export type FactoryAction =
   | { type: "load"; pages: Page[] }
   | { type: "classify" }
   | { type: "review"; id: string; keep: boolean }
+  | { type: "bulk-review"; scope: ReviewScope; keep: boolean }
+  | { type: "undo-bulk" }
   | { type: "compile"; emptyFieldText?: string }
   | { type: "select-connected" }
   | { type: "distill-field"; field: DistilledField; entries: CitedText[] }
@@ -105,6 +129,11 @@ function recompute(state: FactoryState, distilled: DistilledPack): FactoryState 
 }
 
 export function factoryReducer(state: FactoryState, action: FactoryAction): FactoryState {
+  const next = reduce(state, action);
+  return next.undoParagraphs && action.type !== "bulk-review" && action.type !== "undo-bulk" ? { ...next, undoParagraphs: null } : next;
+}
+
+function reduce(state: FactoryState, action: FactoryAction): FactoryState {
   switch (action.type) {
     case "load": return { ...clearWork(state), pages: action.pages, paragraphs: [], unconfirmed: false, removedIsolatedCount: 0, pruningPassed: false, evaluation: emptyEvaluation(), stage: 1 };
     case "classify": {
@@ -116,6 +145,17 @@ export function factoryReducer(state: FactoryState, action: FactoryAction): Fact
       if (!state.paragraphs.some((paragraph) => paragraph.id === action.id)) return state;
       const paragraphs = state.paragraphs.map((paragraph) => paragraph.id === action.id ? { ...paragraph, keep: action.keep, confirmed: true } : paragraph);
       return { ...clearWork(state), paragraphs, unconfirmed: hasUnconfirmedParagraphs(paragraphs), removedIsolatedCount: 0, pruningPassed: passesPruning(paragraphs), stage: 2 };
+    }
+    case "bulk-review": {
+      if (!state.paragraphs.some((paragraph) => isPending(paragraph) && scopeMatches(action.scope, paragraph))) return state;
+      // Keeping never overrides the classifier: only expertise paragraphs are kept, so the secret, customer and purchased rules still hold.
+      const paragraphs = state.paragraphs.map((paragraph) => isPending(paragraph) && scopeMatches(action.scope, paragraph) ? { ...paragraph, keep: action.keep && paragraph.class === "expertise", confirmed: true } : paragraph);
+      return { ...clearWork(state), paragraphs, undoParagraphs: state.paragraphs, unconfirmed: hasUnconfirmedParagraphs(paragraphs), removedIsolatedCount: 0, pruningPassed: passesPruning(paragraphs), stage: 2 };
+    }
+    case "undo-bulk": {
+      if (!state.undoParagraphs) return state;
+      const paragraphs = state.undoParagraphs;
+      return { ...clearWork(state), paragraphs, undoParagraphs: null, unconfirmed: hasUnconfirmedParagraphs(paragraphs), removedIsolatedCount: 0, pruningPassed: passesPruning(paragraphs), stage: 2 };
     }
     case "compile": {
       if (!passesPruning(state.paragraphs) || !state.paragraphs.some((paragraph) => paragraph.keep)) return state;
