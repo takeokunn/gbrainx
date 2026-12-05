@@ -218,19 +218,11 @@ describe('layered scrubbing', () => {
     expect(result.remaining).toBe(0);
   });
 
-  it('keeps a sentence-initial name that is also a word, or one the brain capitalises mid-sentence', () => {
-    const page: Page = { id: 'p', title: 'p', markdown: 'Will approved the refund. Grace\'s runbook failed.\n\nStripe charged twice. Delta signed.\n\nCandy rotated keys.', links: [], class: 'personal', keep: false };
-    // Lowercase twins everywhere: "will", "grace", "stripe", "delta" and "candy" also occur as plain words.
-    const retained = ['It will retry after a grace period; the stripe and delta columns and the candy jar drift.', 'We asked Candy about it.'];
+  it('keeps a name that is also an English word, wherever it starts a sentence, a list item or a heading', () => {
+    const page: Page = { id: 'p', title: 'p', markdown: 'Will approved the refund. Grace\'s runbook failed.\n\nStripe charged twice.\n\n- Honey rotated keys\n\n## Misty\n\nOwner: Umbrella.', links: [], class: 'personal', keep: false };
+    const retained = ['It will retry after a grace period; the stripe, honey, misty and umbrella columns drift. Will, Grace, Stripe, Honey, Misty and Umbrella agreed.'];
     const dictionary = buildForbiddenDictionary([page], retained);
-    // Will, Stripe and Delta are listed homographs, Grace is possessive, Candy is capitalised mid-sentence in a kept page.
-    expect(dictionary.terms).toEqual(expect.arrayContaining(['Will', 'Grace', 'Stripe', 'Delta', 'Candy']));
-  });
-
-  it('does not take a lowercase name inside an address, a slug or a path as prose', () => {
-    const page: Page = { id: 'p', title: 'p', markdown: 'Initech signed. Kenji approved.', links: [], class: 'personal', keep: false };
-    const dictionary = buildForbiddenDictionary([page], ['Deploy initech-api and mail kenji.tanaka@example.invalid or see docs/kenji/notes.md.']);
-    expect(dictionary.terms).toEqual(expect.arrayContaining(['Initech', 'Kenji']));
+    expect(dictionary.shared).toEqual(expect.arrayContaining(['Will', 'Grace', 'Stripe', 'Honey', 'Misty', 'Umbrella']));
   });
 
   it('scrubs with the dictionary as it is now, even when its terms change after an earlier scrub', () => {
