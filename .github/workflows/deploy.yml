@@ -3,10 +3,10 @@ name: CI and Deploy
 on:
   push:
     branches: [main]
-    paths: ["app/**", "public/**", "workers/**", "mcp/**", "relay/**", "packages/**", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".node-version", "*config*.ts", "tsconfig*.json", "worker-configuration.d.ts", "wrangler.json", ".github/workflows/deploy.yml"]
+    paths: ["app/**", "public/**", "workers/**", "mcp/**", "relay/**", "packages/**", "samples/**", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".node-version", "*config*.ts", "tsconfig*.json", "worker-configuration.d.ts", "wrangler.json", ".github/workflows/deploy.yml"]
   workflow_dispatch:
   pull_request:
-    paths: ["app/**", "public/**", "workers/**", "mcp/**", "relay/**", "packages/**", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".node-version", "*config*.ts", "tsconfig*.json", "worker-configuration.d.ts", "wrangler.json", ".github/workflows/deploy.yml"]
+    paths: ["app/**", "public/**", "workers/**", "mcp/**", "relay/**", "packages/**", "samples/**", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".node-version", "*config*.ts", "tsconfig*.json", "worker-configuration.d.ts", "wrangler.json", ".github/workflows/deploy.yml"]
 
 permissions:
   contents: read

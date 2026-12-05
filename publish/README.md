@@ -2,7 +2,6 @@
 
 A marketplace where Claude Code buys an expert's verified, secret-scrubbed memory when it keeps failing on the same error, and the expert earns a share of each purchase.
 
-- Demo video (90 seconds): TODO(video URL)
 - Live app: https://c0mpiled15-dev.bararararatty.workers.dev
 - Event: c0mpiled-15: SanFransokyo #3 (2026-12-05)
 
@@ -26,7 +25,7 @@ Level B, the exchange API, MCP server and relay:
 - The Playwright suites in `e2e/` run against the deployed app: `e2e/demo.e2e.ts`, `e2e/lp.e2e.ts`, `e2e/live/` and `e2e/api/`.
 - Without the `ANTHROPIC_API_KEY` secret the compile gates return mock results.
 
-Level F, the working prototype: only `packages/core` (shared types and processing, with unit tests) is in the repository so far. `samples/` and the other packages listed in `spec/SPEC.md` (F-1) are not described here until they land.
+Level F, the working prototype: `packages/core` contains shared processing, `packages/web` contains browser-side storage, and `samples/` contains the demo data and checkout project. The other packages listed in `spec/SPEC.md` (F-1) are not described here until they land.
 
 ## The software factory
 
@@ -57,7 +56,7 @@ Everything else is automatic: `./ops ship` scans the diff with gitleaks and buil
 | Hidden scenario result per task | 0/1 on the first verify, 1/1 on the latest | `adopt` rows in the factory log: the first (`revert`, T1) and the last (`keep`, T21) |
 | Tasks kept after verify | 20 of 22 verdicts | `adopt` rows with status `keep` or `adopt`, over all `adopt` rows |
 | Push to deployed Worker | 98 s median (76–100 s, 27 pushes) | `ship ok` to `ship deployed` timestamps for the same commit in the factory log |
-| Human decisions | 0 | `Decided` rows in `factory/DECISIONS.md` |
+| Human decisions | Recorded | D19 and D24 in `factory/DECISIONS.md` |
 | Agent stops | 1 | `Stops` rows in `factory/DECISIONS.md` |
 
 The count of 22 verdicts includes tasks that were verified more than once. A spec-to-deploy loop time is not recorded in the log, so none is claimed.

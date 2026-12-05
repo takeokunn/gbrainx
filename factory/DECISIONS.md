@@ -19,7 +19,6 @@
 | D6 | 14:20 | - | live の Claude API キー（`ANTHROPIC_API_KEY`）を、deploy した dev の Worker にも置くか | A: 手元の `.dev.vars` だけ（deploy 先は mock のまま）、B: dev の Worker secret にも置く（人が `wrangler secret put`） | A。B は人が登録したときだけ live になる | 14:35 |
 | D7 | 14:20 | - | E2E の道具と回す段階 | A: `@playwright/test` を devDependency に足し、ship のあとに公開 URL に対して回す、B: 手動確認だけ | A | 14:35 |
 | D8 | 14:41 | - | live の購入ボタンをどうするか | A: 何もしない。購入は MCP の buy が行い、画面は session SSE に追従する、B: live でもボタンから API の buy を呼ぶ | A。購入を MCP に任せる設計に合わせる | 14:56 |
-| D9 | | - | `gbrainx-mcp` を npm に公開するか | A: 当日は公開せず `claude mcp add gbrainx -- node <repo>/mcp/bin.js` のローカルパスで使う、B: npm に公開して `npx -y gbrainx-mcp` を使う | A。B は人の認証と公開が要る | |
 | D10 | | - | live の蒸留ノード数をどうするか | A: 入力ページ ID の 3 件に限る、B: 件数を緩める | A。SPEC T9 に従う。保持ページが 3 件に満たないと常に mock に戻る | |
 | D11 | | - | dev Worker に認証を付けるか | A: 付けない、B: 簡易トークンを付ける | A。デモ用の dev Worker とする。公開 dev に認証なしで書き込める | |
 | D12 | 14:53 | - | T21 が見つけた公開 URL の問題（job SSE の `gate_failed` はテスト ID を高エントロピー文字列として検出したためで、T19b でこの過剰拒否を修正する、session SSE は POST が seq 1・2 を返した後に GET 200 で 0 件終了）をどう扱うか | A: 原因を調べて修正し、E2E を再実行する、B: レベル B の通しを未検証として扱う | A。レベル B の通しを確認するため。`e2e/api/level-b.e2e.ts` の該当する 2 件の `test.skip` を `test` に戻し、修正前の公開環境に対して `nix develop path:./nix -c pnpm exec playwright test e2e/api/level-b.e2e.ts --reporter=list` で再現できる | 15:08 |
@@ -29,17 +28,20 @@
 | D16 | 15:14 | - | mount→load の改名（API・MCP・relay・SessionEvent 型・テスト・E2E）をいつ行うか | A: T21 と T27 の出荷後に T29 として一括で改名、B: 内部名は mount のままで画面だけ load に変える | A。一括で改名する | |
 | D17 | 15:14 | - | `factory/plan.md` の待ち行列に何を追記するか | A: T24（/demo 3 画面）と T29 を追記する、B: T24 だけ追記する | A。次の作業を待ち行列に明示する | |
 | D18 | 15:20 | - | F の web をどこに置くか | A: 新しいルート `/app` に置き、3 画面の部品を共有し、発表用の `/demo` の再生には手を入れない、B: `/demo` 自体を F-4 どおりに実データ化する | A。発表用の再生を保つ | 15:35 |
-| D19 | 15:20 | - | `gbrainx` と `gbrainx-mcp` を npm に公開するか | A: 公開せず repo から node で起動し、`claude mcp add` に手元のパスを渡す、B: 公開する | A。公開は人が判断する。D9 を参照 | 15:35 |
 | D20 | 15:20 | - | handoff の T18〜T25 を工場では F18〜F25 と呼ぶか | A: そうする | A。工場のタスク名をそろえる | 15:35 |
 | D21 | 15:40 | - | `app/welcome/`（React Router のスターターの残りで、自分のテスト以外から参照されない）を消すか | A: 人が `rm -r app/welcome` を実行して消す、B: 残す | B。削除は hook が止める操作で、人が実行するときだけ進める | 15:55 |
 | D22 | 15:50 | - | `typeform-button.tsx` のクリックのテストに jsdom が要る。リポジトリに jsdom も testing-library も無い。どうするか | A: オーケストレーターが `jsdom` を devDependency に足し、テストは `// @vitest-environment jsdom` で書く、B: 単体テストは書かず、`e2e/typeform-browser-check.mjs` の本番ビルドへの実行だけで守る | A。クリックしてフォールバックと hidden field を見る検査は DOM なしには書けない。未設定時にボタンを出さない検査だけは jsdom 無しでも書ける | 16:05 |
 | D23 | 15:46 | - | 同じセッションで購入済みのパックを再購入した場合はどうするか | A: 課金せず既存の取引を成功として返す、B: 重複として拒否する | A。MCP の再送を冪等にする | 16:01 |
+| D24 | 15:46 | - | 名前変更と public 化をいつ行うか | A: G2 でまとめ、レベル A が公開 URL で通った時点で G2 を前倒しで開始する、B: 今すぐ行う | A。P2 は全レーンの作り直しを強いるため、作業中は避ける | 16:01 |
 
 ## Decided
 
 | id | 時刻 | ゲート | 選んだもの | 決めた人 |
 | --- | --- | --- | --- | --- |
+| D9 | 15:46 | - | npm の公開方針は D19 の決定に置き換えた | operator |
+| D19 | 15:46 | - | `gbrainx` と `gbrainx-mcp` を CI から npm に公開する | operator |
 | D21 | 15:28 | - | 架空メールは A: 予約ドメインだけ除外する。B: サンプルのメールを読み込み時に組み立てる | orchestrator |
+| D25 | 15:46 | - | private-terraform の `github_actions_secret` に `var.NPM_TOKEN` を追加し、P3 の apply で登録する | operator |
 
 ## Stops
 

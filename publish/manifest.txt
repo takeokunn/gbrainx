@@ -26,7 +26,10 @@ include wrangler.json
 include worker-configuration.d.ts
 include DEPLOY.md
 include ops
+include ops-denylist.test.js
+include guard-denylist.test.js
 include .github/workflows/deploy.yml
+include .github/workflows/npm-publish.yml
 include factory/
 include scenarios/
 include spec/

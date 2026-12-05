@@ -1,0 +1,93 @@
+name: Publish npm packages
+
+on:
+  push:
+    branches: [main]
+    paths: ["packages/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Check npm token
+        id: token
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo '::warning::NPM_TOKEN is not configured; package publishing is skipped.'
+          else
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: pnpm/action-setup@v6.1.1
+        if: steps.token.outputs.available == 'true'
+        with:
+          package_json_file: package.json
+      - uses: actions/setup-node@v7.2.0
+        if: steps.token.outputs.available == 'true'
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+        if: steps.token.outputs.available == 'true'
+      - name: Find unpublished packages
+        if: steps.token.outputs.available == 'true'
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          view_file=$(mktemp)
+          trap 'rm -f "$view_file"' EXIT
+          : > "$RUNNER_TEMP/npm-publish-list"
+          for manifest in packages/*/package.json; do
+            package_dir=${manifest%/package.json}
+            private=$(node -p 'require("./" + process.argv[1]).private === true' "$manifest")
+            if [ "$private" = true ]; then continue; fi
+            name=$(node -p 'require("./" + process.argv[1]).name || ""' "$manifest")
+            version=$(node -p 'require("./" + process.argv[1]).version || ""' "$manifest")
+            if ! [[ "$name" =~ ^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$ ]] || ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?(\+[a-zA-Z0-9.-]+)?$ ]]; then
+              echo '::error::A public package has an invalid name or version.'
+              exit 1
+            fi
+            if npm view "$name@$version" version --json > "$view_file" 2>/dev/null; then
+              continue
+            fi
+            if ! node -e 'try { const e = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); process.exit(e.error?.code === "E404" ? 0 : 1); } catch { process.exit(1); }' "$view_file"; then
+              echo '::error::npm view failed for a reason other than an unpublished version.'
+              exit 1
+            fi
+            printf '%s\0' "$package_dir" >> "$RUNNER_TEMP/npm-publish-list"
+          done
+      - name: Build unpublished packages
+        if: steps.token.outputs.available == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' package_dir; do
+            pnpm --dir "$package_dir" run build
+          done < "$RUNNER_TEMP/npm-publish-list"
+      - name: Publish packages
+        if: steps.token.outputs.available == 'true'
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          PUBLIC_REPOSITORY: ${{ github.event.repository.private == false }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' package_dir; do
+            if [ "$PUBLIC_REPOSITORY" = true ]; then
+              npm publish "./$package_dir" --access public --provenance
+            else
+              npm publish "./$package_dir" --access public
+            fi
+          done < "$RUNNER_TEMP/npm-publish-list"
