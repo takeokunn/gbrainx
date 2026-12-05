@@ -53,3 +53,23 @@ test("keep all remaining, undo, and keyboard review work on 50+ undecided paragr
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("the factory view fits the window at 1440px and the review list stays inside its card", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/app?lang=en");
+  await expect(page.getByRole("button", { name: "Reset to initial state" })).toBeEnabled();
+  await page.getByRole("button", { name: "Try with the sample GBrain" }).click();
+  await page.getByRole("button", { name: "Classify" }).click();
+  await expect(page.getByTestId("review-counts")).toBeVisible();
+  const fit = await page.evaluate(() => ({ scroll: document.documentElement.scrollHeight, client: document.documentElement.clientHeight }));
+  expect(fit.scroll).toBeLessThanOrEqual(fit.client);
+  // No list region may extend past the bottom of the card that owns it.
+  const overflow = await page.getByTestId("gate-prune").evaluate((card) => {
+    card.scrollTop = card.scrollHeight;
+    const cardBox = card.getBoundingClientRect();
+    return [...card.querySelectorAll('[role="region"]')].filter((region) => region.getBoundingClientRect().height > 0)
+      .map((region) => region.getBoundingClientRect().bottom - cardBox.bottom).filter((delta) => delta > 1);
+  });
+  expect(overflow).toEqual([]);
+  await expect(page.getByRole("button", { name: "Compile & verify" })).toBeInViewport();
+});

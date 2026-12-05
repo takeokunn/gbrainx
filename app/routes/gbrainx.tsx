@@ -25,7 +25,9 @@ export default function Gbrainx() {
   const published = app.store.packs.some((pack) => pack.author === "you");
   const solved = app.store.ledger.some((tx) => tx.result === "solved");
   const current = earnSeen ? 4 : solved ? 3 : published ? 2 : factory.state.draft ? 1 : 0;
-  return <main style={{ minHeight: "100vh", background: palette.background, color: palette.navy, lineHeight: 1.6, fontFamily: '"Inter", "Noto Sans JP", sans-serif' }}>
+  return <main className="app-main" data-view={view} style={{ minHeight: "100vh", background: palette.background, color: palette.navy, lineHeight: 1.6, fontFamily: '"Inter", "Noto Sans JP", sans-serif' }}>
+    {/* On wide screens the factory view fits the window height and each card scrolls on its own. */}
+    <style>{`@media(min-width:1000px) and (min-height:600px){.app-main[data-view="factory"]{height:100dvh;display:flex;flex-direction:column;overflow:hidden}.app-main[data-view="factory"]>#panel-factory:not([hidden]){flex:1 1 0;min-height:0;width:100%;display:flex;flex-direction:column}}`}</style>
     <Header t={getDict(lang)} app={{ view, lang, current, setLang, setView: (next) => { setView(next); if (next === "earnings" && app.store.ledger.length > 0) setEarnSeen(true); }, restart: () => { if (app.reset()) { factory.reset(); setView("factory"); setEarnSeen(false); } }, resetDisabled: !app.ready, undo: app.previous ? app.undo : undefined, undoLabel: t.undo, restartLabel: t.reset }} />
     {app.message && <p role="status" style={{ maxWidth: 1320, margin: "12px auto 0", padding: "0 24px", fontSize: 14, color: palette.muted }}>{app.message}</p>}
     <div role="tabpanel" id="panel-factory" aria-labelledby="tab-factory" hidden={view !== "factory"} style={{ maxWidth: 1320, margin: "0 auto" }}><FactoryScreen factory={factory} ready={app.ready} publish={() => app.publish(factory.state.draft, factory.state.pages)} /></div>
