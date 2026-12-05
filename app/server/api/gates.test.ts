@@ -53,16 +53,28 @@ describe("compile gates", () => {
     expect(complete).not.toHaveBeenCalled();
   });
 
-  it("removes secrets from nodes and citation identifiers before returning the pack", async () => {
+  it("removes secrets from citation identifiers before returning the pack", async () => {
     const citationId = "AKIA" + "6QZ8P3XY" + "7MNJKL4R";
     const markdown = ["症状", "原因", "修正", "アンチパターン"]
-      .map((heading) => `## ${heading}\n[[${DEMO_AWS_KEY}]] claim. [${citationId}]`).join("\n\n");
-    const response = JSON.stringify({ markdown, nodes: [DEMO_AWS_KEY], citations: [{ id: citationId, source: "pkg-config" }] });
+      .map((heading) => `## ${heading}\n[[pkg-config]] [[openssl-dev-output]] [[nixos-stdenv]] claim. [${citationId}]`).join("\n\n");
+    const response = JSON.stringify({ markdown, nodes: ["pkg-config", "openssl-dev-output", "nixos-stdenv"], citations: [{ id: citationId, source: "pkg-config" }] });
     const pack = await createGates({ llm: fakeLlm(response) }).run(pages());
-    expect(pack.nodes).toEqual(["[REDACTED_AWS_KEY]"]);
+    expect(pack.nodes).toEqual(["pkg-config", "openssl-dev-output", "nixos-stdenv"]);
     expect(pack.citations).toEqual([{ id: "[REDACTED_AWS_KEY]", source: "pkg-config" }]);
     expect(JSON.stringify(pack)).not.toContain(DEMO_AWS_KEY);
     expect(JSON.stringify(pack)).not.toContain(citationId);
+  });
+
+  it("rejects a secret as an unknown node before returning the pack", async () => {
+    const response = JSON.stringify({
+      markdown: markdown(`[[${DEMO_AWS_KEY}]] claim.`),
+      nodes: [DEMO_AWS_KEY, "openssl-dev-output", "nixos-stdenv"],
+      citations: [{ id: "c1", source: "pkg-config" }],
+    });
+    const sources: string[] = [];
+    const pack = await createGates({ llm: fakeLlm(response) }).run(pages(), {}, (_gate, source) => sources.push(source));
+    expect(sources[1]).toBe("mock");
+    expect(JSON.stringify(pack)).not.toContain(DEMO_AWS_KEY);
   });
 
   it("uses the kept pages, strips secrets, and retains the report and live sources", async () => {
