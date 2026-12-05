@@ -21,7 +21,7 @@
 | T8b | 秘密検出の修正 | `app/server/scrub/**` | no | 2 | shipped |
 | T9+T10 | B3 蒸留と B4 枝刈り分類（Claude API、失敗時は mock） | `app/server/distill/**`、`app/server/prune/**` | no | 1 | shipped |
 | T11 | B-3 Exchange API、台帳、ウォレット（既定はメモリ保持） | `app/server/api/**`、`app/server/ledger/**` | no | 1 | shipped |
-| T12 | MCP サーバー（stdio、search/simulate/buy/mount。`mcp/`。npm には出さない旧サーバー） | `mcp/**` | no | 次に空いたレーン | shipped |
+| T12 | MCP サーバー（stdio、search/simulate/buy/load。`mcp/`。npm には出さない旧サーバー） | `mcp/**` | no | 次に空いたレーン | shipped |
 | T7 | `?mode=mock|live` の切り替え口 | `app/demo/live/**`、`app/demo/use-demo.ts` の接続部分 | no | 1 | shipped |
 | T7b | T7 と T12 の検収指摘修正 | `app/demo/**`、`mcp/**` | no | 1 | shipped |
 | T13 | セッション中継（フック、`/sessions/:id/events`） | `mcp/hook/**`、`app/server/session/**`、`relay/**` | no | 次に空いたレーン | shipped |
