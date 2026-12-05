@@ -10,6 +10,10 @@
 
 | id | 対象（仕様の節、落ちたシナリオ、指摘） | 範囲 | 共有 | レーン | 状態 |
 | --- | --- | --- | --- | --- | --- |
+| T1 | 試運転: トップページの見出しと説明文の差し替え | `app/routes/home.tsx` | no |  | todo |
+| T2 | 試運転: `/health` ルートの追加（200 と JSON `{"ok":true}` を返す） | `app/routes/health.ts` | no |  | todo |
+
+T1 と T2 の範囲は重ならない（`app/routes/home.tsx` と `app/routes/health.ts`）。`app/routes.ts` は共有ファイルなので、route の登録と空の `app/routes/health.ts` はオーケストレーターが先に 1 回の ship で出す（範囲に含めない）。
 
 ## Runs
 

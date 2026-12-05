@@ -42,6 +42,6 @@
   "deploy": {
     "doc": "DEPLOY.md",
     "command": "CLOUDFLARE_ENV=dev pnpm run build && CLOUDFLARE_ENV=dev pnpm run deploy",
-    "dev_url": "unset"
+    "dev_url": "https://c0mpiled15-dev.bararararatty.workers.dev"
   }
 }
