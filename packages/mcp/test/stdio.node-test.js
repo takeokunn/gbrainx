@@ -59,17 +59,28 @@ test('stdio tools enforce matching and budget and use one session', async (t) =>
   async function tool(name, args) { return (await rpc('tools/call', { name: `gbrainx.${name}`, arguments: args })).result; }
   const body = (value) => JSON.parse(value.content[0].text);
   const initialized = (await rpc('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '1' } })).result;
-  assert.deepEqual(initialized.serverInfo, { name: 'gbrainx-mcp', version: '0.1.4' });
+  assert.deepEqual(initialized.serverInfo, { name: 'gbrainx-mcp', version: '0.1.5' });
   assert.match(initialized.instructions, /payment|webhook|migration/i);
   assert.match(initialized.instructions, /1.?2/);
   assert.match(initialized.instructions, /search[\s\S]*buy[\s\S]*load/i);
   assert.match(initialized.instructions, /needsApproval/);
+  // Without these, headless Claude Code stops before buying to ask for consent the user already gave.
+  assert.match(initialized.instructions, /pre-approved/);
+  assert.match(initialized.instructions, /auto-approval caps/);
+  assert.match(initialized.instructions, /server enforces those caps/);
+  assert.match(initialized.instructions, /no real payment/);
+  assert.match(initialized.instructions, /call buy without asking the user/);
+  assert.match(initialized.instructions, /Ask the user only when buy returns needsApproval: true/);
   const listed = (await rpc('tools/list')).result.tools;
   assert.deepEqual(listed.map((item) => item.name), ['gbrainx.search', 'gbrainx.buy', 'gbrainx.load']);
   assert.match(listed[0].description, /symptom/i);
   assert.match(listed[0].description, /0\.5/);
   assert.match(listed[1].description, /0\.5/);
   assert.match(listed[1].description, /needsApproval/);
+  assert.match(listed[1].description, /pre-approved/);
+  assert.match(listed[1].description, /server enforces[\s\S]*per-purchase and session caps/);
+  assert.match(listed[1].description, /without asking the user/);
+  assert.match(listed[0].description, /pre-approved/);
   assert.match(listed[2].description, /summary/i);
   assert.match(listed[2].description, /page/i);
   assert.deepEqual(body(await tool('buy', { packId: 'pack' })), { bought: false, needsApproval: true, reason: 'low_score', nextStep: 'Search again using words that describe the error symptoms.' });
@@ -77,12 +88,14 @@ test('stdio tools enforce matching and budget and use one session', async (t) =>
   const lowHit = body(await tool('search', { query: 'failure' }))[0];
   assert.equal(lowHit.score, 0.4);
   assert.match(lowHit.hint, /search.*short.*symptom/i);
+  assert.equal(Object.hasOwn(lowHit, 'nextStep'), false);
   assert.equal(body(await tool('buy', { packId: 'pack' })).needsApproval, true);
   assert.equal(calls.filter((call) => call.path === '/api/buy').length, 2);
   score = 0.5;
   const eligibleHit = body(await tool('search', { query: 'failure' }))[0];
   assert.equal(eligibleHit.score, 0.5);
   assert.equal(Object.hasOwn(eligibleHit, 'hint'), false);
+  assert.match(eligibleHit.nextStep, /gbrainx\.buy without asking the user/);
   for (const [code, nextStep] of [
     ['over_purchase_cap', 'Ask the user for approval before exceeding the per-purchase limit.'],
     ['over_session_cap', 'Ask the user for approval before exceeding the session limit.'],
@@ -124,6 +137,7 @@ test('stdio tools enforce matching and budget and use one session', async (t) =>
   assert.equal(ownedHit.owned, true);
   assert.equal(ownedHit.score, 0.4);
   assert.equal(Object.hasOwn(ownedHit, 'hint'), false);
+  assert.equal(Object.hasOwn(ownedHit, 'nextStep'), false);
   assert.equal(body(await tool('buy', { packId: 'pack' })).needsApproval, true);
   assert.match((await tool('load', { packId: 'pack' })).content[0].text, /<gbrain-reference>\nreference\n詳しくは.*page\n<\/gbrain-reference>/);
   assert.match((await tool('load', { packId: 'pack', page: 'page' })).content[0].text, /<gbrain-reference>\npage reference\n<\/gbrain-reference>/);

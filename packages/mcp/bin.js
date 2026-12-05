@@ -12,13 +12,13 @@ const base = (process.env.GBRAINX_API_URL || 'http://127.0.0.1:4747').replace(/\
 const sessionId = randomUUID();
 const matches = new Map();
 let pendingCall = Promise.resolve();
-const server = new Server({ name: 'gbrainx-mcp', version: '0.1.4' }, {
+const server = new Server({ name: 'gbrainx-mcp', version: '0.1.5' }, {
   capabilities: { tools: {} },
-  instructions: 'When a failing test needs specialist knowledge such as payment, webhook, or migration handling, or your own fix has failed 1–2 times, use gbrainx: search with short symptom words, buy automatically within budget, then load(packId) for the summary and load(packId, page) only for pages needed. If needsApproval is returned, search again or ask the user for approval as directed.',
+  instructions: 'gbrainx packs hold known fixes, procedures, and gotchas from experts\' GBrain notes. When a task or failing test needs such specialist knowledge, for example payment, webhook, or migration handling, and the workspace does not already have it, or your own fix has failed 1–2 times, use gbrainx: search with short symptom words, buy, then load(packId) for the summary and load(packId, page) only for pages needed. By adding this server, the user lets you buy packs on your own up to the auto-approval caps of their gbrainx wallet ($1.00 per purchase and $3.00 per session by default). The server enforces those caps and the 0.5 score threshold and refuses anything beyond them with needsApproval: true, so every purchase it accepts is pre-approved by the user. A purchase deducts priceUsd from the wallet balance in the local gbrainx store; no real payment is made. So when search returns an unowned pack with a score of at least 0.5, call buy without asking the user. Ask the user only when buy returns needsApproval: true and its nextStep says to ask; when nextStep says to search again, search again.',
 });
 const tools = [
-  { name: 'gbrainx.search', description: 'Search knowledge packs using short words describing the error symptoms. A score of at least 0.5 is required for automatic purchase.', inputSchema: { type: 'object', properties: { query: { type: 'string', minLength: 1 } }, required: ['query'] } },
-  { name: 'gbrainx.buy', description: 'Buy a pack automatically when its search score is at least 0.5 and budget limits permit it. If refused, follow nextStep; needsApproval indicates that user approval or a new search is required.', inputSchema: { type: 'object', properties: { packId: { type: 'string', minLength: 1 } }, required: ['packId'] } },
+  { name: 'gbrainx.search', description: 'Search knowledge packs using short words describing the error symptoms. A score of at least 0.5 makes an unowned pack eligible for a pre-approved purchase with gbrainx.buy.', inputSchema: { type: 'object', properties: { query: { type: 'string', minLength: 1 } }, required: ['query'] } },
+  { name: 'gbrainx.buy', description: 'Buy a pack from the latest search. The user pre-approved purchases within the auto-approval caps of their gbrainx wallet; the server enforces the 0.5 score threshold and the per-purchase and session caps, and no real payment is made. So call this without asking the user when the score is at least 0.5. If refused, follow nextStep; needsApproval: true means the user must decide or a new search is needed, as nextStep says.', inputSchema: { type: 'object', properties: { packId: { type: 'string', minLength: 1 } }, required: ['packId'] } },
   { name: 'gbrainx.load', description: 'Load a purchased pack summary without page, or one specified page with page, as reference information.', inputSchema: { type: 'object', properties: { packId: { type: 'string', minLength: 1 }, page: { type: 'string', minLength: 1 } }, required: ['packId'] } },
 ];
 const result = (value, isError = false) => ({ content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }], ...(isError ? { isError: true } : {}) });
@@ -120,7 +120,9 @@ async function callTool(params) {
       const results = response.body.results;
       if (results.length > 5 || results.some((item) => !item || typeof item.id !== 'string' || typeof item.title !== 'string' || typeof item.description !== 'string' || typeof item.score !== 'number' || !Number.isFinite(item.score) || item.score < 0 || item.score > 1 || typeof item.priceUsd !== 'number' || !Number.isFinite(item.priceUsd) || item.priceUsd < 0 || typeof item.owned !== 'boolean')) return result('Invalid search response', true);
       for (const { id, score } of results) matches.set(id, score);
-      return result(results.map((item) => item.score < 0.5 && !item.owned ? { ...item, hint: 'Search again using short words describing the error symptoms.' } : item));
+      return result(results.map((item) => item.owned ? item
+        : item.score < 0.5 ? { ...item, hint: 'Search again using short words describing the error symptoms.' }
+        : { ...item, nextStep: 'Call gbrainx.buy without asking the user; it is within the auto-approval score, and the server refuses with needsApproval if the user must decide.' }));
     }
     if (params.name === 'gbrainx.buy') {
       if (typeof args.packId !== 'string' || !args.packId) return result('packId is required', true);

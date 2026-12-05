@@ -1,6 +1,6 @@
 {
   "name": "@takeokunn/gbrainx-mcp",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Stdio MCP server that lets Claude Code search, buy and load GBrain knowledge packs from a local GbrainX app: a short summary first, then one page at a time, with a local cache.",
   "keywords": ["mcp", "model-context-protocol", "claude-code", "gbrain", "knowledge-pack", "memory"],
   "homepage": "https://github.com/takeokunn/gbrainx#readme",
