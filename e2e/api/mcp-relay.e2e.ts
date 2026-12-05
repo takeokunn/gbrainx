@@ -104,18 +104,20 @@ test("MCP stdio exchanges packs and rejects a low prediction", async ({ baseURL 
 		const initialized = await client.call("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "e2e", version: "1" } });
 		expect(initialized.result.serverInfo.name).toBe("gbrainx-mcp");
 		const list = await client.call("tools/list");
-		expect(list.result.tools.map((tool: { name: string }) => tool.name)).toEqual(["search", "simulate", "buy", "mount"]);
+		expect(list.result.tools.map((tool: { name: string }) => tool.name)).toEqual(["search", "simulate", "buy", "load"]);
+		const obsolete = await client.tool("mount", { packId });
+		expect(obsolete.error ?? obsolete.result?.isError).toBeTruthy();
 		const search = content(await client.tool("search", { errorSignature: signature, repoContext: {} }));
 		expect(search.candidates.some((candidate: { id: string }) => candidate.id === packId)).toBe(true);
-		const before = await client.tool("mount", { packId });
+		const before = await client.tool("load", { packId });
 		expect(before.result.isError).toBe(true);
 		expect(before.result.content[0].text).toContain("Purchase required");
 		const simulation = content(await client.tool("simulate", { packId, errorSignature: signature }));
 		expect(simulation.shouldBuy).toBe(true);
 		const purchase = content(await client.tool("buy", { packId }));
 		expect(purchase.transactionId).toBeTruthy();
-		const mount = content(await client.tool("mount", { packId }));
-		expect(mount.markdown).toContain("<gbrain-reference>");
+		const load = content(await client.tool("load", { packId }));
+		expect(load.markdown).toContain("<gbrain-reference>");
 		const rejected = content(await client.tool("simulate", { packId, errorSignature: "unrelated failure" }));
 		expect(rejected.shouldBuy).toBe(false);
 		const refused = await client.tool("buy", { packId });
@@ -126,14 +128,14 @@ test("MCP stdio exchanges packs and rejects a low prediction", async ({ baseURL 
 	}
 });
 
-test.skip("MCP buy and mount appear in session SSE (public stream closes with no events)", async ({ baseURL }) => {
+test.skip("MCP buy and load appear in session SSE (public stream closes with no events)", async ({ baseURL }) => {
 	const session = sessionId();
 	const client = new RpcClient(baseURL!, session);
 	try {
 		content(await client.tool("buy", { packId }));
-		content(await client.tool("mount", { packId }));
+		content(await client.tool("load", { packId }));
 		const types = (await events(baseURL!, session, 2)).map((event) => event.type);
-		expect(types).toEqual(["buy", "mount"]);
+		expect(types).toEqual(["buy", "load"]);
 	} finally {
 		client.close();
 	}

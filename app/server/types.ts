@@ -78,7 +78,7 @@ export type SessionEvent =
   | { type: "search"; errorSignature: string; candidates: string[]; at: string }
   | { type: "simulate"; packId: string; prediction: number; reason: string; at: string }
   | { type: "buy"; packId: string; transactionId: string; balanceUsd: number; at: string }
-  | { type: "mount"; packId: string; tokens: number; at: string }
+  | { type: "load"; packId: string; tokens: number; at: string }
   | { type: "solved"; at: string };
 
 // Port to the Claude API. Real implementation reads ANTHROPIC_API_KEY (a Worker secret

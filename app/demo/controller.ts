@@ -35,7 +35,7 @@ export function createDemoController(initialLang: Lang, options: { mode?: "mock"
       active.session(options.session || "demo", (event) => {
         if (generation !== current) return;
         if (event.type === "buy") update({ tPhase: 3 });
-        else if (event.type === "mount") update({ tPhase: 4 });
+        else if (event.type === "load") update({ tPhase: 4 });
         else if (event.type === "attempt" && event.n >= 3) update({ tPhase: event.ok ? 6 : 5 });
         else if (event.type === "solved") update({ tPhase: 6 });
         else if (event.type === "loop") update({ tPhase: 0 });

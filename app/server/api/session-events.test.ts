@@ -74,7 +74,7 @@ describe("session event ingestion", () => {
       { type: "search", errorSignature: "error", candidates: ["pack"], at },
       { type: "simulate", packId: "pack", prediction: 0.9, reason: "match", at },
       { type: "buy", packId: "pack", transactionId: "tx", balanceUsd: 9.5, at },
-      { type: "mount", packId: "pack", tokens: 10, at },
+      { type: "load", packId: "pack", tokens: 10, at },
       { type: "solved", at },
     ];
     for (const [index, event] of events.entries()) {
@@ -90,7 +90,7 @@ describe("session event ingestion", () => {
     ["wrong boolean", { ...attempt, ok: "false" }],
     ["wrong optional field", { ...attempt, seconds: "1" }],
     ["wrong array member", { type: "search", errorSignature: "error", candidates: [1], at }],
-    ["wrong number", { type: "mount", packId: "pack", tokens: "10", at }],
+    ["wrong number", { type: "load", packId: "pack", tokens: "10", at }],
     ["non-object", []],
   ])("rejects %s", async (_label, event) => {
     const { post, store } = client();
@@ -148,7 +148,7 @@ describe("session event ingestion", () => {
       expect(purchase.status).toBe(200);
       expect(store.sessions.get("one")).toHaveLength(1);
       expect(enqueue).toHaveBeenCalledTimes(1);
-      expect((await request("/packs/nixos-native-clib-linking/mount?sessionId=one")).status).toBe(200);
+      expect((await request("/packs/nixos-native-clib-linking/load?sessionId=one")).status).toBe(200);
       expect(enqueue).toHaveBeenCalledTimes(1);
     } finally { enqueue.mockRestore(); await reader.cancel(); }
   });

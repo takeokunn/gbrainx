@@ -77,7 +77,7 @@ test.skip("memory, compile and pack purchase flow: public job SSE returns gate_f
 	response = await request.post(`/api/packs/${pack.id}/simulate`, { data: { errorSignature: signature } });
 	expect(response.status()).toBe(200);
 	expect((await response.json()).shouldBuy).toBe(true);
-	response = await request.get(`/api/packs/${pack.id}/mount?sessionId=${sessionId}`);
+	response = await request.get(`/api/packs/${pack.id}/load?sessionId=${sessionId}`);
 	expect(response.status()).toBe(402);
 	response = await request.post(`/api/packs/${pack.id}/buy`, { data: { sessionId } });
 	expect(response.status()).toBe(200);
@@ -86,7 +86,7 @@ test.skip("memory, compile and pack purchase flow: public job SSE returns gate_f
 	response = await request.post(`/api/packs/${pack.id}/buy`, { data: { sessionId } });
 	expect(response.status()).toBe(200);
 	expect(await response.json()).toMatchObject({ transactionId: purchase.transactionId, balanceUsd: 9.5, alreadyPurchased: true });
-	response = await request.get(`/api/packs/${pack.id}/mount?sessionId=${sessionId}`);
+	response = await request.get(`/api/packs/${pack.id}/load?sessionId=${sessionId}`);
 	expect(response.status()).toBe(200);
 	expect((await response.json()).markdown).toContain(pack.markdown);
 });
@@ -109,6 +109,9 @@ test("compile rejects a secret in a page identifier", async ({}, testInfo) => {
 	};
 	const control = await readEvents(await compile(), 5);
 	expect(control.map((event) => (event as { phase?: number }).phase)).toEqual([1, 2, 3, 4, 5]);
+	const controlPack = (control[4] as { pack: { id: string } }).pack;
+	const publish = await fetch(url(`/api/packs/${controlPack.id}/publish`), { method: "POST" });
+	expect(publish.status).toBe(200);
 
 	const secret = "AKIA" + "4XZ7Q2EX" + "5NMPLR3T";
 	let jobUrl: string;
@@ -165,6 +168,10 @@ test("session events redact credentials before SSE delivery", async ({}, testInf
 });
 
 test("invalid inputs are rejected", async ({ request }) => {
+	const obsoleteRoute = await request.get("/api/packs/nixos-native-clib-linking/mount?sessionId=obsolete");
+	expect(obsoleteRoute.status()).toBe(404);
+	const obsoleteEvent = await request.post("/api/sessions/obsolete/events", { data: { type: "mount", at: new Date().toISOString(), packId: "obsolete", tokens: 1 } });
+	expect(obsoleteEvent.status()).toBe(400);
 	const malformed = await request.post("/api/memory", { data: "{", headers: { "content-type": "application/json" } });
 	expect(malformed.status()).toBeGreaterThanOrEqual(400);
 	expect(malformed.status()).toBeLessThan(500);

@@ -43,31 +43,31 @@ describe("Exchange API", () => {
     const weak = await (await request(`/packs/${packId}/simulate`, "POST", { errorSignature: "unrelated failure" })).json() as { prediction: number; shouldBuy: boolean };
     expect(weak.prediction).toBeLessThan(0.8);
     expect(weak.shouldBuy).toBe(false);
-    expect((await request(`/packs/${packId}/mount?sessionId=one`)).status).toBe(402);
+    expect((await request(`/packs/${packId}/load?sessionId=one`)).status).toBe(402);
   });
 
-  it("requires purchase for mount, charges once, and resets purchases", async () => {
+  it("requires purchase for load, charges once, and resets purchases", async () => {
     const request = client();
     await request(`/packs/${packId}/publish`, "POST", {});
-    expect((await request(`/packs/${packId}/mount?sessionId=one`)).status).toBe(402);
+    expect((await request(`/packs/${packId}/load?sessionId=one`)).status).toBe(402);
     const first = await (await request(`/packs/${packId}/buy`, "POST", { sessionId: "one" })).json() as { transactionId: string; balanceUsd: number };
     const again = await (await request(`/packs/${packId}/buy`, "POST", { sessionId: "one" })).json() as { transactionId: string; balanceUsd: number };
     expect(first).toMatchObject({ balanceUsd: 9.5 });
     expect(typeof first.transactionId).toBe("string");
     expect(again).toMatchObject({ transactionId: first.transactionId, balanceUsd: 9.5 });
-    expect((await request(`/packs/${packId}/mount?sessionId=other`)).status).toBe(402);
+    expect((await request(`/packs/${packId}/load?sessionId=other`)).status).toBe(402);
     const events = (await request("/sessions/one/events")).body!.getReader();
     const firstEvent = new TextDecoder().decode((await events.read()).value);
     expect(firstEvent.endsWith("\n\n")).toBe(true);
     expect(JSON.parse(firstEvent.slice(5))).toMatchObject({ type: "buy" });
     await events.cancel();
-    const mounted = await request(`/packs/${packId}/mount?sessionId=one`);
-    expect(mounted.status).toBe(200);
-    const body = await mounted.json() as { markdown: string; tokens: number };
+    const loaded = await request(`/packs/${packId}/load?sessionId=one`);
+    expect(loaded.status).toBe(200);
+    const body = await loaded.json() as { markdown: string; tokens: number };
     expect(body.markdown).toContain("<gbrain-reference>");
     expect(body.tokens).toBeGreaterThan(0);
     expect((await request("/demo/reset", "POST", {})).status).toBe(200);
-    expect((await request(`/packs/${packId}/mount?sessionId=one`)).status).toBe(402);
+    expect((await request(`/packs/${packId}/load?sessionId=one`)).status).toBe(402);
   });
 
   it("does not record repeat purchases and returns payment failures", async () => {
@@ -144,8 +144,8 @@ describe("Exchange API", () => {
     const reader = session.body!.getReader();
     const readEvent = async () => JSON.parse(new TextDecoder().decode((await reader.read()).value).trim().slice(5));
     expect(await readEvent()).toMatchObject({ type: "buy", packId });
-    await request(`/packs/${packId}/mount?sessionId=one`);
-    expect(await readEvent()).toMatchObject({ type: "mount", packId });
+    await request(`/packs/${packId}/load?sessionId=one`);
+    expect(await readEvent()).toMatchObject({ type: "load", packId });
     await reader.cancel();
   });
 });

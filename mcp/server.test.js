@@ -84,7 +84,7 @@ describe("MCP JSON-RPC", () => {
     expect(initialized.result.serverInfo.name).toBe("gbrainx-mcp");
     expect(initialized.result.capabilities.tools).toBeDefined();
     const listed = await server.handle(request(2, "tools/list"));
-    expect(listed.result.tools.map((tool) => tool.name).sort()).toEqual(["buy", "mount", "search", "simulate"]);
+    expect(listed.result.tools.map((tool) => tool.name).sort()).toEqual(["buy", "load", "search", "simulate"]);
     expect(listed.result.tools.find((tool) => tool.name === "buy").description).toMatch(/shouldBuy/);
     expect((await server.handle(request(3, "ping"))).result).toEqual({});
     expect(await server.handle({ jsonrpc: "2.0", method: "notifications/initialized" })).toBeUndefined();
@@ -102,16 +102,16 @@ describe("MCP JSON-RPC", () => {
       if (path.endsWith("/search")) return Response.json({ candidates: [{ id: "pack-1", title: "Pack", lift: 1, price: 0.5 }] });
       if (path.endsWith("/simulate")) return Response.json({ prediction: 0.9, reason: "match", shouldBuy: true });
       if (path.endsWith("/buy")) return Response.json({ transactionId: "tx-1", balanceUsd: 9.5, alreadyPurchased: false });
-      if (path.endsWith("/mount")) return Response.json({ markdown: "# Pack", tokens: 2 });
+      if (path.endsWith("/load")) return Response.json({ markdown: "# Pack", tokens: 2 });
       throw new Error(`Unexpected ${options.method} ${path}`);
     });
     const server = createServer({ fetch, apiUrl: "https://example.test", sessionId: "session-1" });
     expect(content(await call(server, 1, "search", { errorSignature: "error x", repoContext: { language: "js" } }))).toEqual({ candidates: [{ id: "pack-1", title: "Pack", lift: 1, price: 0.5 }] });
     expect(content(await call(server, 2, "simulate", { packId: "pack-1", errorSignature: "error x" }))).toEqual({ prediction: 0.9, reason: "match", shouldBuy: true });
     expect(content(await call(server, 3, "buy", { packId: "pack-1" }))).toEqual({ transactionId: "tx-1", balanceUsd: 9.5, alreadyPurchased: false });
-    expect(content(await call(server, 4, "mount", { packId: "pack-1" }))).toEqual({ markdown: "# Pack", tokens: 2 });
+    expect(content(await call(server, 4, "load", { packId: "pack-1" }))).toEqual({ markdown: "# Pack", tokens: 2 });
     expect(fetch).toHaveBeenCalledTimes(4);
-    const [search, simulate, buy, mount] = fetch.mock.calls;
+    const [search, simulate, buy, load] = fetch.mock.calls;
     expect(new URL(search[0]).pathname).toBe("/api/packs/search");
     expect(new URL(search[0]).searchParams.get("errorSignature")).toBe("error x");
     expect(new URL(search[0]).searchParams.get("sessionId")).toBe("session-1");
@@ -121,8 +121,8 @@ describe("MCP JSON-RPC", () => {
     expect(new URL(buy[0]).pathname).toBe("/api/packs/pack-1/buy");
     expect(buy[1].method).toBe("POST");
     expect(JSON.parse(buy[1].body)).toMatchObject({ sessionId: "session-1" });
-    expect(new URL(mount[0]).pathname).toBe("/api/packs/pack-1/mount");
-    expect(new URL(mount[0]).searchParams.get("sessionId")).toBe("session-1");
+    expect(new URL(load[0]).pathname).toBe("/api/packs/pack-1/load");
+    expect(new URL(load[0]).searchParams.get("sessionId")).toBe("session-1");
   });
 
   it("refuses a purchase after a negative simulation without calling buy", async () => {
@@ -147,9 +147,9 @@ describe("MCP JSON-RPC", () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
-  it("returns a purchase-required tool error for mount HTTP 402", async () => {
+  it("returns a purchase-required tool error for load HTTP 402", async () => {
     const server = createServer({ fetch: vi.fn(async () => Response.json({ error: "not_purchased" }, { status: 402 })), apiUrl: "https://example.test", sessionId: "session-1" });
-    const response = await call(server, 1, "mount", { packId: "pack-1" });
+    const response = await call(server, 1, "load", { packId: "pack-1" });
     expect(response.result.isError).toBe(true);
     expect(response.result.content[0].text).toMatch(/purchas|buy|購入/i);
   });
@@ -166,7 +166,7 @@ describe("MCP JSON-RPC", () => {
   it("rejects invalid inputs without calling the API", async () => {
     const fetch = vi.fn();
     const server = createServer({ fetch, apiUrl: "https://example.test", sessionId: "session-1" });
-    for (const [name, args] of [["unknown", {}], ["search", null], ["search", { errorSignature: 1, repoContext: {} }], ["search", { errorSignature: "x", repoContext: [] }], ["simulate", { packId: "x", errorSignature: 1 }], ["buy", { packId: "../x" }], ["buy", { packId: "x", sessionId: "other" }], ["mount", { packId: "\ud800" }]]) {
+    for (const [name, args] of [["unknown", {}], ["search", null], ["search", { errorSignature: 1, repoContext: {} }], ["search", { errorSignature: "x", repoContext: [] }], ["simulate", { packId: "x", errorSignature: 1 }], ["buy", { packId: "../x" }], ["buy", { packId: "x", sessionId: "other" }], ["load", { packId: "\ud800" }]]) {
       expect((await call(server, 1, name, args)).result.isError).toBe(true);
     }
     expect(fetch).not.toHaveBeenCalled();

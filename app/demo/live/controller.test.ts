@@ -66,7 +66,7 @@ describe("demo live connection", () => {
     expect(fetcher).toHaveBeenCalledWith("/api/packs/real-pack/publish", expect.objectContaining({ method: "POST" }));
     send(sources[0], { type: "buy", packId: "real-pack", transactionId: "tx", balanceUsd: 9.5, at: "now" });
     expect(controller.getSnapshot().tPhase).toBe(3);
-    send(sources[0], { type: "mount", packId: "real-pack", tokens: 42, at: "now" });
+    send(sources[0], { type: "load", packId: "real-pack", tokens: 42, at: "now" });
     expect(controller.getSnapshot().tPhase).toBe(4);
     send(sources[0], { type: "attempt", n: 3, ok: false, at: "now" });
     expect(controller.getSnapshot().tPhase).toBe(5);

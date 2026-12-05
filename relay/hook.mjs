@@ -15,12 +15,12 @@ export function errorSignature(output) {
 }
 
 export function eventsForHook(input, previous = {}, at = new Date().toISOString(), scrub) {
-  const state = { count: previous.count ?? 0, lastError: /^[a-f0-9]{64}$/.test(previous.lastError ?? '') ? previous.lastError : '', mounted: previous.mounted ?? false };
+  const state = { count: previous.count ?? 0, lastError: /^[a-f0-9]{64}$/.test(previous.lastError ?? '') ? previous.lastError : '', loaded: previous.loaded ?? false };
   const events = [];
   if (!['PostToolUse', 'PostToolUseFailure'].includes(input.hook_event_name)) return { state, events };
-  if (input.tool_name === 'mcp__gbrainx__mount') {
+  if (input.tool_name === 'mcp__gbrainx__load') {
     if (input.hook_event_name === 'PostToolUse' && Array.isArray(input.tool_response?.content) && !input.tool_response.isError && !input.tool_response.error) {
-      state.mounted = true;
+      state.loaded = true;
     }
     return { state, events };
   }
@@ -38,11 +38,11 @@ export function eventsForHook(input, previous = {}, at = new Date().toISOString(
     state.lastError = key;
   } else {
     state.lastError = '';
-    if (state.mounted) {
+    if (state.loaded) {
       state.count += 1;
       events.push({ type: 'attempt', n: state.count, ok: true, message: 'Command succeeded', at });
       events.push({ type: 'solved', at });
-      state.mounted = false;
+      state.loaded = false;
     }
   }
   return { state, events };

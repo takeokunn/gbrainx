@@ -20,7 +20,7 @@ function event(value: unknown): value is SessionEvent {
     case "search": return keys("type", "errorSignature", "candidates", "at") && string("errorSignature") && Array.isArray(item.candidates) && item.candidates.every((candidate: unknown) => typeof candidate === "string");
     case "simulate": return keys("type", "packId", "prediction", "reason", "at") && string("packId") && number("prediction") && string("reason");
     case "buy": return keys("type", "packId", "transactionId", "balanceUsd", "at") && string("packId") && string("transactionId") && number("balanceUsd");
-    case "mount": return keys("type", "packId", "tokens", "at") && string("packId") && number("tokens");
+    case "load": return keys("type", "packId", "tokens", "at") && string("packId") && number("tokens");
     default: return false;
   }
 }

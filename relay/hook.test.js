@@ -32,23 +32,23 @@ describe('session relay', () => {
     expect(eventsForHook(failure, success.state, at).events).toHaveLength(1);
   });
 
-  it('reports success only after a successful mount and only once', () => {
-    const mount = { hook_event_name: 'PostToolUse', tool_name: 'mcp__gbrainx__mount', tool_response: { content: [] } };
+  it('reports success only after a successful load and only once', () => {
+    const load = { hook_event_name: 'PostToolUse', tool_name: 'mcp__gbrainx__load', tool_response: { content: [] } };
     const failure = bash({ exit_code: 1, stderr: 'error: failure' });
     const first = eventsForHook(failure, {}, at);
     const second = eventsForHook(failure, first.state, at);
-    const state = eventsForHook(mount, second.state, at).state;
+    const state = eventsForHook(load, second.state, at).state;
     const solved = eventsForHook(bash({ exit_code: 0, stdout: 'done' }), state, at);
     expect(solved.events).toEqual([{ type: 'attempt', n: 3, ok: true, message: 'Command succeeded', at }, { type: 'solved', at }]);
     expect(eventsForHook(bash({ exit_code: 0 }), solved.state, at).events).toEqual([]);
-    expect(eventsForHook({ ...mount, tool_response: { isError: true } }, {}, at).state.mounted).toBe(false);
+    expect(eventsForHook({ ...load, tool_response: { isError: true } }, {}, at).state.loaded).toBe(false);
   });
 
-  it('does not solve after a mount without a successful response', () => {
-    const mount = { hook_event_name: 'PostToolUse', tool_name: 'mcp__gbrainx__mount' };
+  it('does not solve after a load without a successful response', () => {
+    const load = { hook_event_name: 'PostToolUse', tool_name: 'mcp__gbrainx__load' };
     for (const response of [undefined, null, {}, { content: [], isError: true }]) {
-      const state = eventsForHook({ ...mount, tool_response: response }, { count: 2 }, at).state;
-      expect(state.mounted).toBe(false);
+      const state = eventsForHook({ ...load, tool_response: response }, { count: 2 }, at).state;
+      expect(state.loaded).toBe(false);
       expect(eventsForHook(bash({ exit_code: 0 }), state, at).events).toEqual([]);
     }
   });

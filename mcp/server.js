@@ -20,8 +20,8 @@ const tools = [
     inputSchema: { type: "object", properties: { packId: { type: "string" }, sessionId: { type: "string", description: "Optional; must match the configured session ID." } }, required: ["packId"] },
   },
   {
-    name: "mount",
-    description: "Mount a purchased pack as reference information.",
+    name: "load",
+    description: "Load a purchased pack as reference information.",
     inputSchema: { type: "object", properties: { packId: { type: "string" } }, required: ["packId"] },
   },
 ];
@@ -77,7 +77,7 @@ export function createServer({ fetch: fetchImpl = globalThis.fetch, apiUrl = pro
         url = `${base}/packs/search?${query}`;
       } else {
         url = `${base}/packs/${encodeURIComponent(args.packId)}/${name}`;
-        if (name === "mount") url += `?${new URLSearchParams({ sessionId })}`;
+        if (name === "load") url += `?${new URLSearchParams({ sessionId })}`;
         else options = { ...options, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(name === "simulate" ? { errorSignature: cleanText(args.errorSignature), sessionId } : { sessionId }) };
       }
       const response = await fetchImpl(url, options);
@@ -85,11 +85,11 @@ export function createServer({ fetch: fetchImpl = globalThis.fetch, apiUrl = pro
       try {
         data = await response.json();
       } catch {
-        if (name === "mount" && response.status === 402) return result("Purchase required before mounting", true);
+        if (name === "load" && response.status === 402) return result("Purchase required before loading", true);
         return result(`Exchange API returned invalid JSON (${response.status})`, true);
       }
       if (!response.ok) {
-        if (name === "mount" && response.status === 402) return result(`Purchase required before mounting: ${errorText(data.error ?? "not purchased")}`, true);
+        if (name === "load" && response.status === 402) return result(`Purchase required before loading: ${errorText(data.error ?? "not purchased")}`, true);
         return result(`Exchange API error (${response.status}): ${errorText(data.error ?? data)}`, true);
       }
       if (name === "simulate") predictions.set(args.packId, data.shouldBuy === true);

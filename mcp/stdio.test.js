@@ -17,7 +17,7 @@ it("serves initialize and tools/list over process stdio", async () => {
   await done;
   expect(replies).toHaveLength(2);
   expect(replies.find((reply) => reply.id === 1).result.serverInfo.name).toBe("gbrainx-mcp");
-  expect(replies.find((reply) => reply.id === 2).result.tools.map((tool) => tool.name).sort()).toEqual(["buy", "mount", "search", "simulate"]);
+  expect(replies.find((reply) => reply.id === 2).result.tools.map((tool) => tool.name).sort()).toEqual(["buy", "load", "search", "simulate"]);
 });
 
 it("continues after malformed requests and an invalid pack id", async () => {
@@ -30,7 +30,7 @@ it("continues after malformed requests and an invalid pack id", async () => {
     lines.on("line", (line) => replies.push(JSON.parse(line)));
   });
   child.stdin.write("{invalid\n");
-  child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "mount", arguments: { packId: "\ud800" } } })}\n`);
+  child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "load", arguments: { packId: "\ud800" } } })}\n`);
   child.stdin.end(`${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "ping" })}\n`);
   await done;
   expect(replies[0].error.code).toBe(-32700);

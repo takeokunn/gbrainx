@@ -46,7 +46,7 @@
 | T25 | `/` と `/sell`、Typeform の導線 | `app/lp/**`、`app/routes/home.tsx`、`app/routes/sell.tsx`、`app/routes.ts`、`package.json`、`pnpm-lock.yaml` | yes | 3 | shipped |
 | T26 | 秘密除去の修正 | `app/server/scrub/**` | no | - | 取り下げ（秘密除去の本体は `packages/core/src/scrub.ts` に移り、D32・D33 の変更はそこに入った） |
 | T27 | relay の修正 | `relay/**` | no | 5 | shipped（`relay/hook.mjs`、`relay/hook.test.js`） |
-| T29 | mount→load の一括改名（T21 と T27 の出荷後） | API、MCP、relay、SessionEvent 型、テスト、E2E | no | - | held（`mcp/server.js` と `app/server/api/` は `mount` のまま。D16） |
+| T29 | mount→load の一括改名（T21 と T27 の出荷後） | API、MCP、relay、SessionEvent 型、テスト、E2E | no | - | shipped |
 
 ## Runs
 
@@ -74,7 +74,6 @@ commit の id は、公開のための履歴の置き換え（P2）で消えた�
 | --- | --- | --- |
 | T14 | 人の手元の Claude Code と API キーが要る | T11〜T13 が main に入り、人が着手したとき |
 | T6 | 90 秒の録画は人の作業 | 人が録画するとき |
-| T29 | `mount` から `load` への一括改名は T21 と T27 の出荷後に行う方針（D16）。`mcp/server.js` と `app/server/api/` は `mount` のまま | 提出後に着手するとき |
 | Live E2E | 公開 URL の SSE が 0 件で閉じるため、SSE を使う E2E が `test.skip`（D12） | 公開 URL の SSE が直ったとき |
 | B5 | SPEC で当日は作らない | なし |
 

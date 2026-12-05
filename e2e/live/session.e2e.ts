@@ -9,7 +9,7 @@ test("mock demo makes no API requests through the presentation flow", async ({ p
 	page.on("request", (request) => {
 		if (new URL(request.url()).pathname.startsWith("/api/")) apiRequests.push(request.url());
 	});
-	await page.goto("/demo");
+	await page.goto("/demo?lang=ja");
 	await expect(page.locator('[data-mode="mock"]')).toBeVisible();
 	await page.getByRole("button", { name: t.upload }).click();
 	await expect(page.getByRole("button", { name: fmt(t.prune, { id: fixtures.memoryPages[0].id }), exact: true })).toBeVisible();
@@ -30,7 +30,7 @@ test("mock demo makes no API requests through the presentation flow", async ({ p
 test("live session events advance the screen", async ({ page, request }) => {
 	test.skip(true, "Public session SSE closes immediately, causing session fallback");
 	const session = `e2e-${Date.now()}-${randomUUID()}`;
-	await page.goto(`/demo?mode=live&session=${session}`);
+	await page.goto(`/demo?lang=ja&mode=live&session=${session}`);
 	const root = page.locator('[data-mode="live"]');
 	await expect(root).toHaveAttribute("data-source", "live");
 	await expect(root).not.toHaveAttribute("data-fallback");
@@ -46,7 +46,7 @@ test("live session events advance the screen", async ({ page, request }) => {
 	await expect(page.getByText(t.hintStuck)).toBeVisible();
 	await send({ type: "buy", packId: "e2e-pack", transactionId: "e2e-transaction", balanceUsd: 9.5 });
 	await expect(page.locator('[data-t-phase="3"]')).toBeVisible();
-	await send({ type: "mount", packId: "e2e-pack", tokens: 42 });
+	await send({ type: "load", packId: "e2e-pack", tokens: 42 });
 	await expect(page.locator('[data-t-phase="4"]')).toBeVisible();
 	await send({ type: "attempt", n: 3, ok: true, message: "build passed" });
 	await send({ type: "solved" });
