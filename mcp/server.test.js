@@ -19,6 +19,51 @@ describe("MCP JSON-RPC", () => {
     await call(server, 2, "search", { errorSignature: random + "KEY=" + values[0], repoContext: {} });
     expect(new URL(fetch.mock.calls[1][0]).searchParams.get("errorSignature")).toBe("[REDACTED]");
   });
+
+  it("scrubs nested search context keys and values while preserving structure", async () => {
+    const fetch = vi.fn(async () => Response.json({ candidates: [] }));
+    const server = createServer({ fetch, apiUrl: "https://example.test", sessionId: "session-1" });
+    const aws = "AKIA" + "IOSFODNN7EXAMPLE";
+    const host = "build-01" + ".corp";
+    await call(server, 1, "search", { errorSignature: "error", repoContext: { [aws]: [{ host }, 42, null] } });
+    const context = JSON.parse(new URL(fetch.mock.calls[0][0]).searchParams.get("repoContext"));
+    expect(context).toEqual({ "[REDACTED_AWS_KEY]": [{ host: "[REDACTED_HOST]" }, 42, null] });
+    expect(JSON.stringify(context)).not.toContain(aws);
+    expect(JSON.stringify(context)).not.toContain(host);
+    const result = await call(server, 2, "search", { errorSignature: "error", repoContext: { [aws]: 1, "[REDACTED_AWS_KEY]": 2 } });
+    expect(result.result.isError).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("scrubs short credential values using their context keys", async () => {
+    const fetch = vi.fn(async () => Response.json({ candidates: [] }));
+    const server = createServer({ fetch, apiUrl: "https://example.test", sessionId: "session-1" });
+    const value = "short" + " value";
+    await call(server, 1, "search", { errorSignature: "error", repoContext: { nested: { PASSWORD: value, API_KEY: "abc", TOKEN: 12345 }, language: "js" } });
+    const context = JSON.parse(new URL(fetch.mock.calls[0][0]).searchParams.get("repoContext"));
+    expect(context).toEqual({ nested: { PASSWORD: "[REDACTED]", API_KEY: "[REDACTED]", TOKEN: "[REDACTED]" }, language: "js" });
+    expect(JSON.stringify(context)).not.toContain(value);
+  });
+
+  it("scrubs authorization and every value under credential keys", async () => {
+    const fetch = vi.fn(async () => Response.json({ candidates: [] }));
+    const server = createServer({ fetch, apiUrl: "https://example.test", sessionId: "session-1" });
+    const value = "s" + "hort";
+    await call(server, 1, "search", { errorSignature: "error", repoContext: { authorization: value, apiKey: value, accessToken: value, clientSecret: value, APIKey: value, PASSWORD: [value, { nested: value }, null], language: "js" } });
+    const context = JSON.parse(new URL(fetch.mock.calls[0][0]).searchParams.get("repoContext"));
+    expect(context).toEqual({ authorization: "[REDACTED]", apiKey: "[REDACTED]", accessToken: "[REDACTED]", clientSecret: "[REDACTED]", APIKey: "[REDACTED]", PASSWORD: ["[REDACTED]", { "[REDACTED]": "[REDACTED]" }, null], language: "js" });
+    expect(JSON.stringify(context)).not.toContain(value);
+  });
+
+  it("scrubs the simulation error signature before the API request", async () => {
+    const fetch = vi.fn(async () => Response.json({ prediction: 0.8, shouldBuy: true }));
+    const server = createServer({ fetch, apiUrl: "https://example.test", sessionId: "session-1" });
+    const token = "ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8";
+    await call(server, 1, "simulate", { packId: "pack-1", errorSignature: `error ${token}` });
+    const body = JSON.parse(fetch.mock.calls[0][1].body);
+    expect(body).toEqual({ errorSignature: "error [REDACTED_GH_TOKEN]", sessionId: "session-1" });
+    expect(body.errorSignature).not.toContain(token);
+  });
   it("initializes, lists exactly four tools, handles ping and ignores notifications", async () => {
     const server = createServer({ fetch: vi.fn(), apiUrl: "https://example.test", sessionId: "session-1" });
     const initialized = await server.handle(request(1, "initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "test", version: "1" } }));

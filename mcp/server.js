@@ -28,6 +28,23 @@ const tools = [
 const result = (value, isError = false) => ({ content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value) }], ...(isError ? { isError: true } : {}) });
 const rpcError = (id, code, message) => ({ jsonrpc: "2.0", id, error: { code, message } });
 const errorText = (value) => typeof value === "string" ? value : JSON.stringify(value);
+const cleanText = (text) => {
+  const result = scrub(text);
+  return result.rescan ? "[REDACTED]" : result.text;
+};
+
+function cleanContext(value, sensitive = false) {
+  if (value === null) return null;
+  if (typeof value !== "object") return sensitive ? "[REDACTED]" : typeof value === "string" ? cleanText(value) : value;
+  if (Array.isArray(value)) return value.map((item) => cleanContext(item, sensitive));
+  const entries = Object.entries(value).map(([key, item]) => {
+    const name = key.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2");
+    const credential = scrub(`${name}=x`).report.some(({ kind }) => kind === "ENV") || scrub(`${name}: x`).report.some(({ kind }) => kind === "AUTHORIZATION");
+    return [sensitive ? "[REDACTED]" : cleanText(key), cleanContext(item, sensitive || credential)];
+  });
+  if (new Set(entries.map(([key]) => key)).size !== entries.length) throw new Error("repoContext keys collide after scrubbing");
+  return Object.fromEntries(entries);
+}
 
 export function createServer({ fetch: fetchImpl = globalThis.fetch, apiUrl = process.env.GBRAINX_API_URL || DEFAULT_API_URL, sessionId = process.env.GBRAINX_SESSION_ID } = {}) {
   if (!sessionId) {
@@ -50,15 +67,13 @@ export function createServer({ fetch: fetchImpl = globalThis.fetch, apiUrl = pro
       let url;
       let options = { signal: AbortSignal.timeout(15000) };
       if (name === "search") {
-        const cleaned = scrub(args.errorSignature);
-        const errorSignature = cleaned.rescan ? "[REDACTED]" : cleaned.text;
-        const query = new URLSearchParams({ errorSignature, sessionId });
-        query.set("repoContext", JSON.stringify(args.repoContext));
+        const query = new URLSearchParams({ errorSignature: cleanText(args.errorSignature), sessionId });
+        query.set("repoContext", JSON.stringify(cleanContext(args.repoContext)));
         url = `${base}/packs/search?${query}`;
       } else {
         url = `${base}/packs/${encodeURIComponent(args.packId)}/${name}`;
         if (name === "mount") url += `?${new URLSearchParams({ sessionId })}`;
-        else options = { ...options, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(name === "simulate" ? { errorSignature: args.errorSignature, sessionId } : { sessionId }) };
+        else options = { ...options, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(name === "simulate" ? { errorSignature: cleanText(args.errorSignature), sessionId } : { sessionId }) };
       }
       const response = await fetchImpl(url, options);
       let data;
