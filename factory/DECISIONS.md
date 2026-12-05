@@ -29,10 +29,9 @@
 | D17 | 15:14 | - | `factory/plan.md` の待ち行列に何を追記するか | A: T24（/demo 3 画面）と T29 を追記する、B: T24 だけ追記する | A。次の作業を待ち行列に明示する | |
 | D18 | 15:20 | - | F の web をどこに置くか | A: 新しいルート `/app` に置き、3 画面の部品を共有し、発表用の `/demo` の再生には手を入れない、B: `/demo` 自体を F-4 どおりに実データ化する | A。発表用の再生を保つ | 15:35 |
 | D20 | 15:20 | - | handoff の T18〜T25 を工場では F18〜F25 と呼ぶか | A: そうする | A。工場のタスク名をそろえる | 15:35 |
-| D21 | 15:40 | - | `app/welcome/`（React Router のスターターの残りで、自分のテスト以外から参照されない）を消すか | A: 人が `rm -r app/welcome` を実行して消す、B: 残す | B。削除は hook が止める操作で、人が実行するときだけ進める | 15:55 |
-| D22 | 15:50 | - | `typeform-button.tsx` のクリックのテストに jsdom が要る。リポジトリに jsdom も testing-library も無い。どうするか | A: オーケストレーターが `jsdom` を devDependency に足し、テストは `// @vitest-environment jsdom` で書く、B: 単体テストは書かず、`e2e/typeform-browser-check.mjs` の本番ビルドへの実行だけで守る | A。クリックしてフォールバックと hidden field を見る検査は DOM なしには書けない。未設定時にボタンを出さない検査だけは jsdom 無しでも書ける | 16:05 |
 | D23 | 15:46 | - | 同じセッションで購入済みのパックを再購入した場合はどうするか | A: 課金せず既存の取引を成功として返す、B: 重複として拒否する | A。MCP の再送を冪等にする | 16:01 |
 | D24 | 15:46 | - | 名前変更と public 化をいつ行うか | A: G2 でまとめ、レベル A が公開 URL で通った時点で G2 を前倒しで開始する、B: 今すぐ行う | A。P2 は全レーンの作り直しを強いるため、作業中は避ける | 16:01 |
+| D26 | 15:40 | - | `app/welcome/`（React Router のスターターの残りで、自分のテスト以外から参照されない）を消すか | A: 人が `rm -r app/welcome` を実行して消す、B: 残す | B。削除は hook が止める操作で、人が実行するときだけ進める | 15:55 |
 
 ## Decided
 
@@ -42,6 +41,7 @@
 | D19 | 15:46 | - | `gbrainx` と `gbrainx-mcp` を CI から npm に公開する | operator |
 | D21 | 15:28 | - | 架空メールは A: 予約ドメインだけ除外する。B: サンプルのメールを読み込み時に組み立てる | orchestrator |
 | D25 | 15:46 | - | private-terraform の `github_actions_secret` に `var.NPM_TOKEN` を追加し、P3 の apply で登録する | operator |
+| D27 | 15:50 | - | `typeform-button.tsx` のクリックのテストに jsdom を使う。A: `jsdom` を devDependency に足し、テストを `// @vitest-environment jsdom` で書く | orchestrator |
 
 ## Stops
 
