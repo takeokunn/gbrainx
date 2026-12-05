@@ -70,7 +70,7 @@ Claude Code の購入〜解決フロー:
 | コンパイルボタン | ネイビーの丸いボタン compile | 未読み込みで押すと読み込みだけ行う（開始しない）。要確認が残っている間は needReview の文言で押せない。判断後に押すと A-3 のタイミングで進行。実行中は verifying で押せない。完了後は again で、押すと最初から再生 |
 | Expert brain | 破線の枠と脳の線画、packPlaceholder | 検証完了でネイビーのカード: 脳のアイコン、verifiedPack、パック名「Stripe Double-Charge Prevention」、packLift、packScrub、「$0.50」＋perMount、白い丸いボタン publish。押すと出品済みになり Claude Code 画面へ |
 | 蒸留カード | 見出し distTitle と distMeta。dist の 5行（項目名・本文・出典の段落 id のチップ）を不透明度 35% で表示 | 蒸留が通ると 100% |
-| 秘密除去カード | 見出し scrubTitle と scrubMeta。4行（sk\_live\_EXAMPLE… / internal.corp.local / [EXAMPLE_EMAIL] / Acme Corp を赤の取り消し線 → 伏せ字。Acme Corp の行には黄色のタグ denyTag）と、scrubLayers の 4つの緑のチップ。不透明度 35% | 秘密除去が通ると 100% |
+| 秘密除去カード | 見出し scrubTitle と scrubMeta。4行（sk\_live\_EXAMPLE… / internal.corp.local / taro@example.com / Acme Corp を赤の取り消し線 → 伏せ字。Acme Corp の行には黄色のタグ denyTag）と、scrubLayers の 4つの緑のチップ。不透明度 35% | 秘密除去が通ると 100% |
 | 効果測定カード | 見出し evalTitle と右上「—」。evalStages の 4行（段階名・詳細・呼び出し回数）。各行の左の丸は薄い青で「·」 | 秘密除去が通ると 100%。検証完了で丸が緑の「✓」、右上が緑の evalMetaDone |
 
 ## A-2 モック: Claude Code 画面
@@ -153,7 +153,7 @@ type DemoState = {
  "pack": {"title": "Stripe Double-Charge Prevention", "slug": "stripe-double-charge-prevention", "nodes": ["stripe-idempotency", "idempotency-key", "webhook-dedupe"],
   "paragraphReview": [{"id": "stripe-idempotency#4", "decision": "drop", "by": "auto", "reason": "customer name"}, {"id": "webhook-dedupe#3", "decision": "ask", "confidence": 0.62, "reason": "internal incident log"}, {"id": "payment-retries#2", "decision": "keep", "by": "auto", "confidence": 0.94}],
   "distilled": [{"field": "symptom", "source": "stripe-idempotency#1"}, {"field": "cause", "source": "stripe-idempotency#2"}, {"field": "fix", "source": "payment-retries#2"}, {"field": "avoid", "source": "webhook-dedupe#1"}, {"field": "verify", "source": "payment-retries#3"}],
-  "scrubbed": [{"before": "sk_live_EXAMPLE…", "after": "[REDACTED_STRIPE_KEY_1]", "layer": "pattern"}, {"before": "internal.corp.local", "after": "[REDACTED_HOST_1]", "layer": "pattern"}, {"before": "[EXAMPLE_EMAIL]", "after": "[REDACTED_EMAIL_1]", "layer": "pattern"}, {"before": "Acme Corp", "after": "[REDACTED_NAME_1]", "layer": "denyList"}],
+  "scrubbed": [{"before": "sk_live_EXAMPLE…", "after": "[REDACTED_STRIPE_KEY_1]", "layer": "pattern"}, {"before": "internal.corp.local", "after": "[REDACTED_HOST_1]", "layer": "pattern"}, {"before": "taro@example.com", "after": "[REDACTED_EMAIL_1]", "layer": "pattern"}, {"before": "Acme Corp", "after": "[REDACTED_NAME_1]", "layer": "denyList"}],
   "keywords": ["orderKey", "event.id"],
   "eval": {"static": "pass", "keywords": "pass", "knowledgeTest": {"model": "haiku", "without": "fail", "with": "pass", "calls": 1}, "runTest": {"with": "12/12", "recorded": true}},
   "price": "$0.50", "authorShare": "$0.45"},
