@@ -36,3 +36,13 @@ test("seller steps wrap and retain their SVG icons", async ({ page }) => {
   for (let i = 1; i < mobile.length; i++) expect(mobile[i]).toBeGreaterThan(mobile[i - 1]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+for (const lang of ["en", "ja"]) {
+  test(`seller page fits a 390px viewport in ${lang}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/sell?lang=${lang}`);
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
+    await expect(page.locator(".sell-steps article")).toHaveCount(4);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+}
