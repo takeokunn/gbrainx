@@ -513,10 +513,28 @@ cmd_publish_export() (
       *) echo "FAIL publish export: unknown manifest line: $kind $a $b"; exit 2 ;;
     esac
   done <"$root/publish/manifest.txt"
+  safe_path() {
+    case "$1" in *$'\n'* | *$'\r'* | *'"'* | *\\\\*) echo "FAIL publish export: unsupported path" >&2; return 1 ;; esac
+  }
+  jj --ignore-working-copy file list -r "$commit" -T 'path ++ "\0"' >"$work/source-files.nul"
+  : >"$work/source-files.txt"
+  while IFS= read -r -d '' path; do
+    safe_path "$path"
+    printf '%s\n' "$path" >>"$work/source-files.txt"
+  done <"$work/source-files.nul"
+  jj --ignore-working-copy file list -r "$commit" -T 'if(executable, path ++ "\n")' >"$work/executable.txt"
   copy() { # src dest
+    safe_path "$1"
+    safe_path "$2"
     mkdir -p "$(dirname "$tree/$2")"
     jj --ignore-working-copy file show -r "$commit" "root:\"$1\"" >"$tree/$2"
-    case "$2" in *.sh | ops) chmod +x "$tree/$2" ;; esac
+    chmod a-x "$tree/$2"
+    if grep -Fxq -- "$1" "$work/executable.txt"; then
+      chmod a+x "$tree/$2"
+    else
+      result=$?
+      if [ "$result" -ne 1 ]; then return "$result"; fi
+    fi
     echo "$2" >>"$work/files.txt"
   }
   : >"$work/files.txt"
@@ -528,7 +546,7 @@ cmd_publish_export() (
       case "$path" in $p) keep=0 ;; esac
     done
     if [ "$keep" = 1 ]; then copy "$path" "$path"; fi
-  done < <(jj --ignore-working-copy file list -r "$commit")
+  done <"$work/source-files.txt"
   for m in "${maps[@]}"; do copy "${m%%=*}" "${m#*=}"; done
   echo "$commit" >"$work/source-commit.txt"
   echo "ok publish export: $(wc -l <"$work/files.txt" | tr -d ' ') files from $commit to .work/publish/tree"
