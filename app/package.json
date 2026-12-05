@@ -1,7 +1,8 @@
 {
   "name": "app",
   "private": true,
-  "description": "Build a full-stack web application with React Router 7.",
+  "packageManager": "pnpm@12.26.0",
+  "description": "Build a full-stack web application with React Router.",
   "type": "module",
   "scripts": {
     "build": "react-router build",
@@ -9,26 +10,31 @@
     "check": "tsc && react-router build && wrangler deploy --dry-run",
     "deploy": "wrangler deploy",
     "dev": "react-router dev",
-    "preview": "npm run build && vite preview",
+    "lint": "oxlint app workers vite.config.ts vitest.config.ts react-router.config.ts",
+    "format": "oxfmt app workers vite.config.ts vitest.config.ts react-router.config.ts",
+    "preview": "pnpm build && vite preview",
+    "test": "vitest run",
     "typecheck": "react-router typegen && tsc -b"
   },
   "dependencies": {
-    "isbot": "5.1.32",
-    "react": "19.2.1",
-    "react-dom": "19.2.1",
-    "react-router": "7.18.5"
+    "isbot": "5.2.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "8.5.3"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.72.1",
-    "@react-router/dev": "7.18.5",
-    "@tailwindcss/vite": "4.1.17",
-    "@types/node": "24.10.1",
-    "@types/react": "19.2.7",
-    "@types/react-dom": "19.2.3",
-    "tailwindcss": "4.1.17",
-    "typescript": "5.9.3",
-    "vite": "^7.0.0",
-    "vite-tsconfig-paths": "5.1.4",
+    "@react-router/dev": "8.5.3",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2",
     "wrangler": "4.171.0"
   },
   "cloudflare": {
