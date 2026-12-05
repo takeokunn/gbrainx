@@ -30,6 +30,41 @@ function fakeLlm(distillResponse: string | Error = distilled()): LlmClient {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("compile gates", () => {
+  it("removes secrets from page and session data before calling the LLM", async () => {
+    const input = pages();
+    input.find((page) => page.id === "pkg-config")!.markdown += `\n${DEMO_AWS_KEY}`;
+    const sessionSecret = "AKIA" + "6QZ8P3XY" + "7MNJKL4R";
+    const complete = vi.fn(fakeLlm().complete);
+    await createGates({ llm: { complete } }).run(input, {}, undefined, `diff ${sessionSecret}`);
+    expect(complete).toHaveBeenCalledTimes(2);
+    const prompts = complete.mock.calls.map(([request]) => request.user);
+    expect(prompts[0]).not.toContain(DEMO_AWS_KEY);
+    expect(prompts[1]).not.toContain(DEMO_AWS_KEY);
+    expect(prompts[1]).not.toContain(sessionSecret);
+    expect(prompts[0]).toContain("[REDACTED_AWS_KEY]");
+    expect(prompts[1]).toContain("[REDACTED_AWS_KEY]");
+  });
+
+  it("rejects a page identifier containing a secret before calling the LLM", async () => {
+    const input = pages();
+    input[0].id = DEMO_AWS_KEY;
+    const complete = vi.fn(fakeLlm().complete);
+    await expect(createGates({ llm: { complete } }).run(input)).rejects.toThrow("gate_failed");
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it("removes secrets from nodes and citation identifiers before returning the pack", async () => {
+    const citationId = "AKIA" + "6QZ8P3XY" + "7MNJKL4R";
+    const markdown = ["症状", "原因", "修正", "アンチパターン"]
+      .map((heading) => `## ${heading}\n[[${DEMO_AWS_KEY}]] claim. [${citationId}]`).join("\n\n");
+    const response = JSON.stringify({ markdown, nodes: [DEMO_AWS_KEY], citations: [{ id: citationId, source: "pkg-config" }] });
+    const pack = await createGates({ llm: fakeLlm(response) }).run(pages());
+    expect(pack.nodes).toEqual(["[REDACTED_AWS_KEY]"]);
+    expect(pack.citations).toEqual([{ id: "[REDACTED_AWS_KEY]", source: "pkg-config" }]);
+    expect(JSON.stringify(pack)).not.toContain(DEMO_AWS_KEY);
+    expect(JSON.stringify(pack)).not.toContain(citationId);
+  });
+
   it("uses the kept pages, strips secrets, and retains the report and live sources", async () => {
     const input = pages();
     input.find((page) => page.id === "nixos-stdenv")!.keep = false;
