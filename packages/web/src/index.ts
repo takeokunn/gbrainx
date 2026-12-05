@@ -1,85 +1,46 @@
-import { createInitialStore, type Store } from '../../core/src/index';
+import { createInitialStore, earnings, parseStore, serializeStore, STORE_KEY, type Store } from '../../core/src/index';
 
-export const STORAGE_KEY = 'gbrainx:v1';
+export const STORAGE_KEY = STORE_KEY;
 
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
+export type StoreReadResult = { store: Store; recovered: boolean };
 
-function strings(value: unknown): boolean {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string');
-}
-
-function amount(value: unknown): boolean {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
-}
-
-function oneOf(value: unknown, choices: string[]): boolean {
-  return typeof value === 'string' && choices.includes(value);
-}
-
-function validPage(value: unknown): boolean {
-  return record(value) && typeof value.id === 'string' && typeof value.title === 'string' &&
-    typeof value.markdown === 'string' && strings(value.links) &&
-    oneOf(value.class, ['expertise', 'personal', 'customer', 'secret']) && typeof value.keep === 'boolean';
-}
-
-function validPack(value: unknown): boolean {
-  return record(value) && typeof value.id === 'string' && typeof value.title === 'string' &&
-    typeof value.version === 'string' && typeof value.domain === 'string' && strings(value.errorSignatures) &&
-    strings(value.nodes) && typeof value.markdown === 'string' && Array.isArray(value.scrubbed) &&
-    value.scrubbed.every((item) => record(item) && typeof item.kind === 'string' &&
-      typeof item.count === 'number' && Number.isInteger(item.count) && item.count >= 0) &&
-    record(value.eval) && typeof value.eval.without === 'string' && typeof value.eval.with === 'string' &&
-    value.eval.recorded === true && amount(value.priceUsd) && oneOf(value.author, ['you', 'seed']) &&
-    typeof value.createdAt === 'string';
-}
-
-function validTx(value: unknown): boolean {
-  return record(value) && typeof value.id === 'string' && typeof value.packId === 'string' &&
-    typeof value.at === 'string' && amount(value.amountUsd) && amount(value.authorUsd) && amount(value.feeUsd) &&
-    oneOf(value.via, ['web', 'mcp']) && oneOf(value.result, ['running', 'solved', 'unsolved']) && strings(value.pagesUsed);
-}
-
-function validSession(value: unknown): boolean {
-  return record(value) && typeof value.id === 'string' && typeof value.startedAt === 'string' &&
-    amount(value.spentUsd) && Array.isArray(value.calls) && value.calls.every((call) =>
-      record(call) && oneOf(call.tool, ['search', 'buy', 'load']) &&
-      typeof call.at === 'string' && typeof call.summary === 'string');
-}
-
-function decodeStore(value: string): Store {
-  const parsed: unknown = JSON.parse(value);
-  if (!record(parsed) || parsed.version !== 1 || !record(parsed.brain) ||
-      !Array.isArray(parsed.brain.pages) || !parsed.brain.pages.every(validPage) ||
-      !Array.isArray(parsed.packs) || !parsed.packs.every(validPack) || !record(parsed.wallet) ||
-      !amount(parsed.wallet.buyerUsd) || !amount(parsed.wallet.perPurchaseCapUsd) ||
-      !amount(parsed.wallet.sessionCapUsd) || !Array.isArray(parsed.ledger) || !parsed.ledger.every(validTx) ||
-      !Array.isArray(parsed.sessions) || !parsed.sessions.every(validSession)) throw new Error('Invalid stored data');
-  return parsed as Store;
-}
-
-export function readStore(storage: Storage): Store {
+export function readStore(storage: Storage): StoreReadResult {
   const value = storage.getItem(STORAGE_KEY);
-  return value === null ? createInitialStore() : decodeStore(value);
+  if (value === null) return { store: createInitialStore(), recovered: false };
+  try {
+    return { store: parseStore(value), recovered: false };
+  } catch {
+    let index = 1;
+    while (storage.getItem(`${STORAGE_KEY}:backup:${index}`) !== null) index++;
+    storage.setItem(`${STORAGE_KEY}:backup:${index}`, value);
+    const store = createInitialStore();
+    if (storage.getItem(STORAGE_KEY) !== value) throw new Error('Store changed during recovery');
+    storage.setItem(STORAGE_KEY, serializeStore(store));
+    return { store, recovered: true };
+  }
 }
 
-export function saveStore(storage: Storage, store: Store): void {
-  storage.setItem(STORAGE_KEY, JSON.stringify(store));
+export function saveStore(storage: Storage, store: Store, expectedRev?: number): void {
+  if (expectedRev !== undefined) {
+    const current = storage.getItem(STORAGE_KEY);
+    const rev = current === null ? 0 : parseStore(current).rev;
+    if (rev !== expectedRev) throw new Error('Store revision conflict');
+  }
+  storage.setItem(STORAGE_KEY, serializeStore(store));
 }
 
-export function subscribeStore(target: Window, callback: (store: Store) => void, onError: (error: unknown) => void): () => void {
+export function subscribeStore(target: Window, callback: (result: StoreReadResult) => void, onError: (error: unknown) => void): () => void {
   const onStorage = (event: StorageEvent) => {
     if (event.key !== STORAGE_KEY && event.key !== null) return;
-    let store: Store;
+    let result: StoreReadResult;
     try {
       if (event.storageArea !== target.localStorage) return;
-      store = readStore(target.localStorage);
+      result = readStore(target.localStorage);
     } catch (error) {
       onError(error);
       return;
     }
-    callback(store);
+    callback(result);
   };
   target.addEventListener('storage', onStorage);
   return () => target.removeEventListener('storage', onStorage);
@@ -110,7 +71,8 @@ export async function detectMode(): Promise<'browser' | 'local'> {
 export function calculateEarnings(store: Store) {
   const ownIds = new Set(store.packs.filter((pack) => pack.author === 'you').map((pack) => pack.id));
   const transactions = store.ledger.filter((tx) => ownIds.has(tx.packId));
-  const earnedCents = transactions.reduce((sum, tx) => sum + Math.round(tx.authorUsd * 100), 0);
+  const totals = earnings(store);
+  const earnedCents = Math.round(totals.authorUsd * 100);
   const dailyUses30d = [1, 1, 2, 1, 2, 2, 1, 2, 1, 2, 1, 1, 2, 4, 1, 2, 3, 5, 3, 4, 6, 2, 6, 3, 4, 4, 5, 7, 4, 4];
   dailyUses30d[dailyUses30d.length - 1] += transactions.length;
   const recentUses = [
@@ -124,8 +86,8 @@ export function calculateEarnings(store: Store) {
   return {
     balanceUsd: (1336 + earnedCents) / 100,
     earned30dUsd: (4788 + earnedCents) / 100,
-    uses30d: 86 + transactions.length,
-    solved30d: 78 + transactions.filter((tx) => tx.result === 'solved').length,
+    uses30d: 86 + totals.uses,
+    solved30d: 78 + totals.solved,
     dailyUses30d,
     recentUses,
     pageUses,

@@ -110,7 +110,16 @@ export function factoryReducer(state: FactoryState, action: FactoryAction): Fact
       const signatures = state.distilled!.errorSignatures.map((signature) => scrubDetailed(signature, state.scrub!.dictionary));
       const metadata = [action.draft.id, action.draft.title, action.draft.domain, action.draft.version, action.draft.createdAt, action.draft.eval.without, action.draft.eval.with, ...nodes];
       if (metadata.some((value) => rescan(value, state.scrub!.dictionary) !== 0) || signatures.some((result) => result.remaining !== 0)) return state;
-      return { ...state, draft: { ...action.draft, markdown: state.scrub.result.markdown, nodes, errorSignatures: signatures.map((result) => result.markdown), scrubbed: state.scrub.result.scrubbed }, stage: 4 };
+      const summary = state.scrub.result.markdown;
+      if (summary.length > 2000 || rescan(summary, state.scrub.dictionary) !== 0) return state;
+      const pages = state.pages.flatMap((page) => {
+        const retained = state.paragraphs.filter((paragraph) => paragraph.pageId === page.id && paragraph.keep);
+        if (!retained.length) return [];
+        const result = scrubDetailed(retained.map((paragraph) => paragraph.markdown).join("\n\n"), state.scrub!.dictionary);
+        return [{ id: page.id, ...result }];
+      });
+      if (pages.some((page) => page.remaining !== 0 || rescan(page.markdown, state.scrub!.dictionary) !== 0)) return state;
+      return { ...state, draft: { ...action.draft, markdown: summary, summary, pages: pages.map(({ id, markdown }) => ({ id, markdown })), nodes, errorSignatures: signatures.map((result) => result.markdown), scrubbed: state.scrub.result.scrubbed }, stage: 4 };
     }
     case "reset": return { ...initialFactoryState, title: state.title, signature: state.signature, domain: state.domain };
   }
