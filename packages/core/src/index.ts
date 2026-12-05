@@ -40,7 +40,7 @@ function isPurchased(markdown: string): boolean {
 
 export function classify(page: Page): PageClass {
   if (page.class === 'purchased' || isPurchased(page.markdown)) return 'purchased';
-  if (scrub(page.markdown).scrubbed.length) return 'secret';
+  if (scrub(page.markdown).scrubbed.some(({ kind }) => kind !== 'HOME_PATH')) return 'secret';
   const phone = [...page.markdown.matchAll(/\+?\d[\d ()-]*/g)].some((match) => {
     let candidate = match[0].trimEnd();
     let end = candidate.length;
@@ -118,8 +118,14 @@ export function createPack(pages: Page[], input: PackInput): Pack {
   const distilled = distill(safeDistillPages);
   const sanitizedSummary = scrub(distilledMarkdown(distilled));
   if (sanitizedSummary.remaining) throw new Error('Sensitive data remains after scrubbing');
-  const summary = sanitizedSummary.markdown;
-  if (summary.length > 2000) throw new Error('Summary exceeds 500 tokens');
+  const sections = sanitizedSummary.markdown.split(/(?=^## (?:symptom|cause|fix|avoid|verify)\n\n)/m).filter(Boolean);
+  const summary = sections.map((value) => {
+    const section = value.trimEnd();
+    if (section.length <= 398) return section;
+    let end = 397;
+    if (/[\uD800-\uDBFF]/.test(section[end - 1])) end--;
+    return `${section.slice(0, end)}…`;
+  }).join('\n\n');
   return { id, title: input.title, version: input.version, domain: input.domain, errorSignatures: signatures, nodes: ordered.map((page) => page.id), markdown: result.markdown, summary, pages: safePages, scrubbed: result.scrubbed, eval: input.eval, priceUsd, author: input.author ?? 'you', createdAt: input.createdAt };
 }
 

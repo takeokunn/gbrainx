@@ -21,9 +21,12 @@ describe('pack pages and purchased inputs', () => {
     expect(rescan(pack.pages[0].markdown)).toBe(0);
   });
 
-  it('rejects a summary over the limit without truncating its source', () => {
+  it('truncates an oversized summary without truncating its source', () => {
     const page = parse([{ name: 'guide.md', markdown: `## 症状\n${'a'.repeat(3000)}` }])[0];
-    expect(() => createPack([page], input)).toThrow('Summary exceeds 500 tokens');
+    const pack = createPack([page], input);
+    expect(pack.summary.length).toBeLessThanOrEqual(2000);
+    expect(pack.summary).toContain('…');
+    expect(pack.pages[0].markdown).toBe(page.markdown);
   });
 
   it('classifies imported frontmatter and excludes purchased pages even if forced to keep', () => {

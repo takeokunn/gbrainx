@@ -9,6 +9,7 @@ export type DistilledPack = {
   errorSignatures: string[];
   sourceIds: string[];
   nodes: { id: string; links: string[] }[];
+  fallbackCandidates?: { text: string; sourceId: string; confidence: number }[];
 };
 
 const fields: DistilledField[] = ['symptom', 'cause', 'fix', 'avoid', 'verify'];
@@ -46,7 +47,19 @@ export function distill(pages: Page[], paragraphs: Paragraph[] = classifyParagra
       flush();
     }
   }
-  const signatures = result.fields.symptom.flatMap(({ text }) => text.split(/[\n。.!?]+/));
+  if (result.fields.symptom.length === 0) {
+    const keptIds = new Set(pages.filter((page) => page.keep).map((page) => page.id));
+    const candidates = paragraphs.filter((paragraph) => paragraph.keep && keptIds.has(paragraph.pageId))
+      .map((paragraph) => ({
+        text: paragraph.markdown.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '')
+          .split(/\r?\n/).map((line) => line.replace(/^#+\s*/, '').trim()).filter(Boolean).join(' '),
+        sourceId: paragraph.id,
+        confidence: 0.5,
+      })).filter((candidate) => candidate.text);
+    result.fallbackCandidates = candidates.slice(0, 5);
+  }
+  const signatures = (result.fields.symptom.length ? result.fields.symptom : result.fallbackCandidates ?? [])
+    .flatMap(({ text }) => text.split(/[\n。.!?]+/));
   result.errorSignatures = [...new Set(signatures.map((value) => value
     .replace(/\S*[\\/]\S*/g, ' ').replace(/\d+/g, ' ').replace(/\s+/g, ' ').trim())
     .filter(Boolean))].slice(0, 5);

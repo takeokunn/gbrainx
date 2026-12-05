@@ -6,6 +6,7 @@ export type ForbiddenDictionary = { terms: string[]; shared: string[] };
 
 const patterns: { kind: string; pattern: RegExp; group?: number }[] = [
   { kind: 'STRIPE_KEY', pattern: /\bsk_(?:live|test)_[0-9A-Za-z]{8,}/g },
+  { kind: 'API_KEY', pattern: /\bsk-[0-9A-Za-z_-]{16,}/g },
   { kind: 'AWS_KEY', pattern: /AKIA[0-9A-Z]{16}/g },
   { kind: 'GITHUB_TOKEN', pattern: /\bgh[pousr]_[0-9A-Za-z]{20,}/g },
   { kind: 'JWT', pattern: /(?<![\w-])eyJ[\w-]+\.[\w-]+\.[\w-]+/g },
@@ -23,6 +24,38 @@ function entropy(value: string): number {
   let result = 0;
   for (const count of counts.values()) { const p = count / value.length; result -= p * Math.log2(p); }
   return result;
+}
+
+const homePath = /(?:\/(?:Users|home)\/[^/\s\\]+(?:\/|\\)|\b[A-Za-z]:\\Users\\[^/\s\\]+\\)/gi;
+
+function wordSlug(value: string): boolean {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(value)) return false;
+  return value.split('-').filter((part) => /^[a-z]{3,}$/.test(part)).length >= 2;
+}
+
+function pathComponent(value: string): boolean {
+  if (/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)) return true;
+  const uuidSuffix = /^(.*)-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.exec(value);
+  if (uuidSuffix) value = uuidSuffix[1];
+  if (wordSlug(value)) return true;
+  if (!/^(?:[a-z0-9]+(?:[-_][a-z0-9]+)*|[A-Z][a-z]+)$/.test(value)) return false;
+  return value.split(/[-_]/).every((part) => {
+    const transitions = part.match(/(?<=[a-z])(?=[0-9])|(?<=[0-9])(?=[a-z])/g);
+    const randomLike = part.length >= 20 && /[a-z]/.test(part) && /[0-9]/.test(part) && entropy(part) >= 4;
+    return !randomLike && (transitions?.length ?? 0) <= 2 && !/^[a-f0-9]{20,}$/.test(part);
+  });
+}
+
+function entropySecret(value: string): boolean {
+  if (/^sk-[A-Za-z0-9_-]{16,}$/.test(value)) return true;
+  if (/^[a-f0-9]{20,}$/i.test(value) && /[a-f]/i.test(value) && /[0-9]/.test(value)) return entropy(value.toLowerCase()) >= 3.2;
+  if (value.startsWith('REDACTED_') || entropy(value) < 4) return false;
+  if (value.includes('-') && pathComponent(value)) return false;
+  if (value.includes('/')) {
+    const parts = value.split('/').filter(Boolean);
+    if (parts.length > 1 && parts.every(pathComponent)) return false;
+  }
+  return true;
 }
 
 export function buildForbiddenDictionary(excluded: Page[], retained: string[]): ForbiddenDictionary {
@@ -76,6 +109,10 @@ export function scrubDetailed(input: string, dictionary: ForbiddenDictionary = {
   }
   pemParts.push(markdown.slice(copied));
   markdown = pemParts.join('');
+  markdown = markdown.replace(homePath, (value) => {
+    changes.push({ kind: 'HOME_PATH', before: value, after: '~/' });
+    return '~/';
+  });
   for (const { kind, pattern, group } of patterns) {
     markdown = markdown.replace(pattern, (...args: unknown[]) => {
       const whole = args[0] as string;
@@ -86,7 +123,7 @@ export function scrubDetailed(input: string, dictionary: ForbiddenDictionary = {
     });
   }
   markdown = markdown.replace(/[A-Za-z0-9+/_=-]{20,}/g, (value) => {
-    if (value.startsWith('REDACTED_') || entropy(value) < 4) return value;
+    if (!entropySecret(value)) return value;
     return record('ENTROPY', value);
   });
   for (const term of dictionary.terms) {
@@ -103,6 +140,7 @@ export function scrubDetailed(input: string, dictionary: ForbiddenDictionary = {
 
 function scanWithoutRescan(markdown: string, dictionary: ForbiddenDictionary): number {
   let count = 0;
+  count += [...markdown.matchAll(homePath)].length;
   if (/-----BEGIN [A-Z ]{0,32}PRIVATE KEY-----/.test(markdown)) count++;
   for (const { pattern, group } of patterns) {
     for (const match of markdown.matchAll(pattern)) {
@@ -110,7 +148,7 @@ function scanWithoutRescan(markdown: string, dictionary: ForbiddenDictionary): n
     }
   }
   for (const match of markdown.matchAll(/[A-Za-z0-9+/_=-]{20,}/g)) {
-    if (!match[0].startsWith('REDACTED_') && entropy(match[0]) >= 4) count++;
+    if (entropySecret(match[0])) count++;
   }
   const unmasked = markdown.replace(/\[REDACTED_[A-Z_]+_\d+\]/g, '');
   for (const term of dictionary.terms) if (term && unmasked.includes(term)) count++;
