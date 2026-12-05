@@ -51,6 +51,7 @@ Inbox for questions to the human. Agents add one row to `Pending` and continue w
 | D25 | 15:46 | - | Add `var.NPM_TOKEN` to private-terraform's `github_actions_secret` and register it with the P3 apply | operator |
 | D27 | 15:50 | - | Use jsdom for the `typeform-button.tsx` click test. A: Add `jsdom` as a devDependency and write the test with `// @vitest-environment jsdom` | orchestrator |
 | D28 | 16:17 | G2 | A: License the root and both npm packages under MIT | operator |
+| D37 | 19:56 | - | A-mode distillation accepts explicit empty fields, bounds summaries, and reports isolated nodes as a count | orchestrator |
 
 - The core time-limit tests (`packages/core/test/regression.test.ts`, `packages/core/test/search-input.test.ts`) fail under machine-wide load. Use an isolated CI run as the pass criterion and leave the tests unchanged.
 

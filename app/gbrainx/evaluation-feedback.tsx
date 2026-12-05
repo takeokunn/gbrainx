@@ -32,8 +32,8 @@ export function EvaluationFeedback({ state, lang, dispatch }: { state: FactorySt
   const isolated = state.distillationCheck?.isolatedPageIds ?? [];
   return <div>
     {state.removedIsolatedCount > 0 && <p data-testid="removed-isolated-pages">{lang === "ja" ? `孤立したページを ${state.removedIsolatedCount} 件外しました` : `Removed ${state.removedIsolatedCount} isolated ${state.removedIsolatedCount === 1 ? "page" : "pages"}`}</p>}
+    {state.evaluation.static && <p data-testid="orphan-count">{lang === "ja" ? `孤立したページ: ${state.evaluation.static.orphanCount} 件` : `Isolated pages: ${state.evaluation.static.orphanCount}`}</p>}
     {isolated.length > 0 && <div data-testid="isolated-pages">
-      <p>{lang === "ja" ? `孤立したページ: ${isolated.length} 件` : `Isolated pages: ${isolated.length}`}</p>
       <button type="button" data-testid="select-connected-pages" onClick={() => dispatch({ type: "select-connected" })}>{lang === "ja" ? `孤立したページ（${isolated.length} 件）を外して作り直す` : `Remove ${isolated.length} isolated ${isolated.length === 1 ? "page" : "pages"} and rebuild`}</button>
     </div>}
     {preview && <div data-testid="evaluation-issues">

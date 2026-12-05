@@ -184,11 +184,20 @@ function buildPack(pages: Page[], input: PackInput): { pack: Pack; redactions: P
     });
   }
   if (malformed.length) throw new StaticEvaluationError(malformed.filter((issue, index) => malformed.findIndex((other) => other.code === issue.code) === index));
-  const distilled: DistilledPack = { fields: sanitizedFields, errorSignatures: signatures, sourceIds: [...validSources], nodes: ordered.map(({ id, links }) => ({ id, links: links.map((link) => resolveLink(link, ids) ?? link) })) };
+  const emptyFieldText = provided.emptyFieldText;
+  if (emptyFieldText !== undefined && (typeof emptyFieldText !== 'string' || !emptyFieldText.trim())) throw new StaticEvaluationError([{ code: 'invalid_input' }]);
+  if (emptyFieldText !== undefined) checkRemaining(emptyFieldText, rescan(emptyFieldText, dictionary), 'summary');
+  const distilled: DistilledPack = { fields: sanitizedFields, errorSignatures: signatures, sourceIds: [...validSources], nodes: ordered.map(({ id, links }) => ({ id, links: links.map((link) => resolveLink(link, ids) ?? link) })), emptyFieldText };
   while (distilledMarkdown(distilled).length > 2000) {
     const entries = fields.flatMap((field) => distilled.fields[field]);
+    if (!entries.length) throw new StaticEvaluationError([{ code: 'length' }]);
     const longest = entries.reduce((a, b) => a.text.length >= b.text.length ? a : b);
-    if (longest.text.length <= 1) throw new StaticEvaluationError([{ code: 'length' }]);
+    if (longest.text.length <= 2) {
+      if (!emptyFieldText) throw new StaticEvaluationError([{ code: 'length' }]);
+      const field = fields.find((key) => distilled.fields[key].includes(longest))!;
+      distilled.fields[field] = distilled.fields[field].filter((entry) => entry !== longest);
+      continue;
+    }
     let end = Math.max(1, longest.text.length - (distilledMarkdown(distilled).length - 2000) - 1);
     if (/[\uD800-\uDBFF]/.test(longest.text[end - 1])) end--;
     for (const match of longest.text.matchAll(/\[REDACTED_[A-Z_]+(?:_\d+)?\]|~\//g)) {
@@ -201,8 +210,8 @@ function buildPack(pages: Page[], input: PackInput): { pack: Pack; redactions: P
   const evaluation = evaluateStatic({ pack: distilled, testNames, testCode, dictionary });
   const issues: StaticEvaluationIssue[] = [];
   const connected = checkDistillation(distilled).connected;
-  if (!connected) issues.push({ code: 'connected' });
-  if (!evaluation.format && (connected || !fields.every((field) => distilled.fields[field].some(({ text }) => Boolean(text.trim()))) || signatures.length < 3 || signatures.length > 5 || signatures.some((value) => !value.trim() || /[\d\\/]/.test(value)))) issues.push({ code: 'format' });
+  if (!connected && !emptyFieldText) issues.push({ code: 'connected' });
+  if (!evaluation.format && (connected || emptyFieldText || !fields.every((field) => distilled.fields[field].some(({ text }) => Boolean(text.trim()))) || signatures.length < 3 || signatures.length > 5 || signatures.some((value) => !value.trim() || /[\d\\/]/.test(value)))) issues.push({ code: 'format' });
   if (!evaluation.citations) issues.push({ code: 'citations' });
   if (!evaluation.length) issues.push({ code: 'length' });
   if (!evaluation.copying) issues.push({ code: 'summary_copying', location: 'summary' });

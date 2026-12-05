@@ -11,6 +11,8 @@ export type DistilledPack = {
   sourceIds: string[];
   nodes: { id: string; links: string[] }[];
   fallbackCandidates?: { field?: DistilledField; text: string; sourceId: string; confidence: number }[];
+  emptyFieldText?: string;
+  omittedCount?: number;
 };
 
 const fields: DistilledField[] = ['symptom', 'cause', 'fix', 'avoid', 'verify'];
@@ -53,6 +55,36 @@ export function distill(pages: Page[], paragraphs: Paragraph[] = classifyParagra
   const retainedIds = new Set(retained.map((paragraph) => paragraph.pageId));
   const derived = buildForbiddenDictionary(pages.filter((page) => !retainedIds.has(page.id)), retained.map((paragraph) => paragraph.markdown));
   const forbidden: ForbiddenDictionary = { terms: [...new Set([...derived.terms, ...(dictionary?.terms ?? [])])], shared: [] };
+  const ids = result.nodes.map(({ id }) => id);
+  const incoming = new Map(ids.map((id) => [id, 0]));
+  for (const node of result.nodes) {
+    for (const link of new Set(node.links)) {
+      const target = resolveLink(link, ids);
+      if (target && target !== node.id) incoming.set(target, (incoming.get(target) ?? 0) + 1);
+    }
+  }
+  result.omittedCount = 0;
+  for (const field of fields) {
+    result.fields[field].sort((a, b) => (incoming.get(b.sourceId.slice(0, b.sourceId.lastIndexOf('#'))) ?? 0) - (incoming.get(a.sourceId.slice(0, a.sourceId.lastIndexOf('#'))) ?? 0));
+    result.omittedCount += Math.max(0, result.fields[field].length - 3);
+    result.fields[field] = result.fields[field].slice(0, 3).flatMap((entry) => {
+      if (entry.text.length <= 100) return [entry];
+      result.omittedCount!++;
+      if (rescan(entry.text, forbidden) !== 0) return [];
+      let end = 99;
+      if (/[\uD800-\uDBFF]/.test(entry.text[end - 1])) end--;
+      for (const match of entry.text.matchAll(/\[REDACTED_[A-Z_]+(?:_\d+)?\]|~\//g)) {
+        if (match.index < end && match.index + match[0].length > end) end = match.index;
+      }
+      return [{ ...entry, text: `${entry.text.slice(0, end)}…` }];
+    });
+  }
+  while (distilledMarkdown(result).length > 1800) {
+    const field = [...fields].reverse().find((key) => result.fields[key].length > 0);
+    if (!field) break;
+    result.fields[field].pop();
+    result.omittedCount++;
+  }
   const candidates = retained.flatMap((paragraph) => paragraph.markdown.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '')
     .split(/\r?\n/).filter((line) => !/^\s*#/.test(line)).join(' ')
     .split(/(?<=[。！？!?])\s*|(?<=\.)\s+/)
@@ -69,7 +101,7 @@ export function distill(pages: Page[], paragraphs: Paragraph[] = classifyParagra
 }
 
 export function distilledMarkdown(pack: DistilledPack): string {
-  return fields.map((field) => `## ${field}\n\n${pack.fields[field]
+  return fields.map((field) => `## ${field}\n\n${!pack.fields[field].some(({ text }) => text.trim()) && pack.emptyFieldText ? pack.emptyFieldText : pack.fields[field]
     .flatMap(({ text, sourceId }) => text.split(/(?<=[。！？!?])\s*|(?<=\.)\s+|\n+/)
       .map((sentence) => sentence.trim()).filter(Boolean).map((sentence) => `${sentence} [${sourceId}]`))
     .join('\n\n')}`).join('\n\n');
@@ -102,10 +134,10 @@ export function checkDistillation(pack: DistilledPack): DistillationCheck {
   const sources = new Set(pack.sourceIds);
   const entries = fields.flatMap((field) => pack.fields[field]);
   const cited = entries.every(({ text, sourceId }) => !text.trim() || (Boolean(sourceId.trim()) && sources.has(sourceId)));
-  const withinLength = distilledMarkdown(pack).length / 4 <= 2000;
+  const withinLength = distilledMarkdown(pack).length / 4 <= (pack.emptyFieldText?.trim() ? 500 : 2000);
   const isolatedPageIds = [...pageGraph(pack.nodes)].filter(([, neighbors]) => neighbors.size === 0).map(([id]) => id);
   const connected = pack.nodes.length > 0 && isolatedPageIds.length === 0;
-  return { cited, withinLength, connected, isolatedPageIds, passed: cited && withinLength && connected };
+  return { cited, withinLength, connected, isolatedPageIds, passed: cited && withinLength && (Boolean(pack.emptyFieldText?.trim()) || connected) };
 }
 
 export type StaticEvaluation = {
@@ -115,22 +147,28 @@ export type StaticEvaluation = {
   length: boolean;
   copying: boolean;
   isolatedPageIds: string[];
+  orphanCount: number;
   passed: boolean;
 };
 export type EvaluationInput = { pack: DistilledPack; testNames: string[]; testCode: string[]; dictionary?: ForbiddenDictionary };
 
 export function evaluateStatic({ pack, testNames, testCode, dictionary }: EvaluationInput): StaticEvaluation {
+  if (!pack.fields || !fields.every((field) => Array.isArray(pack.fields[field]))) {
+    const isolatedPageIds = [...pageGraph(pack.nodes)].filter(([, neighbors]) => neighbors.size === 0).map(([id]) => id);
+    return { format: false, citations: false, rescan: false, length: false, copying: false, isolatedPageIds, orphanCount: isolatedPageIds.length, passed: false };
+  }
   const body = distilledMarkdown(pack);
   const check = checkDistillation(pack);
-  const format = fields.every((field) => pack.fields[field].some(({ text }) => Boolean(text.trim())))
+  const allowEmpty = Boolean(pack.emptyFieldText?.trim());
+  const format = fields.every((field) => allowEmpty || pack.fields[field].some(({ text }) => Boolean(text.trim())))
     && pack.errorSignatures.length >= 3 && pack.errorSignatures.length <= 5
     && pack.errorSignatures.every((value) => Boolean(value.trim()) && !/[\d\\/]/.test(value))
-    && check.connected;
+    && (allowEmpty || check.connected);
   const citations = check.cited;
   const clean = rescan(body, dictionary) === 0;
   const length = check.withinLength;
   const copying = [...testNames, ...testCode].every((value) => !value.trim() || !body.includes(value));
-  return { format, citations, rescan: clean, length, copying, isolatedPageIds: check.isolatedPageIds, passed: format && citations && clean && length && copying };
+  return { format, citations, rescan: clean, length, copying, isolatedPageIds: check.isolatedPageIds, orphanCount: check.isolatedPageIds.length, passed: format && citations && clean && length && copying };
 }
 
 export function evaluateKeywords(markdown: string, keywords: string[]): { passed: boolean; missing: string[] } {

@@ -58,11 +58,11 @@ for (const lang of ["ja", "en"] as const) test(`only isolated pages are removed 
       await expect(pending).toHaveCount(remaining - 1);
     }
     await page.getByRole("button", { name: "コンパイル＆検証" }).click();
-    await expect(page.getByTestId("isolated-pages")).toContainText(lang === "ja" ? "孤立したページ: 1 件" : "Isolated pages: 1");
+    await expect(page.getByTestId("orphan-count")).toContainText(lang === "ja" ? "孤立したページ: 1 件" : "Isolated pages: 1");
     await expect(page.getByTestId("evaluation-issue-invalid_input")).toHaveText(lang === "ja" ? "テスト名かテストコードを入力してください。" : "Enter a test name or test code.");
     await page.getByLabel("テスト名（改行区切り）").fill("checks retry safety");
-    await expect(page.getByTestId("evaluation-issue-connected")).toHaveText(lang === "ja" ? "ページ間のリンクを確認してください。" : "Check the links between pages.");
-    await expect(page.getByRole("button", { name: "パックを作る" })).toBeDisabled();
+    await expect(page.getByTestId("evaluation-issue-connected")).toHaveCount(0);
+    await expect(page.getByTestId("gate-distill")).toHaveAttribute("data-status", "passed");
     await page.getByTestId("select-connected-pages").click();
     await expect(page.getByTestId("paragraph-gamma#1").getByRole("button", { name: "外す" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("paragraph-delta#1").getByRole("button", { name: "残す" })).toHaveAttribute("aria-pressed", "true");

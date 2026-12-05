@@ -18,12 +18,12 @@ for (const [lang, expected] of [["ja", "孤立したページ: 1 件"], ["en", "
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     vi.mocked(createFactoryPack).mockImplementation(() => { throw new StaticEvaluationError([{ code: "page_copying", location: { pageId: "a" } }]); });
     const dispatch = vi.fn();
-    const state = { ...initialFactoryState, distilled: {}, scrub: {}, distillationCheck: { isolatedPageIds: ["orphan"] } } as FactoryState;
+    const state = { ...initialFactoryState, distilled: {}, scrub: {}, distillationCheck: { isolatedPageIds: ["orphan"] }, evaluation: { ...initialFactoryState.evaluation, static: { orphanCount: 1 } } } as FactoryState;
     const container = document.createElement("div");
     document.body.appendChild(container);
     const root = createRoot(container);
     await act(async () => root.render(<EvaluationFeedback state={state} lang={lang} dispatch={dispatch} />));
-    expect(container.querySelector('[data-testid="isolated-pages"]')?.textContent).toContain(expected);
+    expect(container.querySelector('[data-testid="orphan-count"]')?.textContent).toContain(expected);
     expect(container.querySelector('[data-testid="evaluation-issue-page_copying"]')?.textContent).toContain(lang === "ja" ? "ページにテスト名やコード" : "Remove copied test names or code from the page");
     expect(container.querySelector('[data-testid="evaluation-issue-page_copying"]')?.textContent).toContain("a");
     await act(async () => container.querySelector<HTMLButtonElement>('[data-testid="select-connected-pages"]')!.click());

@@ -206,7 +206,8 @@
     "cacheLine": "キャッシュに保存 · 詳細は必要なときに",
     "importBtn": "GBrain に取り込む",
     "importDone": "取り込み済み ✓",
-    "importLine": "~/brain/packs/ に 3ページ追加"
+    "importLine": "~/brain/packs/ に 3ページ追加",
+    "distillEmpty": "この brain には見つかりませんでした"
   },
   "en": {
     "ext": "Extension for GBrain",
@@ -415,6 +416,7 @@
     "cacheLine": "cached · details on demand",
     "importBtn": "Import to GBrain",
     "importDone": "Imported ✓",
-    "importLine": "3 pages added to ~/brain/packs/"
+    "importLine": "3 pages added to ~/brain/packs/",
+    "distillEmpty": "Not found in this brain"
   }
 }

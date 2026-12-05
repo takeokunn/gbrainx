@@ -43,7 +43,7 @@ export type FactoryAction =
   | { type: "load"; pages: Page[] }
   | { type: "classify" }
   | { type: "review"; id: string; keep: boolean }
-  | { type: "compile" }
+  | { type: "compile"; emptyFieldText?: string }
   | { type: "select-connected" }
   | { type: "distill-field"; field: DistilledField; entries: CitedText[] }
   | { type: "signatures"; values: string[] }
@@ -125,7 +125,7 @@ export function factoryReducer(state: FactoryState, action: FactoryAction): Fact
         return { ...page, keep: retained.has(page.id), links: parse([{ name: `${page.id}.md`, markdown }])[0].links };
       });
       const dictionary = buildForbiddenDictionary(state.pages.filter((page) => !retained.has(page.id)), state.paragraphs.filter((paragraph) => paragraph.keep).map((paragraph) => paragraph.markdown));
-      return recompute({ ...state, pages, stage: 3 }, distill(pages, state.paragraphs, dictionary));
+      return recompute({ ...state, pages, stage: 3 }, { ...distill(pages, state.paragraphs, dictionary), emptyFieldText: action.emptyFieldText });
     }
     case "select-connected": {
       if (!state.distilled) return state;
@@ -134,7 +134,7 @@ export function factoryReducer(state: FactoryState, action: FactoryAction): Fact
       const paragraphs = state.paragraphs.map((paragraph) => isolated.has(paragraph.pageId) ? { ...paragraph, keep: false, confirmed: true } : paragraph);
       const next = { ...state, paragraphs, removedIsolatedCount: isolated.size, unconfirmed: hasUnconfirmedParagraphs(paragraphs), pruningPassed: passesPruning(paragraphs) };
       if (!paragraphs.some((paragraph) => paragraph.keep)) return { ...clearWork(next), pages: state.pages.map((page) => isolated.has(page.id) ? { ...page, keep: false } : page), stage: 2 };
-      return factoryReducer(next, { type: "compile" });
+      return factoryReducer(next, { type: "compile", emptyFieldText: state.distilled.emptyFieldText });
     }
     case "distill-field":
       return state.distilled ? recompute(state, { ...state.distilled, fields: { ...state.distilled.fields, [action.field]: action.entries } }) : state;
