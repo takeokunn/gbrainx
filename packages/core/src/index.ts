@@ -1,6 +1,6 @@
 import { buildForbiddenDictionary, rescan, scrubDetailed, type ForbiddenDictionary } from './scrub';
 import { buy } from './commerce';
-import { distilledMarkdown, evaluateKeywords, evaluateStatic, type DistilledField, type DistilledPack } from './distill';
+import { checkDistillation, distilledMarkdown, evaluateKeywords, evaluateStatic, type DistilledField, type DistilledPack } from './distill';
 import { classifyParagraphs } from './prune';
 import { resolveLink } from './links';
 export * from './scrub';
@@ -78,10 +78,18 @@ export function parse(files: { name: string; markdown: string }[]): Page[] {
 }
 
 export type PackInput = { title: string; version: string; domain: string; errorSignatures: string[]; eval: Pack['eval']; priceUsd?: number; author?: Pack['author']; createdAt: string; existingIds?: string[]; forbiddenDictionary?: ForbiddenDictionary; staticEvaluation: { distilled: DistilledPack; testNames: string[]; testCode: string[]; keywords: string[] } };
-export function createPack(pages: Page[], input: PackInput): Pack {
-  if (!input.staticEvaluation || !Array.isArray(input.staticEvaluation.testNames) || !Array.isArray(input.staticEvaluation.testCode) || !Array.isArray(input.staticEvaluation.keywords) || !input.staticEvaluation.distilled) throw new Error('Static evaluation input is required');
+export type StaticEvaluationIssue = { code: 'invalid_input' | 'format' | 'connected' | 'citations' | 'length' | 'summary_copying' | 'page_copying' | 'markdown_copying' | 'keyword_count' | 'keyword_invalid' | 'keyword_missing' | 'forbidden_term' | 'rescan'; location?: 'metadata' | 'summary' | 'markdown' | { pageId: string } };
+export class StaticEvaluationError extends Error {
+  constructor(public readonly issues: StaticEvaluationIssue[], message = 'Static evaluation failed') {
+    super(message);
+    this.name = 'StaticEvaluationError';
+  }
+}
+type RedactionEvidence = { generated: Set<string>; existing: Set<string> };
+function buildPack(pages: Page[], input: PackInput): { pack: Pack; redactions: PackRedaction[] } {
+  if (!input.staticEvaluation || !Array.isArray(input.staticEvaluation.testNames) || !Array.isArray(input.staticEvaluation.testCode) || !Array.isArray(input.staticEvaluation.keywords) || !input.staticEvaluation.distilled) throw new StaticEvaluationError([{ code: 'invalid_input' }], 'Static evaluation input is required');
   const { testNames, testCode, keywords } = input.staticEvaluation;
-  if (![...testNames, ...testCode].some((value) => typeof value === 'string' && value.trim()) || [...testNames, ...testCode].some((value) => typeof value !== 'string')) throw new Error('Static evaluation input is required');
+  if (![...testNames, ...testCode].some((value) => typeof value === 'string' && value.trim()) || [...testNames, ...testCode].some((value) => typeof value !== 'string')) throw new StaticEvaluationError([{ code: 'invalid_input' }], 'Static evaluation input is required');
   const signatures = input.errorSignatures.map((value) => value.trim()).filter(Boolean);
   if (!signatures.length) throw new Error('At least one error signature is required');
   if (!input.title.trim()) throw new Error('A title is required');
@@ -104,12 +112,28 @@ export function createPack(pages: Page[], input: PackInput): Pack {
     terms: [...new Set([...derivedDictionary.terms, ...(input.forbiddenDictionary?.terms ?? [])])],
     shared: [...new Set([...derivedDictionary.shared, ...(input.forbiddenDictionary?.shared ?? [])])],
   };
+  const normalize = (value: string) => value.replace(/\[REDACTED_([A-Z_]+)_\d+\]/g, (match, kind: string) => kind === 'NAME' ? match : `[REDACTED_${kind}]`);
   const scrubPackText = (value: string) => {
     const result = scrubDetailed(value, dictionary);
-    return { ...result, markdown: result.markdown.replace(/\[REDACTED_([A-Z_]+)_\d+\]/g, (match, kind: string) => kind === 'NAME' ? match : `[REDACTED_${kind}]`) };
+    return { ...result, markdown: normalize(result.markdown) };
+  };
+  const checkRemaining = (value: string, remaining: number, location: StaticEvaluationIssue['location']) => {
+    if (!remaining) return;
+    const issues: StaticEvaluationIssue[] = [];
+    if (scrubDetailed(value, dictionary).changes.some(({ kind }) => kind === 'NAME')) issues.push({ code: 'forbidden_term', location });
+    if (rescan(value) > 0 || !issues.length) issues.push({ code: 'rescan', location });
+    throw new StaticEvaluationError(issues, 'Sensitive data remains after scrubbing');
+  };
+  const evidence = (): RedactionEvidence => ({ generated: new Set(), existing: new Set() });
+  const remember = (target: RedactionEvidence, original: string, changes: { kind: string; after: string }[]) => {
+    for (const match of original.matchAll(/\[REDACTED_[A-Z_]+(?:_\d+)?\]|~\//g)) target.existing.add(normalize(match[0]));
+    for (const change of changes) target.generated.add(change.kind === 'HOME_PATH' ? '~/' : normalize(change.after));
   };
   const metadata = [input.title, input.version, input.domain, ...input.errorSignatures, input.eval.without, input.eval.with, input.createdAt, ...kept.map((page) => page.id)];
-  if (metadata.some((value) => scrub(value).scrubbed.length > 0 || rescan(value, dictionary) > 0)) throw new Error('Sensitive data in pack metadata');
+  const metadataIssues: StaticEvaluationIssue[] = [];
+  if (metadata.some((value) => scrubDetailed(value, dictionary).changes.some(({ kind }) => kind === 'NAME'))) metadataIssues.push({ code: 'forbidden_term', location: 'metadata' });
+  if (metadata.some((value) => scrub(value).scrubbed.length > 0)) metadataIssues.push({ code: 'rescan', location: 'metadata' });
+  if (metadataIssues.length) throw new StaticEvaluationError(metadataIssues, 'Sensitive data in pack metadata');
   const byId = new Map(kept.map((page) => [page.id, page]));
   if (byId.size !== kept.length) throw new Error('Duplicate page id');
   const ids = [...byId.keys()];
@@ -130,40 +154,105 @@ export function createPack(pages: Page[], input: PackInput): Pack {
   }
   const source = ordered.map((page) => `## [[${page.id}]]\n\n${page.markdown}`).join('\n\n');
   const result = scrubPackText(`${source}\n\n## Sources\n\n${ordered.map((page) => `- [[${page.id}]]`).join('\n')}`);
-  if (result.remaining) throw new Error('Sensitive data remains after scrubbing');
+  checkRemaining(result.markdown, result.remaining, 'markdown');
+  const pageEvidence = new Map<string, RedactionEvidence>();
   const safePages = ordered.map((page) => {
     const sanitized = scrubPackText(page.markdown);
-    if (sanitized.remaining) throw new Error('Sensitive data remains after scrubbing');
+    checkRemaining(sanitized.markdown, sanitized.remaining, { pageId: page.id });
+    const item = evidence();
+    remember(item, page.markdown, sanitized.changes);
+    pageEvidence.set(page.id, item);
     return { id: page.id, markdown: sanitized.markdown };
   });
   const fields: DistilledField[] = ['symptom', 'cause', 'fix', 'avoid', 'verify'];
   const provided = input.staticEvaluation.distilled;
   const validSources = new Set(classifyParagraphs(ordered).filter((paragraph) => paragraph.class === 'expertise' || paragraph.class === 'personal').map((paragraph) => paragraph.id));
-  if (!provided.fields || !Array.isArray(provided.errorSignatures) || signatures.join('\n') !== provided.errorSignatures.join('\n')) throw new Error('Static evaluation failed');
+  if (!provided.fields || !Array.isArray(provided.errorSignatures) || signatures.join('\n') !== provided.errorSignatures.join('\n')) throw new StaticEvaluationError([{ code: 'invalid_input' }]);
   const sanitizedFields = {} as DistilledPack['fields'];
+  const summaryEvidence = evidence();
+  const malformed: StaticEvaluationIssue[] = [];
   for (const field of fields) {
-    if (!Array.isArray(provided.fields[field])) throw new Error('Static evaluation failed');
-    sanitizedFields[field] = provided.fields[field].map((entry) => {
-      if (!entry || typeof entry.text !== 'string' || typeof entry.sourceId !== 'string' || !validSources.has(entry.sourceId)) throw new Error('Static evaluation failed');
+    if (!Array.isArray(provided.fields[field])) { malformed.push({ code: 'invalid_input' }); continue; }
+    sanitizedFields[field] = provided.fields[field].flatMap((entry) => {
+      if (!entry || typeof entry.text !== 'string' || typeof entry.sourceId !== 'string') { malformed.push({ code: 'invalid_input' }); return []; }
+      if (!validSources.has(entry.sourceId)) { malformed.push({ code: 'citations' }); return []; }
       const result = scrubPackText(entry.text);
-      if (result.remaining) throw new Error('Sensitive data remains after scrubbing');
-      return { text: result.markdown, sourceId: entry.sourceId };
+      checkRemaining(result.markdown, result.remaining, 'summary');
+      remember(summaryEvidence, entry.text, result.changes);
+      return [{ text: result.markdown, sourceId: entry.sourceId }];
     });
   }
+  if (malformed.length) throw new StaticEvaluationError(malformed.filter((issue, index) => malformed.findIndex((other) => other.code === issue.code) === index));
   const distilled: DistilledPack = { fields: sanitizedFields, errorSignatures: signatures, sourceIds: [...validSources], nodes: ordered.map(({ id, links }) => ({ id, links: links.map((link) => resolveLink(link, ids) ?? link) })) };
   while (distilledMarkdown(distilled).length > 2000) {
     const entries = fields.flatMap((field) => distilled.fields[field]);
     const longest = entries.reduce((a, b) => a.text.length >= b.text.length ? a : b);
-    if (longest.text.length <= 1) throw new Error('Static evaluation failed');
+    if (longest.text.length <= 1) throw new StaticEvaluationError([{ code: 'length' }]);
     let end = Math.max(1, longest.text.length - (distilledMarkdown(distilled).length - 2000) - 1);
     if (/[\uD800-\uDBFF]/.test(longest.text[end - 1])) end--;
+    for (const match of longest.text.matchAll(/\[REDACTED_[A-Z_]+(?:_\d+)?\]|~\//g)) {
+      if (match.index < end && match.index + match[0].length > end) end = match.index;
+    }
     longest.text = longest.text.slice(0, end) + (end < longest.text.length - 1 ? '…' : '');
   }
   const summary = distilledMarkdown(distilled);
   const targets = [...testNames, ...testCode].filter((value) => value.trim());
-  if (!evaluateStatic({ pack: distilled, testNames, testCode, dictionary }).passed || keywords.length < 2 || keywords.length > 3 || keywords.some((value) => typeof value !== 'string' || !value.trim()) || !evaluateKeywords(summary, keywords).passed || [result.markdown, ...safePages.map((page) => page.markdown)].some((text) => targets.some((target) => text.includes(target)))) throw new Error('Static evaluation failed');
-  if ([result.markdown, summary, ...safePages.map((page) => page.markdown)].some((value) => rescan(value, dictionary) > 0)) throw new Error('Sensitive data remains after scrubbing');
-  return { id, title: input.title, version: input.version, domain: input.domain, errorSignatures: signatures, nodes: ordered.map((page) => page.id), markdown: result.markdown, summary, pages: safePages, scrubbed: result.scrubbed, eval: input.eval, priceUsd, author: input.author ?? 'you', createdAt: input.createdAt };
+  const evaluation = evaluateStatic({ pack: distilled, testNames, testCode, dictionary });
+  const issues: StaticEvaluationIssue[] = [];
+  const connected = checkDistillation(distilled).connected;
+  if (!connected) issues.push({ code: 'connected' });
+  if (!evaluation.format && (connected || !fields.every((field) => distilled.fields[field].some(({ text }) => Boolean(text.trim()))) || signatures.length < 3 || signatures.length > 5 || signatures.some((value) => !value.trim() || /[\d\\/]/.test(value)))) issues.push({ code: 'format' });
+  if (!evaluation.citations) issues.push({ code: 'citations' });
+  if (!evaluation.length) issues.push({ code: 'length' });
+  if (!evaluation.copying) issues.push({ code: 'summary_copying', location: 'summary' });
+  if (keywords.length < 2 || keywords.length > 3) issues.push({ code: 'keyword_count' });
+  const validKeywords = keywords.filter((value) => typeof value === 'string' && value.trim());
+  if (validKeywords.length !== keywords.length) issues.push({ code: 'keyword_invalid' });
+  if (validKeywords.length && !evaluateKeywords(summary, validKeywords).passed) issues.push({ code: 'keyword_missing', location: 'summary' });
+  if (targets.some((target) => result.markdown.includes(target))) issues.push({ code: 'markdown_copying', location: 'markdown' });
+  for (const page of safePages) if (targets.some((target) => page.markdown.includes(target))) issues.push({ code: 'page_copying', location: { pageId: page.id } });
+  const outputs = [{ text: summary, location: 'summary' as const }, { text: result.markdown, location: 'markdown' as const }, ...safePages.map((page) => ({ text: page.markdown, location: { pageId: page.id } }))];
+  for (const output of outputs) {
+    if (scrubDetailed(output.text, dictionary).changes.some(({ kind }) => kind === 'NAME')) issues.push({ code: 'forbidden_term', location: output.location });
+    if (rescan(output.text) > 0) issues.push({ code: 'rescan', location: output.location });
+  }
+  if (issues.length) throw new StaticEvaluationError(issues);
+  const pack: Pack = { id, title: input.title, version: input.version, domain: input.domain, errorSignatures: signatures, nodes: ordered.map((page) => page.id), markdown: result.markdown, summary, pages: safePages, scrubbed: result.scrubbed, eval: input.eval, priceUsd, author: input.author ?? 'you', createdAt: input.createdAt };
+  return { pack, redactions: collectPackRedactions(pack, summaryEvidence, pageEvidence) };
+}
+
+export function createPack(pages: Page[], input: PackInput): Pack {
+  return buildPack(pages, input).pack;
+}
+
+export type PackRedaction = { location: 'summary' | { pageId: string }; symbol: string; kind: string; origin: 'generated' | 'existing' | 'ambiguous' };
+
+export function previewPackRedactions(pages: Page[], input: PackInput): PackRedaction[] {
+  return buildPack(pages, input).redactions;
+}
+
+function collectPackRedactions(pack: Pack, summaryEvidence: RedactionEvidence, pageEvidence: Map<string, RedactionEvidence>): PackRedaction[] {
+  const found: PackRedaction[] = [];
+  const collect = (text: string, location: PackRedaction['location'], source: RedactionEvidence) => {
+    const markers = /\[REDACTED(?:_[A-Z0-9_]*)?\]?|~\//g;
+    for (const match of text.matchAll(markers)) {
+      const symbol = match[0];
+      const generated = source.generated.has(symbol);
+      const existing = source.existing.has(symbol);
+      if (symbol === '~/' && !generated) continue;
+      const origin = generated && existing ? 'ambiguous' : generated ? 'generated' : 'existing';
+      if (symbol === '~/') {
+        found.push({ location, symbol, kind: 'HOME_PATH', origin });
+      } else {
+        const label = /^\[REDACTED_([A-Z_]+?)(?:_\d+)?\]$/.exec(symbol);
+        if (!label) throw new Error('Incomplete redaction marker');
+        found.push({ location, symbol, kind: label[1], origin });
+      }
+    }
+  };
+  collect(pack.summary, 'summary', summaryEvidence);
+  for (const page of pack.pages) collect(page.markdown, { pageId: page.id }, pageEvidence.get(page.id)!);
+  return found;
 }
 
 function words(text: string): Set<string> {
