@@ -1,6 +1,6 @@
 .sell { background:#F5F8FC; color:#062544; font-family:Inter,"Noto Sans JP",system-ui,sans-serif; line-height:1.6; }
 .sell * { box-sizing:border-box; }
-.sell-wrap { max-width:1120px; margin:0 auto; padding-left:32px; padding-right:32px; }
+.sell-wrap { max-width:1184px; margin:0 auto; padding-left:32px; padding-right:32px; }
 .sell-header,.sell-hero,.sell footer { background:#062544; color:white; }
 .sell-header-inner { min-height:64px; display:flex; align-items:center; gap:28px; }
 .sell-brand { display:flex; align-items:center; gap:10px; color:white; font-size:17px; font-weight:700; text-decoration:none; }
@@ -37,4 +37,7 @@
 @media (max-width:759px) { .sell-flow { gap:12px; }.sell-flow-arrow { display:none; } } .sell-form-note { font-size:13px; color:#9FB4CC; }
 .sell-about { flex-direction:row; flex-wrap:wrap; align-items:center; gap:28px; }.sell-about-copy { flex:2 1 420px; min-width:0; display:flex; flex-direction:column; gap:10px; }.sell-about-links { flex:1 1 220px; display:flex; flex-direction:column; gap:10px; }.sell-about-links a { display:flex; align-items:center; gap:10px; min-height:46px; padding:0 18px; border:1px solid #DCE5F0; border-radius:999px; color:#062544; text-decoration:none; font-weight:600; }.sell-about-note { flex:1 1 100%; }
 .sell-actions { align-items:center; gap:10px; }.sell-primary,.sell-video,.sell-final-demo { gap:8px; }.sell-video { font-weight:600; }
-@media (max-width:760px) { .sell-actions { width:100%; }.sell-actions .sell-primary,.sell-actions .sell-video { flex:1 1 0; padding:0 14px; font-size:14px; }.sell-actions .sell-final-demo { flex:1 1 100%; justify-content:center; }.sell-final { padding:40px 24px; } }
+@media (max-width:760px) { .sell-actions { width:100%; }.sell-actions .sell-primary,.sell-actions .sell-video { flex:1 1 0; padding:0 14px; font-size:14px; }.sell-actions .sell-final-demo { flex:1 1 100%; justify-content:center; } }
+.sell-split > .sell-notes,.sell-split > .sell-result { flex-basis:420px; }
+.sell-result-total { align-items:center; flex-wrap:nowrap; }.sell-result-total strong { min-width:0; }.sell-result-total code { margin-left:auto; }
+.sell-final > div { display:flex; flex-direction:column; gap:18px; }.sell-final p { margin:0; }
