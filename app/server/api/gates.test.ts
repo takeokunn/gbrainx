@@ -7,13 +7,13 @@ import { createApi } from "./handler";
 
 const pages = () => demoMemoryPages.map((page) => ({ ...page }));
 const markdown = (claim: string) => [
-  `## 症状\n[[pkg-config]] ${claim} [c1]`,
-  "## 原因\n[[openssl-dev-output]] Cause. [c1]",
-  "## 修正\n[[nixos-stdenv]] Fix. [c1]",
+  `## 症状\n[[stripe-idempotency]] ${claim} [c1]`,
+  "## 原因\n[[webhook-dedupe]] Cause. [c1]",
+  "## 修正\n[[payment-retries]] Fix. [c1]",
   "## アンチパターン\nAvoid this. [c1]",
 ].join("\n\n");
 const distilled = (claim = "fails.") => JSON.stringify({
-  markdown: markdown(claim), nodes: ["pkg-config", "openssl-dev-output", "nixos-stdenv"], citations: [{ id: "c1", source: "pkg-config" }],
+  markdown: markdown(claim), nodes: ["stripe-idempotency", "webhook-dedupe", "payment-retries"], citations: [{ id: "c1", source: "stripe-idempotency" }],
 });
 
 function fakeLlm(distillResponse: string | Error = distilled()): LlmClient {
@@ -32,7 +32,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 describe("compile gates", () => {
   it("removes secrets from page and session data before calling the LLM", async () => {
     const input = pages();
-    input.find((page) => page.id === "pkg-config")!.markdown += `\n${DEMO_AWS_KEY}`;
+    input.find((page) => page.id === "stripe-idempotency")!.markdown += `\n${DEMO_AWS_KEY}`;
     const sessionSecret = "AKIA" + "6QZ8P3XY" + "7MNJKL4R";
     const complete = vi.fn(fakeLlm().complete);
     await createGates({ llm: { complete } }).run(input, {}, undefined, `diff ${sessionSecret}`);
@@ -56,11 +56,11 @@ describe("compile gates", () => {
   it("removes secrets from citation identifiers before returning the pack", async () => {
     const citationId = "AKIA" + "6QZ8P3XY" + "7MNJKL4R";
     const markdown = ["症状", "原因", "修正", "アンチパターン"]
-      .map((heading) => `## ${heading}\n[[pkg-config]] [[openssl-dev-output]] [[nixos-stdenv]] claim. [${citationId}]`).join("\n\n");
-    const response = JSON.stringify({ markdown, nodes: ["pkg-config", "openssl-dev-output", "nixos-stdenv"], citations: [{ id: citationId, source: "pkg-config" }] });
+      .map((heading) => `## ${heading}\n[[stripe-idempotency]] [[webhook-dedupe]] [[payment-retries]] claim. [${citationId}]`).join("\n\n");
+    const response = JSON.stringify({ markdown, nodes: ["stripe-idempotency", "webhook-dedupe", "payment-retries"], citations: [{ id: citationId, source: "stripe-idempotency" }] });
     const pack = await createGates({ llm: fakeLlm(response) }).run(pages());
-    expect(pack.nodes).toEqual(["pkg-config", "openssl-dev-output", "nixos-stdenv"]);
-    expect(pack.citations).toEqual([{ id: "[REDACTED_AWS_KEY]", source: "pkg-config" }]);
+    expect(pack.nodes).toEqual(["stripe-idempotency", "webhook-dedupe", "payment-retries"]);
+    expect(pack.citations).toEqual([{ id: "[REDACTED_AWS_KEY]", source: "stripe-idempotency" }]);
     expect(JSON.stringify(pack)).not.toContain(DEMO_AWS_KEY);
     expect(JSON.stringify(pack)).not.toContain(citationId);
   });
@@ -68,8 +68,8 @@ describe("compile gates", () => {
   it("rejects a secret as an unknown node before returning the pack", async () => {
     const response = JSON.stringify({
       markdown: markdown(`[[${DEMO_AWS_KEY}]] claim.`),
-      nodes: [DEMO_AWS_KEY, "openssl-dev-output", "nixos-stdenv"],
-      citations: [{ id: "c1", source: "pkg-config" }],
+      nodes: [DEMO_AWS_KEY, "webhook-dedupe", "payment-retries"],
+      citations: [{ id: "c1", source: "stripe-idempotency" }],
     });
     const sources: string[] = [];
     const pack = await createGates({ llm: fakeLlm(response) }).run(pages(), {}, (_gate, source) => sources.push(source));
@@ -79,7 +79,7 @@ describe("compile gates", () => {
 
   it("uses the kept pages, strips secrets, and retains the report and live sources", async () => {
     const input = pages();
-    input.find((page) => page.id === "acme-edge-server")!.keep = true;
+    input.find((page) => page.id === "acme-checkout")!.keep = true;
     const complete = vi.fn(fakeLlm(distilled(`contains ${DEMO_AWS_KEY}.`)).complete);
     const sources: string[] = [];
     const pack = await createGates({ llm: { complete } }).run(input, {}, (_gate, source) => sources.push(source));
@@ -89,7 +89,7 @@ describe("compile gates", () => {
     expect(pack.markdown).not.toContain(DEMO_AWS_KEY);
     expect(pack.markdown).toContain("[REDACTED_AWS_KEY]");
     expect(pack.scrub).toContainEqual({ kind: "AWS_KEY", count: 1 });
-    expect(pack.nodes).toEqual(["pkg-config", "openssl-dev-output", "nixos-stdenv"]);
+    expect(pack.nodes).toEqual(["stripe-idempotency", "webhook-dedupe", "payment-retries"]);
     expect(pack.eval).toMatchObject({ passedWithout: 0, passedWith: 3, lift: 1 });
     expect(sources).toEqual(["live", "live", "live", "mock"]);
   });
@@ -216,7 +216,7 @@ describe("compile gates", () => {
         expect(published.status).toBe(200);
         expect(body).not.toContain(DEMO_AWS_KEY);
         expect(body).not.toContain(apiKey);
-        expect(JSON.parse(body).pack).toMatchObject({ markdown: event.pack.markdown, nodes: ["pkg-config", "openssl-dev-output", "nixos-stdenv"], scrub: [{ kind: "AWS_KEY", count: 1 }], eval: event.pack.eval });
+        expect(JSON.parse(body).pack).toMatchObject({ markdown: event.pack.markdown, nodes: ["stripe-idempotency", "webhook-dedupe", "payment-retries"], scrub: [{ kind: "AWS_KEY", count: 1 }], eval: event.pack.eval });
       }
     }
   });

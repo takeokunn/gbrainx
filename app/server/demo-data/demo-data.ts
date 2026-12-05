@@ -19,28 +19,28 @@ const page = (
 // Same ids and order as app/demo/data/fixtures.json; keep is true only for expertise.
 export const demoMemoryPages: MemoryPage[] = [
 	page(
-		"nixos-stdenv",
-		"NixOS stdenv",
+		"stripe-idempotency",
+		"Stripe idempotency",
 		"expertise",
-		"# NixOS stdenv\n\nstdenv.mkDerivation wires compilers and setup hooks. Native tools go in nativeBuildInputs, libraries in buildInputs.",
+		"# Stripe idempotency\n\nUse an order-specific idempotency key to prevent duplicate charges on retries.",
 	),
 	page(
-		"pkg-config",
-		"pkg-config",
+		"webhook-dedupe",
+		"Webhook deduplication",
 		"expertise",
-		"# pkg-config\n\nLinking fails with `cannot find -lssl` when pkg-config is not in nativeBuildInputs, because the .pc files of buildInputs are never read.",
+		"# Webhook deduplication\n\nTrack event IDs and skip events that were already processed.",
 	),
 	page(
-		"openssl-dev-output",
-		"openssl dev output",
+		"payment-retries",
+		"Payment retries",
 		"expertise",
-		"# openssl dev output\n\nThe openssl package splits outputs. Headers and .pc files live in the dev output, which buildInputs resolves for cross builds such as aarch64.",
+		"# Payment retries\n\nRetry failed payment requests with the same idempotency key.",
 	),
 	page(
-		"acme-edge-server",
-		"Acme edge server",
+		"acme-checkout",
+		"Checkout project",
 		"project",
-		"# Acme edge server\n\nRollout plan and module layout of the edge server project. Specific to one product.",
+		"# Checkout project\n\nRollout plan and module layout of the checkout project. Specific to one product.",
 	),
 	page(
 		"standup-notes",

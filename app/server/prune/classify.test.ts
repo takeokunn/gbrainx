@@ -22,7 +22,7 @@ describe("classifyPages", () => {
 		"not JSON",
 		JSON.stringify(demoMemoryPages.map(({ id, class: cls }, index) => ({ id, class: index === 0 ? "unknown" : cls }))),
 		JSON.stringify(demoMemoryPages.slice(1).map(({ id, class: cls }) => ({ id, class: cls }))),
-		JSON.stringify(demoMemoryPages.map(({ class: cls }) => ({ id: "nixos-stdenv", class: cls }))),
+		JSON.stringify(demoMemoryPages.map(({ class: cls }) => ({ id: "payment-retries", class: cls }))),
 		JSON.stringify(demoMemoryPages.map(({ id, class: cls }) => ({ id, class: cls, keep: true }))),
 	])("falls back on an invalid response %#", async (response) => {
 		const input = demoMemoryPages.map((page) => ({ ...page, class: "secret" as const, keep: false }));

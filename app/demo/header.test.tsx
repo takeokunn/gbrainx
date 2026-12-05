@@ -35,7 +35,7 @@ describe("Header", () => {
     bars.forEach((bar, index) => {
       expect(bar[1]).toBe(getDict("ja").steps[index]);
       expect(bar[2]).toContain(`width:${index === current ? 24 : 6}px`);
-      expect(bar[2]).toContain(`background:${index < current ? "#3DDC97" : index === current ? "#EDEDED" : "#2A2A2E"}`);
+      expect(bar[2]).toContain(`background:${index < current ? "#6EE7B7" : index === current ? "#FFFFFF" : "#2B4A6B"}`);
     });
   });
 

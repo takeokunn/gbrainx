@@ -41,7 +41,7 @@ export function createGates(options: { llm?: LlmClient; scrub?: typeof scrub } =
 
       const pack = {
         id: "nixos-native-clib-linking", version: "1.0", title: PACK.title,
-        errorSignatures: [AGENT.error], markdown: cleaned.text,
+        errorSignatures: [AGENT.symptom], markdown: cleaned.text,
         nodes: result.nodes.map(cleanInput),
         citations: result.citations.map(({ id, source }) => ({ id: cleanInput(id), source: cleanInput(source) })),
         scrub: cleaned.report,

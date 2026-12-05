@@ -28,11 +28,14 @@ function agentChecks(): Check[] {
 // SPEC A-3: seconds after pressing buy.
 const AGENT_EXPECTED = { mounting: 0, running: 900, solved: 2100 };
 
-const chip = (page: Page, id: string) => page.getByRole("button", { name: id, exact: true });
+const chip = (page: Page, id: string) => page.locator("button").filter({ hasText: new RegExp(`^${id}$`) });
 
 async function open(page: Page, lang: Lang = "ja") {
 	await page.goto(lang === "en" ? "/demo?lang=en" : "/demo");
 	await expect(page.getByRole("button", { name: demoDict(lang).upload })).toBeVisible();
+	await expect(page).toHaveTitle(demoDict(lang).title);
+	await expect(page.locator("[data-mode]")).toHaveAttribute("lang", lang);
+	await expect(page.getByRole("group", { name: demoDict(lang).language })).toBeVisible();
 }
 
 async function upload(page: Page, lang: Lang = "ja") {
@@ -68,6 +71,8 @@ test.describe("factory screen", () => {
 		await upload(page);
 		for (const id of KEPT_IDS) await expect(chip(page, id)).toHaveAttribute("aria-pressed", "true");
 		for (const id of PRUNED_IDS) await expect(chip(page, id)).toHaveAttribute("aria-pressed", "false");
+		for (const id of KEPT_IDS) await expect(chip(page, id)).toHaveAttribute("aria-label", fmt(t.prune, { id }));
+		for (const id of PRUNED_IDS) await expect(chip(page, id)).toHaveAttribute("aria-label", fmt(t.keepIt, { id }));
 		await expect(page.getByText(fmt(t.kept, { n: 3 }), { exact: true })).toBeVisible();
 		await expect(page.getByText(t.legendKeep, { exact: true })).toBeVisible();
 		await expect(page.getByText(t.legendPrune, { exact: true })).toBeVisible();
@@ -75,9 +80,11 @@ test.describe("factory screen", () => {
 		// A pruned chip becomes kept, a kept chip becomes pruned.
 		await chip(page, PRUNED_IDS[0]).click();
 		await expect(chip(page, PRUNED_IDS[0])).toHaveAttribute("aria-pressed", "true");
+		await expect(chip(page, PRUNED_IDS[0])).toHaveAttribute("aria-label", fmt(t.prune, { id: PRUNED_IDS[0] }));
 		await expect(page.getByText(fmt(t.kept, { n: 4 }), { exact: true })).toBeVisible();
 		await chip(page, KEPT_IDS[0]).click();
 		await expect(chip(page, KEPT_IDS[0])).toHaveAttribute("aria-pressed", "false");
+		await expect(chip(page, KEPT_IDS[0])).toHaveAttribute("aria-label", fmt(t.keepIt, { id: KEPT_IDS[0] }));
 		await expect(page.getByText(fmt(t.kept, { n: 3 }), { exact: true })).toBeVisible();
 		await chip(page, PRUNED_IDS[0]).click();
 		await chip(page, KEPT_IDS[0]).click();
@@ -154,7 +161,7 @@ test.describe("live agent screen", () => {
 		await expect(status(page)).toHaveText(t.status.stuck);
 		await expect(page.getByText(agent.budgetBefore, { exact: true })).toBeVisible();
 		await expect(page.getByText(agent.royaltyBefore, { exact: true })).toBeVisible();
-		await expect(page.getByText(agent.error)).toHaveCount(2);
+		await expect(page.getByText(agent.symptom)).toHaveCount(2);
 		await expect(page.getByText(t.loop, { exact: true })).toBeVisible();
 		await expect(page.getByText(t.notMounted, { exact: true })).toBeVisible();
 		await expect(page.getByText(pack.confidence, { exact: true }).first()).toBeVisible();
@@ -177,8 +184,8 @@ test.describe("live agent screen", () => {
 		await expect(page.getByText(agent.budgetBefore, { exact: true })).toHaveCSS("text-decoration-line", "line-through");
 		await expect(page.getByText(`→ ${agent.budgetAfter}`, { exact: true })).toBeVisible();
 		await expect(page.getByText(agent.royaltyAfter, { exact: true })).toBeVisible();
+		await expect(page.getByText(agent.task, { exact: false })).toBeVisible();
 		await expect(page.getByText(t.a3Done, { exact: true })).toBeVisible();
-		await expect(page.getByText(agent.attempt3Seconds, { exact: true })).toBeVisible();
 		await expect(page.getByRole("button", { name: t.swapped })).toBeVisible();
 		await expect(page.getByText(t.live, { exact: true })).toBeVisible();
 		for (const line of agent.diff) await expect(page.getByText(line.slice(2), { exact: false }).first()).toBeVisible();
@@ -194,7 +201,9 @@ test.describe("live agent screen", () => {
 		await expect(page.getByText(t.fetching)).toBeVisible();
 		await expect(page.getByText(t.tokens)).toBeVisible({ timeout: 3_000 });
 		await expect(page.getByText(t.a3Run, { exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: t.swapped })).toHaveCSS("background-color", "rgb(220, 232, 247)");
 		await expect(page.getByText(t.a3Done, { exact: true })).toBeVisible({ timeout: 4_000 });
+		await expect(page.getByRole("button", { name: t.swapped })).toHaveCSS("background-color", "rgb(227, 246, 236)");
 	});
 
 	test("reset this screen returns to stuck and can buy again", async ({ page }) => {
@@ -231,6 +240,9 @@ test.describe("language switch and restart", () => {
 
 		await page.getByRole("button", { name: "EN", exact: true }).click();
 		await expect(page.locator("html")).toHaveAttribute("lang", "en");
+		await expect(page.locator("[data-mode]")).toHaveAttribute("lang", "en");
+		await expect(page).toHaveTitle(en.title);
+		await expect(page.getByRole("group", { name: en.language })).toBeVisible();
 		await expect(page.getByRole("button", { name: en.verifying })).toBeDisabled();
 		await expect(page.locator('[data-gate="2"]')).toContainText(en.gates[1]);
 		await expect(page.locator('[data-gate="1"]')).toContainText(fmt(en.stats[0], { n: 3 }));

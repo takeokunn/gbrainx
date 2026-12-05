@@ -1,10 +1,11 @@
+import { palette } from "../palette";
 import { AGENT, PACK, type AgentPhase } from "../model";
 import type { Dict } from "../i18n";
 
 // Pure display calculation for the live agent screen (SPEC A-2). Colors follow
 // the demo.dc.html reference: green = success, red = failure, yellow = loop.
 
-const GREEN = "#3DDC97";
+const GREEN = palette.green;
 
 export interface StatusVM {
   text: string;
@@ -21,7 +22,6 @@ export interface AttemptVM {
   msg: string;
   running: boolean;
   done: boolean;
-  seconds: string;
 }
 
 export interface AgentVM {
@@ -44,27 +44,27 @@ export interface AgentVM {
   graphColor: string;
 }
 
-const NEUTRAL = { bg: "#161618", fg: "#EDEDED", bd: "#2A2A2E", dot: "#EDEDED", blink: true };
+const NEUTRAL = { bg: palette.white, fg: palette.navy, bd: palette.border, dot: palette.blue, blink: true };
 
 export function statusFor(phase: AgentPhase, t: Dict): StatusVM {
   switch (phase) {
     case "stuck":
-      return { text: t.status.stuck, bg: "#2A1414", fg: "#FFB4B4", bd: "#5A2626", dot: "#FF6B6B", blink: true };
+      return { text: t.status.stuck, bg: palette.redPale, fg: palette.redText, bd: palette.redBorder, dot: palette.red, blink: true };
     case "mounting":
       return { text: t.status.mounting, ...NEUTRAL };
     case "running":
       return { text: t.status.running, ...NEUTRAL };
     case "solved":
-      return { text: t.status.solved, bg: "#12241B", fg: "#CFEFDF", bd: "#2E5A45", dot: GREEN, blink: false };
+      return { text: t.status.solved, bg: palette.greenPale, fg: palette.greenText, bd: palette.greenBorder, dot: GREEN, blink: false };
   }
 }
 
 export function attempt3For(phase: AgentPhase, t: Dict): AttemptVM | null {
   if (phase === "running") {
-    return { bg: "#161618", msgColor: "#8F8F94", msg: t.a3Run, running: true, done: false, seconds: AGENT.attempt3Seconds };
+    return { bg: palette.navyPanel, msgColor: palette.mutedOnNavy, msg: t.a3Run, running: true, done: false };
   }
   if (phase === "solved") {
-    return { bg: "#12241B", msgColor: GREEN, msg: t.a3Done, running: false, done: true, seconds: AGENT.attempt3Seconds };
+    return { bg: palette.navySuccess, msgColor: palette.mint, msg: t.a3Done, running: false, done: true };
   }
   return null;
 }
@@ -76,23 +76,23 @@ export function agentVM(phase: AgentPhase, t: Dict): AgentVM {
   return {
     status: statusFor(phase, t),
     paid,
-    budgetFromColor: paid ? "#7C7C81" : "#EDEDED",
+    budgetFromColor: paid ? palette.muted : palette.navy,
     budgetStrike: paid,
     budgetAfter: AGENT.budgetAfter,
     royalty: paid ? AGENT.royaltyAfter : AGENT.royaltyBefore,
-    royaltyColor: paid ? GREEN : "#7C7C81",
+    royaltyColor: paid ? GREEN : palette.muted,
     attempt3: attempt3For(phase, t),
     buyLabel,
     buyDisabled: paid,
-    buyBg: phase === "stuck" ? "#EDEDED" : phase === "solved" ? "#12241B" : "#232326",
-    buyFg: phase === "stuck" ? "#0B0B0C" : phase === "solved" ? GREEN : "#A9A9AE",
+    buyBg: phase === "stuck" ? palette.navy : phase === "solved" ? palette.greenPale : palette.bluePale,
+    buyFg: phase === "stuck" ? palette.white : phase === "solved" ? palette.greenText : palette.navy,
     mount: paid
-      ? { text: phase === "mounting" ? t.fetching : t.tokens, color: phase === "mounting" ? "#8F8F94" : GREEN }
+      ? { text: phase === "mounting" ? t.fetching : t.tokens, color: phase === "mounting" ? palette.muted : GREEN }
       : null,
     mounted,
     graphTag: mounted ? t.live : t.notMounted,
-    graphTagColor: mounted ? GREEN : "#7C7C81",
-    graphColor: mounted ? "#EDEDED" : "#7C7C81",
+    graphTagColor: mounted ? GREEN : palette.muted,
+    graphColor: mounted ? palette.blue : palette.muted,
   };
 }
 

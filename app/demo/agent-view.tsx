@@ -1,9 +1,10 @@
-import { AGENT, PACK, type DemoView } from "./model";
+import { palette } from "./palette";
+import { AGENT, PACK, type AgentPhase, type DemoView } from "./model";
 import { agentVM, diffLines, treeNodes } from "./agent/view-model";
 
 const CSS = `
 .av-mono{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace}
-.av-panel{background:#111113;border:1px solid #1F1F22;border-radius:12px}
+.av-panel{background:${palette.white};border:1px solid ${palette.border};border-radius:12px}
 .av-spin{animation:av-spin .9s linear infinite}
 .av-blink{animation:av-blink 1.2s ease-in-out infinite}
 .av-fadein{animation:av-fade .35s ease-out both}
@@ -11,9 +12,34 @@ const CSS = `
 @keyframes av-blink{0%,100%{opacity:1}50%{opacity:.35}}
 @keyframes av-fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .av-btn{font-family:inherit}
-.av-btn:focus-visible{outline:2px solid #EDEDED;outline-offset:2px}
-.av-btn-solid:not(:disabled):hover{background:#D4D4D6}
+.av-btn:focus-visible{outline:2px solid ${palette.navy};outline-offset:2px}
+.av-btn-solid:not(:disabled):hover{background:${palette.blue}}
 `;
+
+function Robot({ phase, label }: { phase: AgentPhase; label: string }) {
+  const light = phase === "stuck" ? palette.robotRed : phase === "solved" ? palette.greenLight : palette.cyan;
+  const cartridge = phase === "stuck" ? 0 : phase === "mounting" ? 0.5 : 1;
+  return (
+    <svg width="120" height="120" viewBox="0 -10 200 210" role="img" aria-label={label}>
+      <rect x="68" y="40" width="64" height="10" rx="3" fill={palette.navyRaised} stroke={palette.navy} strokeWidth="3" />
+      <g opacity={cartridge}>
+        <rect x="74" y="12" width="52" height="30" rx="5" fill={palette.white} stroke={palette.navy} strokeWidth="3" />
+        <path d="M100 18c-8-5-14 1-10 6-6 4 0 10 5 8l5 3 5-3c5 2 11-4 5-8 4-5-2-11-10-6v17" fill="none" stroke={palette.blue} strokeWidth="2" />
+      </g>
+      <rect x="48" y="50" width="104" height="62" rx="8" fill={palette.blue} stroke={palette.navy} strokeWidth="3" />
+      <rect x="60" y="68" width="80" height="20" rx="4" fill={palette.navy} />
+      <rect x="66" y="75" width="68" height="6" rx="2" fill={light} />
+      <rect x="90" y="112" width="20" height="8" fill={palette.navyRaised} />
+      <rect x="54" y="120" width="92" height="66" rx="8" fill={palette.blue} stroke={palette.navy} strokeWidth="3" />
+      <rect x="68" y="134" width="64" height="24" rx="3" fill={palette.navyRaised} />
+      <rect x="74" y="141" width="10" height="10" rx="2" fill={light} />
+      <rect x="88" y="143" width="36" height="3" rx="1.5" fill={palette.robotDetail} />
+      <rect x="88" y="149" width="24" height="3" rx="1.5" fill={palette.robotDetail} />
+      <rect x="32" y="124" width="16" height="50" rx="4" fill={palette.navyRaised} stroke={palette.navy} strokeWidth="3" />
+      <rect x="152" y="124" width="16" height="50" rx="4" fill={palette.navyRaised} stroke={palette.navy} strokeWidth="3" />
+    </svg>
+  );
+}
 
 export function AgentView({ view }: { view: DemoView }) {
   const { t, actions } = view;
@@ -41,7 +67,7 @@ export function AgentView({ view }: { view: DemoView }) {
             fontSize: 16,
             fontWeight: 600,
             padding: "8px 14px",
-            borderRadius: 8,
+            borderRadius: 999,
             background: vm.status.bg,
             color: vm.status.fg,
             border: `1px solid ${vm.status.bd}`,
@@ -58,7 +84,7 @@ export function AgentView({ view }: { view: DemoView }) {
           className="av-panel"
           style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 14px", borderRadius: 8 }}
         >
-          <span style={{ fontSize: 12, color: "#8F8F94" }}>{t.budget}</span>
+          <span style={{ fontSize: 12, color: palette.muted }}>{t.budget}</span>
           <span
             className="av-mono"
             style={{
@@ -79,7 +105,7 @@ export function AgentView({ view }: { view: DemoView }) {
           className="av-panel"
           style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 14px", borderRadius: 8 }}
         >
-          <span style={{ fontSize: 12, color: "#8F8F94" }}>{t.royalty}</span>
+          <span style={{ fontSize: 12, color: palette.muted }}>{t.royalty}</span>
           <span className="av-mono" style={{ fontSize: 15, color: vm.royaltyColor }}>
             {vm.royalty}
           </span>
@@ -89,16 +115,16 @@ export function AgentView({ view }: { view: DemoView }) {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "stretch" }}>
         <section
           className="av-panel"
-          style={{ flex: "35 1 360px", minWidth: 0, padding: 20, display: "flex", flexDirection: "column", gap: 10 }}
+          style={{ flex: "35 1 360px", minWidth: 0, padding: 20, display: "flex", flexDirection: "column", gap: 10, background: palette.navy, color: palette.white }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
             <span style={{ fontSize: 14, fontWeight: 600 }}>Claude Code</span>
-            <span className="av-mono" style={{ fontSize: 12, color: "#8F8F94" }}>
-              {AGENT.command}
+            <span className="av-mono" style={{ fontSize: 12, color: palette.muted }}>
+              {t.task}
             </span>
           </div>
-          <AttemptRow label={t.attempt1} error={AGENT.error} />
-          <AttemptRow label={t.attempt2} error={AGENT.error} tag={t.loop} />
+          <AttemptRow label={t.attempt1} error={AGENT.symptom} />
+          <AttemptRow label={t.attempt2} error={AGENT.symptom} tag={t.loop} />
           {a3 && (
             <div
               className="av-mono av-fadein"
@@ -118,40 +144,40 @@ export function AgentView({ view }: { view: DemoView }) {
                   style={{
                     width: 10,
                     height: 10,
-                    border: "2px solid #3A3A40",
-                    borderTopColor: "#EDEDED",
+                    border: `2px solid ${palette.borderStrong}`,
+                    borderTopColor: palette.navy,
                     borderRadius: 999,
                   }}
                 />
               )}
-              {a3.done && <span style={{ color: "#3DDC97" }}>✓</span>}
+              {a3.done && <span style={{ color: palette.greenText }}>✓</span>}
               <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: "1 1 auto" }}>
-                <span style={{ color: "#EDEDED" }}>{t.attempt3}</span>
+                <span style={{ color: palette.white }}>{t.attempt3}</span>
                 <span style={{ color: a3.msgColor }}>{a3.msg}</span>
               </div>
-              {a3.done && <span style={{ color: "#3DDC97" }}>{a3.seconds}</span>}
             </div>
           )}
         </section>
 
         <section
           className="av-panel"
-          style={{ flex: "30 1 300px", minWidth: 0, padding: 22, display: "flex", flexDirection: "column", gap: 16 }}
+          style={{ flex: "30 1 300px", minWidth: 0, padding: 22, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 14 }}
         >
-          <span style={{ fontSize: 12, color: "#8F8F94" }}>{t.matched}</span>
+          <span style={{ fontSize: 12, color: palette.muted }}>{t.matched}</span>
+          <Robot phase={view.state.aPhase} label={t.robotLabel} />
           <span style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.35 }}>{PACK.title}</span>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
             <span className="av-mono" style={{ fontSize: 36, fontWeight: 500, letterSpacing: "-0.02em" }}>
               {PACK.confidence}
             </span>
-            <span style={{ fontSize: 12, color: "#8F8F94" }}>{t.predicted}</span>
+            <span style={{ fontSize: 12, color: palette.muted }}>{t.predicted}</span>
           </div>
-          <div style={{ height: 3, borderRadius: 3, background: "#232326" }}>
-            <div style={{ width: PACK.confidence, height: "100%", borderRadius: 3, background: "#EDEDED" }} />
+          <div style={{ height: 3, borderRadius: 3, background: palette.bluePale }}>
+            <div style={{ width: PACK.confidence, height: "100%", borderRadius: 3, background: palette.navy }} />
           </div>
-          <div className="av-mono" style={{ fontSize: 12, lineHeight: 1.9, color: "#A9A9AE" }}>
+          <div className="av-mono" style={{ fontSize: 12, lineHeight: 1.9, color: palette.muted }}>
             <div>
-              <span style={{ color: "#3DDC97" }}>✓</span> {t.badgeVerified}
+              <span style={{ color: palette.greenText }}>✓</span> {t.badgeVerified}
             </div>
             <div>{t.packLift}</div>
             <div>{t.packScrub}</div>
@@ -172,7 +198,7 @@ export function AgentView({ view }: { view: DemoView }) {
               fontSize: 15,
               fontWeight: 600,
               padding: "0 16px",
-              borderRadius: 10,
+              borderRadius: 999,
               cursor: vm.buyDisabled ? "default" : "pointer",
               minHeight: 50,
             }}
@@ -182,7 +208,7 @@ export function AgentView({ view }: { view: DemoView }) {
           {vm.mount && (
             <span
               className="av-mono av-fadein"
-              style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, color: "#A9A9AE" }}
+              style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, color: palette.muted }}
             >
               <span style={{ width: 6, height: 6, borderRadius: 999, background: vm.mount.color }} />
               gbrain mount · {vm.mount.text}
@@ -193,10 +219,10 @@ export function AgentView({ view }: { view: DemoView }) {
             className="av-btn"
             onClick={actions.resetAgent}
             style={{
-              alignSelf: "flex-start",
+            alignSelf: "center",
               border: 0,
               background: "transparent",
-              color: "#8F8F94",
+              color: palette.muted,
               fontSize: 13,
               cursor: "pointer",
               minHeight: 36,
@@ -230,20 +256,21 @@ export function AgentView({ view }: { view: DemoView }) {
             <div
               className="av-mono av-fadein"
               style={{
-                borderTop: "1px solid #1F1F22",
-                paddingTop: 14,
+                background: palette.navy,
+                borderRadius: 14,
+                padding: "14px 16px",
                 fontSize: 12.5,
                 lineHeight: 1.9,
-                color: "#A9A9AE",
+                color: palette.textOnNavy,
               }}
             >
               {diffLines().map((line) => (
                 <div key={line.text}>
-                  <span style={{ color: "#3DDC97" }}>{line.sign}</span>
+                  <span style={{ color: palette.greenText }}>{line.sign}</span>
                   {line.text}
                 </div>
               ))}
-              <div style={{ color: "#7C7C81" }}>{t.cite}</div>
+              <div style={{ color: palette.mutedLight }}>{t.cite}</div>
             </div>
           )}
         </section>
@@ -262,16 +289,16 @@ function AttemptRow({ label, error, tag }: { label: string; error: string; tag?:
         gap: 12,
         padding: 12,
         borderRadius: 8,
-        background: "#161618",
+        background: palette.navyPanel,
         fontSize: 12.5,
       }}
     >
-      <span style={{ color: "#FF6B6B" }}>✗</span>
+      <span style={{ color: palette.redOnNavy }}>✗</span>
       <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: "1 1 auto" }}>
-        <span style={{ color: "#EDEDED" }}>{label}</span>
-        <span style={{ color: "#8F8F94" }}>{error}</span>
+        <span style={{ color: palette.white }}>{label}</span>
+        <span style={{ color: palette.mutedOnNavy }}>{error}</span>
       </div>
-      {tag && <span style={{ color: "#E5B85C" }}>{tag}</span>}
+      {tag && <span style={{ color: palette.yellow }}>↻ {tag}</span>}
     </div>
   );
 }

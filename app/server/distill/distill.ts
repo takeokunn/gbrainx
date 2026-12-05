@@ -11,13 +11,13 @@ const headings = ["症状", "原因", "修正", "アンチパターン"];
 const mock: DistillResult = {
   markdown: [
     "## 症状",
-    "[[pkg-config]] がないとリンクが失敗する。 [pkg-config]",
+    "[[stripe-idempotency]] がないと注文が二重課金される。 [stripe-idempotency]",
     "## 原因",
-    "[[openssl-dev-output]] の .pc ファイルが読み込まれない。 [openssl-dev-output]",
+    "[[idempotency-key]] を使わずにリクエストを再実行した。 [idempotency-key]",
     "## 修正",
-    "[[nixos-stdenv]] の nativeBuildInputs に pkg-config、buildInputs に openssl を追加する。 [nixos-stdenv]",
+    "注文ごとに同じキーを使い、[[webhook-dedupe]] でイベントの重複を防ぐ。 [webhook-dedupe]",
     "## アンチパターン",
-    "ビルドツールを nativeBuildInputs 以外に置かない。 [nixos-stdenv]",
+    "再試行ごとに新しいキーを作らない。 [idempotency-key]",
   ].join("\n\n"),
   nodes: [...PACK.nodes],
   citations: PACK.nodes.map((id) => ({ id, source: id })),

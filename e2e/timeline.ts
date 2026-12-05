@@ -81,7 +81,7 @@ export async function progress(page: Page, label: string): Promise<{ current: nu
 		const dots = [...bar.children] as HTMLElement[];
 		return {
 			current: dots.findIndex((dot) => dot.getBoundingClientRect().width > 12),
-			green: dots.filter((dot) => getComputedStyle(dot).backgroundColor === "rgb(61, 220, 151)").length,
+			green: dots.filter((dot) => getComputedStyle(dot).backgroundColor === "rgb(110, 231, 183)").length,
 		};
 	});
 }

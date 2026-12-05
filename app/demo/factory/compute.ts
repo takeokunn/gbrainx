@@ -1,3 +1,4 @@
+import { palette } from "../palette";
 import { fmt, type Dict } from "../i18n";
 import { MEMORY_PAGES, type DemoState, type FactoryPhase } from "../model";
 
@@ -39,7 +40,7 @@ export interface ResultView {
   evalBarHeight: number;
 }
 
-export const EVAL_BAR_MIN_PX = 2;
+export const EVAL_BAR_MIN_PX = 3;
 export const EVAL_BAR_MAX_PX = 88;
 
 export function isBusy(fPhase: FactoryPhase): boolean {
@@ -56,9 +57,9 @@ export function gateStatus(fPhase: FactoryPhase, index: number): GateStatus {
 }
 
 const GATE_CIRCLE: Record<GateStatus, GateView["circle"]> = {
-  passed: { background: "#12241B", color: "#3DDC97", border: "#2E5A45" },
-  running: { background: "transparent", color: "#EDEDED", border: "#3A3A40" },
-  idle: { background: "transparent", color: "#5F5F64", border: "#2A2A2E" },
+  passed: { background: palette.green, color: palette.white, border: palette.green },
+  running: { background: palette.bluePale, color: palette.blue, border: palette.blue },
+  idle: { background: palette.white, color: palette.mutedLight, border: palette.border },
 };
 
 export function gateViews(state: DemoState, t: Dict): GateView[] {
@@ -76,9 +77,9 @@ export function gateViews(state: DemoState, t: Dict): GateView[] {
           : status === "running"
             ? t.running
             : "—",
-      statColor: status === "passed" ? "#3DDC97" : "#8F8F94",
+      statColor: status === "passed" ? palette.green : palette.muted,
       hasLine: index > 1,
-      lineColor: state.fPhase >= index ? "#3DDC97" : "#2A2A2E",
+      lineColor: state.fPhase >= index ? palette.green : palette.border,
       circle: GATE_CIRCLE[status],
     };
   });
@@ -90,12 +91,12 @@ export function chipViews(state: DemoState): ChipView[] {
     return {
       id,
       keep,
-      background: keep ? "#12241B" : "transparent",
-      color: keep ? "#CFEFDF" : "#7C7C81",
+      background: keep ? palette.greenPale : "transparent",
+      color: keep ? palette.greenText : palette.muted,
       borderStyle: keep ? "solid" : "dashed",
-      borderColor: keep ? "#2E5A45" : "#2A2A2E",
+      borderColor: keep ? palette.greenBorder : palette.border,
       textDecoration: keep ? "none" : "line-through",
-      dot: keep ? "#3DDC97" : "#3A3A40",
+      dot: keep ? palette.green : palette.borderStrong,
     };
   });
 }

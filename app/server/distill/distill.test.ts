@@ -7,13 +7,13 @@ import { distill, hasCitationsForEveryClaim } from "./distill";
 const pages = demoMemoryPages.filter((page) => page.keep);
 const valid = {
   markdown: [
-    "## 症状\n[[pkg-config]] is missing. [pkg-config]",
-    "## 原因\n[[openssl-dev-output]] was not found. [openssl-dev-output]",
-    "## 修正\nUse [[nixos-stdenv]]. [nixos-stdenv]",
-    "## アンチパターン\nDo not omit the tool. [pkg-config]",
+    "## 症状\n[[stripe-idempotency]] is missing. [stripe-idempotency]",
+    "## 原因\n[[webhook-dedupe]] was not found. [webhook-dedupe]",
+    "## 修正\nUse [[payment-retries]]. [payment-retries]",
+    "## アンチパターン\nDo not omit the tool. [stripe-idempotency]",
   ].join("\n\n"),
-  nodes: PACK.nodes,
-  citations: PACK.nodes.map((id) => ({ id, source: id })),
+  nodes: pages.map((page) => page.id),
+  citations: pages.map((page) => page.id).map((id) => ({ id, source: id })),
 };
 const fake = (text: string): LlmClient => ({ complete: async () => text });
 
@@ -32,14 +32,14 @@ describe("distill", () => {
   it.each([
     ["invalid JSON", "{"],
     ["unclosed fence", `\`\`\`json\n${JSON.stringify(valid)}`],
-    ["missing citation", JSON.stringify({ ...valid, markdown: valid.markdown.replace(" [pkg-config]", "") })],
+    ["missing citation", JSON.stringify({ ...valid, markdown: valid.markdown.replace(" [stripe-idempotency]", "") })],
     ["unknown source", JSON.stringify({ ...valid, citations: valid.citations.map((citation, index) => index === 0 ? { ...citation, source: "unknown" } : citation) })],
-    ["unknown reference", JSON.stringify({ ...valid, markdown: valid.markdown.replace("[pkg-config]", "[unknown]") })],
+    ["unknown reference", JSON.stringify({ ...valid, markdown: valid.markdown.replace("[stripe-idempotency]", "[unknown]") })],
     ["heading order", JSON.stringify({ ...valid, markdown: valid.markdown.replace("## 症状", "## 原因") })],
-    ["empty section", JSON.stringify({ ...valid, markdown: valid.markdown.replace("[[pkg-config]] is missing. [pkg-config]", "") })],
+    ["empty section", JSON.stringify({ ...valid, markdown: valid.markdown.replace("[[stripe-idempotency]] is missing. [stripe-idempotency]", "") })],
     ["duplicate node", JSON.stringify({ ...valid, nodes: [valid.nodes[0], valid.nodes[0], valid.nodes[2]] })],
     ["too few nodes", JSON.stringify({ ...valid, nodes: valid.nodes.slice(0, 2) })],
-    ["unknown node", JSON.stringify({ ...valid, nodes: ["unknown", ...valid.nodes.slice(1)], markdown: valid.markdown.replace("[[pkg-config]]", "[[unknown]]") })],
+    ["unknown node", JSON.stringify({ ...valid, nodes: ["unknown", ...valid.nodes.slice(1)], markdown: valid.markdown.replace("[[stripe-idempotency]]", "[[unknown]]") })],
   ])("uses the fixed mock for %s", async (_reason, response) => {
     const result = await distill(pages, "", fake(response));
     expect(result.source).toBe("mock");

@@ -34,7 +34,9 @@ function contrast(foreground: string, background: string) {
     });
     return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
   };
-  return (luminance(foreground) + 0.05) / (luminance(background) + 0.05);
+  const a = luminance(foreground);
+  const b = luminance(background);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
 it("keeps muted text readable against the agent panel", () => {
@@ -48,9 +50,9 @@ it("keeps muted text readable against the agent panel", () => {
     /color:(#[\da-f]+);transition:color 300ms/i.exec(stuck)?.[1],
     /color:(#[\da-f]+)[^"]*">([^<]*Sources[^<]*)<\/div>/i.exec(running)?.[1],
   ];
-  for (const color of colors) {
+  for (const [index, color] of colors.entries()) {
     expect(color).toBeDefined();
-    expect(contrast(color!, "#111113")).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(color!, index === 4 ? "#062544" : "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
   }
 });
 
@@ -66,7 +68,7 @@ describe.each(["ja", "en"] as const)("AgentView (%s)", (lang) => {
     expect(html).toContain(t.attempt1);
     expect(html).toContain(t.attempt2);
     expect(html).toContain(t.loop);
-    expect(html).toContain(AGENT.error);
+    expect(html).toContain(AGENT.symptom);
     expect(html).not.toContain(t.attempt3);
     expect(html).toContain(PACK.title);
     expect(html).toContain(PACK.confidence);
@@ -79,7 +81,7 @@ describe.each(["ja", "en"] as const)("AgentView (%s)", (lang) => {
     expect(html).not.toContain("gbrain mount");
     expect(html).toContain(t.mountedTitle);
     expect(html).toContain(t.notMounted);
-    expect(html).toContain("[[nixos-stdenv]]");
+    expect(html).toContain("[[stripe-idempotency]]");
     expect(html).not.toContain(AGENT.diff[1].slice(1));
     expect(html).toContain(t.resetAgent);
   });
@@ -114,8 +116,8 @@ describe.each(["ja", "en"] as const)("AgentView (%s)", (lang) => {
   it("solved", () => {
     const html = render(lang, "solved");
     expect(html).toContain(t.status.solved);
+    expect(html).toContain(`aria-label="${t.robotLabel}"`);
     expect(html).toContain(t.a3Done);
-    expect(html).toContain(AGENT.attempt3Seconds);
     expect(html).not.toContain(t.a3Run);
     expect(buyButton(html)).toContain(t.swapped);
     expect(buyButton(html)).toContain("disabled");

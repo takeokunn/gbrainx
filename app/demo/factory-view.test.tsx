@@ -61,20 +61,20 @@ describe("FactoryView after upload", () => {
     expect(html).toContain("3 / 8 件を保持");
     expect(html).not.toContain("~/brain");
     for (const page of MEMORY_PAGES) expect(html).toContain(`>${page.id}</button>`);
-    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*>.*?nixos-stdenv<\/button>/);
-    expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*>.*?acme-edge-server<\/button>/);
-    expect(html).not.toContain("aria-label=");
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*>.*?stripe-idempotency<\/button>/);
+    expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*>.*?acme-checkout<\/button>/);
+    expect(html).toContain(`aria-label="${t.prune.replace("{id}", "stripe-idempotency")}"`);
   });
   it("keeps the chip name fixed when its pressed state changes", () => {
-    const keep = { ...initialState("ja").keep, "nixos-stdenv": false, "acme-edge-server": true };
+    const keep = { ...initialState("ja").keep, "stripe-idempotency": false, "acme-checkout": true };
     const toggled = render({ loaded: true, keep });
-    expect(toggled).toMatch(/<button[^>]*aria-pressed="false"[^>]*>.*?nixos-stdenv<\/button>/);
-    expect(toggled).toMatch(/<button[^>]*aria-pressed="true"[^>]*>.*?acme-edge-server<\/button>/);
+    expect(toggled).toMatch(/<button[^>]*aria-pressed="false"[^>]*>.*?stripe-idempotency<\/button>/);
+    expect(toggled).toMatch(/<button[^>]*aria-pressed="true"[^>]*>.*?acme-checkout<\/button>/);
   });
   it("maintains contrast for pruned chip text", () => {
     const button = html.match(/<button[^>]*aria-pressed="false"[^>]*>/)?.[0] ?? "";
     const foreground = button.match(/(?:^|;)color:(#[0-9A-F]{6})/)?.[1] ?? "";
-    const background = html.match(/background:(#111113)/)?.[1] ?? "";
+    const background = html.match(/background:(#FFFFFF)/)?.[1] ?? "";
     const luminance = (hex: string) => {
       const channels = [1, 3, 5].map((i) => {
         const value = parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -83,13 +83,13 @@ describe("FactoryView after upload", () => {
       return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
     };
     expect(foreground).toMatch(/^#[0-9A-F]{6}$/);
-    expect(background).toBe("#111113");
-    expect((luminance(foreground) + 0.05) / (luminance(background) + 0.05)).toBeGreaterThanOrEqual(4.5);
+    expect(background).toBe("#FFFFFF");
+    expect((luminance(background) + 0.05) / (luminance(foreground) + 0.05)).toBeGreaterThanOrEqual(4.5);
   });
   it("styles kept chips green and pruned chips dashed with strikethrough", () => {
     const chips = html.match(/<button[^>]*aria-pressed[^>]*>/g) ?? [];
-    expect(chips.filter((c) => c.includes("border:1px solid #2E5A45"))).toHaveLength(3);
-    expect(chips.filter((c) => c.includes("border:1px dashed #2A2A2E"))).toHaveLength(5);
+    expect(chips.filter((c) => c.includes("border:1px solid #9FDCBF"))).toHaveLength(3);
+    expect(chips.filter((c) => c.includes("border:1px dashed #DCE5F0"))).toHaveLength(5);
     expect(chips.filter((c) => c.includes("text-decoration:line-through"))).toHaveLength(5);
   });
   it("shows the legend", () => {
@@ -115,10 +115,10 @@ describe("FactoryView during verification", () => {
     expect(html).toContain('data-pack="placeholder"');
     expect(html).toContain("opacity:0.6");
   });
-  it("fPhase 1: no passed gate, bar at 2px, placeholder score", () => {
+  it("fPhase 1: no passed gate, bar at 3px, placeholder score", () => {
     const html = render({ loaded: true, fPhase: 1 });
     expect([1, 2, 3, 4].map((i) => gate(html, i))).toEqual(["running", "idle", "idle", "idle"]);
-    expect(html).toContain('data-eval-bar="2"');
+    expect(html).toContain('data-eval-bar="3"');
     expect(html).toContain(">…<");
   });
   it("fPhase 2: gate 1 passed with kept count", () => {
@@ -134,12 +134,12 @@ describe("FactoryView during verification", () => {
     expect(card(html, "eval")).toContain("opacity:0.35");
     expect(html).toContain("3ノード</span>");
   });
-  it("fPhase 4: scrub and eval cards at 100%, bar still 2px", () => {
+  it("fPhase 4: scrub and eval cards at 100%, bar still 3px", () => {
     const html = render({ loaded: true, fPhase: 4 });
     expect(card(html, "scrub")).toContain("opacity:1");
     expect(card(html, "eval")).toContain("opacity:1");
     expect(gate(html, 4)).toBe("running");
-    expect(html).toContain('data-eval-bar="2"');
+    expect(html).toContain('data-eval-bar="3"');
     expect(html).toContain("3件除去");
   });
 });
@@ -148,7 +148,7 @@ describe("FactoryView after verification (fPhase 5)", () => {
   const html = render({ loaded: true, fPhase: 5 });
   it("shows all gates passed with stats and the again button", () => {
     expect([1, 2, 3, 4].map((i) => gate(html, i))).toEqual(Array(4).fill("passed"));
-    for (const stat of ["3件保持", "3ノード", "3件除去", "+100%"]) expect(html).toContain(stat);
+    for (const stat of ["3件保持", "3ノード", "3件除去", "合格"]) expect(html).toContain(stat);
     expect(html).toContain(t.again);
     expect(html).not.toContain(t.running);
   });
@@ -170,14 +170,14 @@ describe("FactoryView after verification (fPhase 5)", () => {
     expect(html).not.toContain(">…<");
   });
   it("renders the graph tree and the scrubbed rows", () => {
-    expect(html).toContain("[[nixos-stdenv]]");
+    expect(html).toContain("[[stripe-idempotency]]");
     expect(html).toContain("└ <span");
-    expect(html).toContain("[[openssl-dev-output]]");
+    expect(html).toContain("[[webhook-dedupe]]");
     for (const row of PACK.scrubbed) {
       expect(html).toContain(row.before);
       expect(html).toContain(row.after);
     }
-    expect(html).toContain(PACK.eval.lift);
+    expect(html).toContain(`${PACK.eval.without} → ${PACK.eval.with}`);
   });
 });
 
@@ -185,7 +185,7 @@ describe("FactoryView language", () => {
   it("uses the English dictionary", () => {
     const html = render({ loaded: true, fPhase: 5 }, "en");
     expect(html).toContain("Publish and go live");
-    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*>.*?nixos-stdenv<\/button>/);
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*>.*?stripe-idempotency<\/button>/);
     expect(html).toContain("3 / 8 kept");
     expect(html).toContain(">without<");
   });

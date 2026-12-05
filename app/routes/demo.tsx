@@ -1,3 +1,4 @@
+import { palette } from "../demo/palette";
 import { useEffect } from "react";
 import { useSearchParams } from "react-router";
 import { AgentView } from "../demo/agent-view";
@@ -28,13 +29,14 @@ export default function Demo() {
   const { lang } = view.state;
   useEffect(() => {
     document.documentElement.lang = lang;
-  }, [lang]);
+    document.title = view.t.title;
+  }, [lang, view.t.title]);
   return (
-    <div {...demoDataAttributes(mode, view.state.source, view.state.fallback)}
+    <div lang={lang} {...demoDataAttributes(mode, view.state.source, view.state.fallback)}
       style={{
         minHeight: "100vh",
-        background: "#0B0B0C",
-        color: "#EDEDED",
+        background: palette.background,
+        color: palette.navy,
         fontFamily: '"Inter", "Noto Sans JP", sans-serif',
       }}
     >

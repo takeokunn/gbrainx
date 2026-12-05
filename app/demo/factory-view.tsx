@@ -1,3 +1,4 @@
+import { palette } from "./palette";
 import type { CSSProperties, ReactNode } from "react";
 import {
   chipViews,
@@ -13,17 +14,17 @@ import { PACK, type DemoView } from "./model";
 const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
 const panel: CSSProperties = {
-  background: "#111113",
-  border: "1px solid #1F1F22",
-  borderRadius: 12,
+  background: palette.white,
+  border: `1px solid ${palette.border}`,
+  borderRadius: 20,
 };
 
 const solidButton: CSSProperties = {
   border: 0,
-  background: "#EDEDED",
-  color: "#0B0B0C",
+  background: palette.navy,
+  color: palette.white,
   fontWeight: 600,
-  borderRadius: 10,
+  borderRadius: 999,
   cursor: "pointer",
   fontFamily: "inherit",
 };
@@ -33,10 +34,18 @@ const CSS = `
 .fv-fade{animation:fv-fade .35s ease-out both}
 @keyframes fv-spin{to{transform:rotate(360deg)}}
 @keyframes fv-fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-.fv-btn:hover:not(:disabled){background:#D4D4D6}
-.fv-chip:hover{border-color:#5A5A60}
-.fv-root button:focus-visible{outline:2px solid #EDEDED;outline-offset:2px}
+.fv-btn:hover:not(:disabled){background:${palette.blue}}
+.fv-chip:hover{border-color:${palette.blue}}
+.fv-root button:focus-visible{outline:2px solid ${palette.navy};outline-offset:2px}
+@media(max-width:600px){.fv-gates>div>div:last-child{width:70px!important}.fv-root section{max-width:100%!important}.fv-results{grid-template-columns:minmax(0,1fr)!important}}
 `;
+
+function Brain({ color = palette.mutedLight }: { color?: string }) {
+  return <svg width="44" height="44" viewBox="72 36 56 56" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M100 40c-10 0-22 2-24 12-10 2-14 14-8 22-4 10 4 20 14 18 4 6 12 6 18 2M100 40c10 0 22 2 24 12 10 2 14 14 8 22 4 10-4 20-14 18-4 6-12 6-18 2M100 40v56" />
+    <path d="M88 56l12 6 10-7M92 71l8-9 11 7" strokeWidth="1.5" />
+  </svg>;
+}
 
 const icon = {
   width: 24,
@@ -173,7 +182,7 @@ export function FactoryView({ view }: { view: DemoView }) {
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{t.memTitle}</h2>
             {state.loaded && (
-              <span style={{ fontFamily: MONO, fontSize: 12, color: "#3DDC97" }}>
+              <span style={{ fontFamily: MONO, fontSize: 12, color: palette.greenText }}>
                 {fmt(t.kept, { n: keptCount(state.keep) })}
               </span>
             )}
@@ -190,6 +199,7 @@ export function FactoryView({ view }: { view: DemoView }) {
                     type="button"
                     className="fv-chip"
                     aria-pressed={chip.keep}
+                    aria-label={fmt(chip.keep ? t.prune : t.keepIt, { id: chip.id })}
                     disabled={busy}
                     onClick={() => actions.toggleKeep(chip.id)}
                     style={{
@@ -198,7 +208,7 @@ export function FactoryView({ view }: { view: DemoView }) {
                       gap: 6,
                       padding: "7px 11px",
                       minHeight: 36,
-                      borderRadius: 8,
+                      borderRadius: 999,
                       fontFamily: MONO,
                       fontSize: 12,
                       cursor: busy ? "default" : "pointer",
@@ -219,15 +229,15 @@ export function FactoryView({ view }: { view: DemoView }) {
                   flexWrap: "wrap",
                   gap: 14,
                   fontSize: 12,
-                  color: "#8F8F94",
+                  color: palette.muted,
                 }}
               >
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <Dot color="#3DDC97" />
+                  <Dot color={palette.greenText} />
                   {t.legendKeep}
                 </span>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <Dot color="#3A3A40" />
+                  <Dot color={palette.borderStrong} />
                   {t.legendPrune}
                 </span>
               </div>
@@ -245,10 +255,10 @@ export function FactoryView({ view }: { view: DemoView }) {
                 alignItems: "center",
                 justifyContent: "center",
                 gap: 12,
-                border: "1px dashed #3A3A40",
-                background: "transparent",
-                color: "#EDEDED",
-                borderRadius: 10,
+                border: `2px dashed ${palette.borderStrong}`,
+                background: palette.background,
+                color: palette.navy,
+                borderRadius: 16,
                 cursor: "pointer",
                 fontFamily: "inherit",
                 fontSize: 14,
@@ -271,7 +281,7 @@ export function FactoryView({ view }: { view: DemoView }) {
                 <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
               </svg>
               {t.upload}
-              <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 400, color: "#8F8F94" }}>
+              <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 400, color: palette.muted }}>
                 ~/brain
               </span>
             </button>
@@ -290,7 +300,7 @@ export function FactoryView({ view }: { view: DemoView }) {
             gap: 28,
           }}
         >
-          <div style={{ display: "flex", alignItems: "flex-start" }}>
+          <div className="fv-gates" style={{ display: "flex", alignItems: "flex-start" }}>
             {gates.map((gate) => (
               <div
                 key={gate.index}
@@ -345,7 +355,7 @@ export function FactoryView({ view }: { view: DemoView }) {
                           inset: -4,
                           borderRadius: 999,
                           border: "2px solid transparent",
-                          borderTopColor: "#EDEDED",
+                          borderTopColor: palette.navy,
                         }}
                       />
                     )}
@@ -387,7 +397,9 @@ export function FactoryView({ view }: { view: DemoView }) {
               data-pack="verified"
               style={{
                 ...panel,
-                borderColor: "#2E5A45",
+                background: palette.navy,
+                color: palette.white,
+                borderColor: palette.navy,
                 flex: "1 1 auto",
                 padding: 22,
                 display: "flex",
@@ -401,14 +413,14 @@ export function FactoryView({ view }: { view: DemoView }) {
                   alignItems: "center",
                   gap: 8,
                   fontSize: 12,
-                  color: "#3DDC97",
+                  color: palette.mint,
                 }}
               >
-                <Dot color="#3DDC97" />
+                <Brain color={palette.mint} />
                 {t.verifiedPack}
               </span>
               <span style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.35 }}>{PACK.title}</span>
-              <div style={{ fontFamily: MONO, fontSize: 12, lineHeight: 1.9, color: "#A9A9AE" }}>
+              <div style={{ fontFamily: MONO, fontSize: 12, lineHeight: 1.9, color: palette.textOnNavy }}>
                 <div>{t.packLift}</div>
                 <div>{t.packScrub}</div>
               </div>
@@ -422,7 +434,7 @@ export function FactoryView({ view }: { view: DemoView }) {
                 }}
               >
                 {PACK.price}
-                <span style={{ fontSize: 13, color: "#8F8F94" }}> {t.perMount}</span>
+                <span style={{ fontSize: 13, color: palette.muted }}> {t.perMount}</span>
               </div>
               <button
                 type="button"
@@ -430,6 +442,8 @@ export function FactoryView({ view }: { view: DemoView }) {
                 onClick={actions.publish}
                 style={{
                   ...solidButton,
+                  background: palette.white,
+                  color: palette.navy,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -446,39 +460,25 @@ export function FactoryView({ view }: { view: DemoView }) {
               data-pack="placeholder"
               style={{
                 flex: "1 1 auto",
-                border: "1px dashed #2A2A2E",
+                border: `1px dashed ${palette.borderStrong}`,
                 borderRadius: 12,
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
                 justifyContent: "center",
                 gap: 10,
-                color: "#5F5F64",
+                color: palette.mutedLight,
                 minHeight: 240,
               }}
             >
-              <svg
-                width="28"
-                height="28"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M21 8l-9-5-9 5 9 5 9-5z" />
-                <path d="M3 8v8l9 5 9-5V8" />
-                <path d="M12 13v8" />
-              </svg>
-              <span style={{ fontSize: 13, color: "#8F8F94" }}>{t.packPlaceholder}</span>
+              <Brain />
+              <span style={{ fontSize: 13, color: palette.muted }}>{t.packPlaceholder}</span>
             </div>
           )}
         </section>
       </div>
 
-      <div
+      <div className="fv-results"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
@@ -490,13 +490,13 @@ export function FactoryView({ view }: { view: DemoView }) {
             opacity={results.distillOpacity}
             title={t.graphTitle}
             meta={t.graphMeta}
-            metaColor="#8F8F94"
+            metaColor={palette.muted}
           >
-            <div style={{ fontFamily: MONO, fontSize: 13, lineHeight: 2.1, color: "#A9A9AE" }}>
+            <div style={{ fontFamily: MONO, fontSize: 13, lineHeight: 2.1, color: palette.muted }}>
               {PACK.nodes.map((node, i) => (
                 <div key={node} style={{ paddingLeft: TREE_INDENT[i] }}>
                   {i > 0 && "└ "}
-                  <span style={{ color: "#EDEDED" }}>{`[[${node}]]`}</span>
+                  <span style={{ color: palette.navy }}>{`[[${node}]]`}</span>
                 </div>
               ))}
             </div>
@@ -506,16 +506,16 @@ export function FactoryView({ view }: { view: DemoView }) {
             opacity={results.scrubOpacity}
             title={t.scrubTitle}
             meta={t.scrubMeta}
-            metaColor="#3DDC97"
+            metaColor={palette.greenText}
           >
-            <div style={{ fontFamily: MONO, fontSize: 12.5, lineHeight: 2.1, color: "#A9A9AE" }}>
+            <div style={{ fontFamily: MONO, fontSize: 12.5, lineHeight: 2.1, color: palette.muted }}>
               {PACK.scrubbed.map((row) => (
                 <div key={row.after}>
-                  <span style={{ color: "#FF6B6B", textDecoration: "line-through" }}>
+                  <span style={{ color: palette.redText, textDecoration: "line-through" }}>
                     {row.before}
                   </span>
                   {" → "}
-                  <span style={{ color: "#EDEDED" }}>{row.after}</span>
+                  <span style={{ color: palette.navy }}>{row.after}</span>
                 </div>
               ))}
             </div>
@@ -524,8 +524,8 @@ export function FactoryView({ view }: { view: DemoView }) {
             card="eval"
             opacity={results.evalOpacity}
             title={t.evalTitle}
-            meta={PACK.eval.lift}
-            metaColor="#3DDC97"
+            meta={`${PACK.eval.without} → ${PACK.eval.with}`}
+            metaColor={palette.greenText}
             metaSize={13}
           >
             <div
@@ -547,11 +547,11 @@ export function FactoryView({ view }: { view: DemoView }) {
                   justifyContent: "flex-end",
                 }}
               >
-                <span style={{ fontFamily: MONO, fontSize: 13, color: "#FF6B6B" }}>
+                <span style={{ fontFamily: MONO, fontSize: 13, color: palette.redText }}>
                   {PACK.eval.without}
                 </span>
-                <div style={{ width: 48, height: 2, background: "#FF6B6B" }} />
-                <span style={{ fontSize: 12, color: "#8F8F94" }}>{t.without}</span>
+                <div style={{ width: 48, height: 2, background: palette.redText }} />
+                <span style={{ fontSize: 12, color: palette.muted }}>{t.without}</span>
               </div>
               <div
                 style={{
@@ -563,7 +563,7 @@ export function FactoryView({ view }: { view: DemoView }) {
                   justifyContent: "flex-end",
                 }}
               >
-                <span style={{ fontFamily: MONO, fontSize: 13, color: "#3DDC97" }}>
+                <span style={{ fontFamily: MONO, fontSize: 13, color: palette.greenText }}>
                   {results.evalWith}
                 </span>
                 <div
@@ -571,12 +571,12 @@ export function FactoryView({ view }: { view: DemoView }) {
                   style={{
                     width: 48,
                     height: results.evalBarHeight,
-                    background: "#3DDC97",
+                    background: palette.greenText,
                     borderRadius: "3px 3px 0 0",
                     transition: "height 1000ms cubic-bezier(.2,.8,.2,1)",
                   }}
                 />
-                <span style={{ fontSize: 12, color: "#8F8F94" }}>{t.with}</span>
+                <span style={{ fontSize: 12, color: palette.muted }}>{t.with}</span>
               </div>
             </div>
           </ResultCard>

@@ -38,7 +38,7 @@ describe("gates", () => {
   it("shows dash, running label, or the stat value", () => {
     expect(gateViews(at(0), t).map((g) => g.stat)).toEqual(["—", "—", "—", "—"]);
     expect(gateViews(at(2), t).map((g) => g.stat)).toEqual(["3件保持", t.running, "—", "—"]);
-    expect(gateViews(at(5), t).map((g) => g.stat)).toEqual(["3件保持", "3ノード", "3件除去", "+100%"]);
+    expect(gateViews(at(5), t).map((g) => g.stat)).toEqual(["3件保持", "3ノード", "3件除去", "合格"]);
   });
 
   it("fills {n} with the kept count", () => {
@@ -52,14 +52,14 @@ describe("gates", () => {
       gateViews(state, t)
         .filter((g) => g.hasLine)
         .map((g) => g.lineColor);
-    expect(lines(at(0))).toEqual(Array(3).fill("#2A2A2E"));
-    expect(lines(at(2))).toEqual(["#3DDC97", "#2A2A2E", "#2A2A2E"]);
+    expect(lines(at(0))).toEqual(Array(3).fill("#DCE5F0"));
+    expect(lines(at(2))).toEqual(["#16A36A", "#DCE5F0", "#DCE5F0"]);
     expect(gateViews(at(1), t).map((g) => g.hasLine)).toEqual([false, true, true, true]);
   });
 
   it("colors circles by status", () => {
     const [passed, running, idle] = gateViews(at(2), t).map((g) => g.circle.border);
-    expect([passed, running, idle]).toEqual(["#2E5A45", "#3A3A40", "#2A2A2E"]);
+    expect([passed, running, idle]).toEqual(["#16A36A", "#1E5AA8", "#DCE5F0"]);
   });
 });
 
@@ -68,9 +68,9 @@ describe("chips", () => {
     const chips = chipViews(at(0));
     expect(chips).toHaveLength(8);
     expect(chips.filter((c) => c.keep).map((c) => c.id)).toEqual([
-      "nixos-stdenv",
-      "pkg-config",
-      "openssl-dev-output",
+      "stripe-idempotency",
+      "webhook-dedupe",
+      "payment-retries",
     ]);
     expect(chips[0]).toMatchObject({
       borderStyle: "solid",
@@ -111,7 +111,7 @@ describe("result cards", () => {
   });
 
   it("grows the bar and fills the score only when finished", () => {
-    expect(resultView(4, "3/3")).toMatchObject({ evalWith: "…", evalBarHeight: 2 });
+    expect(resultView(4, "3/3")).toMatchObject({ evalWith: "…", evalBarHeight: 3 });
     expect(resultView(5, "3/3")).toMatchObject({ evalWith: "3/3", evalBarHeight: 88 });
   });
 });
