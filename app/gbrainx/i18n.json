@@ -59,6 +59,7 @@
     "source": "出典",
     "confidence": "確信度",
     "useAs": "{field}に使う",
+    "suggestions": "候補（{n} 件）",
     "searchTerms": "検索語（改行区切り）",
     "fields": {
       "symptom": "症状",
@@ -207,6 +208,7 @@
     "source": "Source",
     "confidence": "Confidence",
     "useAs": "Use as {field}",
+    "suggestions": "Suggestions ({n})",
     "searchTerms": "Search terms (one per line)",
     "fields": {
       "symptom": "Symptom",

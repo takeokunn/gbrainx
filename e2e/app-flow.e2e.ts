@@ -27,6 +27,10 @@ test("a page without a symptom heading offers a cited candidate for author revie
     await expect(cause).toHaveValue("");
     const causeCandidates = page.getByTestId("distill-fallback-cause");
     await expect(causeCandidates).toContainText("payments#1");
+    // Only the symptom suggestions start open; the other fields fold theirs away.
+    await expect(candidates).toHaveJSProperty("open", true);
+    await expect(causeCandidates).toHaveJSProperty("open", false);
+    await causeCandidates.locator("summary").click();
     await causeCandidates.getByRole("button", { name: "原因に使う" }).first().click();
     await expect(cause).toHaveValue("A charge is repeated on retry.");
     for (const field of ["fix", "avoid", "verify"]) {
