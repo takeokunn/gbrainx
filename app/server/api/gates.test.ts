@@ -8,12 +8,12 @@ import { createApi } from "./handler";
 const pages = () => demoMemoryPages.map((page) => ({ ...page }));
 const markdown = (claim: string) => [
   `## 症状\n[[pkg-config]] ${claim} [c1]`,
-  "## 原因\nCause. [c1]",
-  "## 修正\nFix. [c1]",
+  "## 原因\n[[openssl-dev-output]] Cause. [c1]",
+  "## 修正\n[[nixos-stdenv]] Fix. [c1]",
   "## アンチパターン\nAvoid this. [c1]",
 ].join("\n\n");
 const distilled = (claim = "fails.") => JSON.stringify({
-  markdown: markdown(claim), nodes: ["pkg-config"], citations: [{ id: "c1", source: "pkg-config" }],
+  markdown: markdown(claim), nodes: ["pkg-config", "openssl-dev-output", "nixos-stdenv"], citations: [{ id: "c1", source: "pkg-config" }],
 });
 
 function fakeLlm(distillResponse: string | Error = distilled()): LlmClient {
@@ -67,7 +67,7 @@ describe("compile gates", () => {
 
   it("uses the kept pages, strips secrets, and retains the report and live sources", async () => {
     const input = pages();
-    input.find((page) => page.id === "nixos-stdenv")!.keep = false;
+    input.find((page) => page.id === "acme-edge-server")!.keep = true;
     const complete = vi.fn(fakeLlm(distilled(`contains ${DEMO_AWS_KEY}.`)).complete);
     const sources: string[] = [];
     const pack = await createGates({ llm: { complete } }).run(input, {}, (_gate, source) => sources.push(source));
@@ -77,7 +77,7 @@ describe("compile gates", () => {
     expect(pack.markdown).not.toContain(DEMO_AWS_KEY);
     expect(pack.markdown).toContain("[REDACTED_AWS_KEY]");
     expect(pack.scrub).toContainEqual({ kind: "AWS_KEY", count: 1 });
-    expect(pack.nodes).toEqual(["pkg-config"]);
+    expect(pack.nodes).toEqual(["pkg-config", "openssl-dev-output", "nixos-stdenv"]);
     expect(pack.eval).toMatchObject({ passedWithout: 0, passedWith: 3, lift: 1 });
     expect(sources).toEqual(["live", "live", "live", "mock"]);
   });
@@ -204,7 +204,7 @@ describe("compile gates", () => {
         expect(published.status).toBe(200);
         expect(body).not.toContain(DEMO_AWS_KEY);
         expect(body).not.toContain(apiKey);
-        expect(JSON.parse(body).pack).toMatchObject({ markdown: event.pack.markdown, nodes: ["pkg-config"], scrub: [{ kind: "AWS_KEY", count: 1 }], eval: event.pack.eval });
+        expect(JSON.parse(body).pack).toMatchObject({ markdown: event.pack.markdown, nodes: ["pkg-config", "openssl-dev-output", "nixos-stdenv"], scrub: [{ kind: "AWS_KEY", count: 1 }], eval: event.pack.eval });
       }
     }
   });

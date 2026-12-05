@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FACTORY_TIMELINE_MS, MEMORY_PAGES } from "../../demo/model";
-import { createApi } from "./handler";
+import { createApi, MemoryStore } from "./handler";
 import type { MemoryPage } from "../types";
 
 const packId = "nixos-native-clib-linking";
@@ -55,6 +55,12 @@ describe("Exchange API", () => {
     expect(first).toMatchObject({ balanceUsd: 9.5 });
     expect(typeof first.transactionId).toBe("string");
     expect(again).toMatchObject({ transactionId: first.transactionId, balanceUsd: 9.5 });
+    expect((await request(`/packs/${packId}/mount?sessionId=other`)).status).toBe(402);
+    const events = (await request("/sessions/one/events")).body!.getReader();
+    const firstEvent = new TextDecoder().decode((await events.read()).value);
+    expect(firstEvent.endsWith("\n\n")).toBe(true);
+    expect(JSON.parse(firstEvent.slice(5))).toMatchObject({ type: "buy" });
+    await events.cancel();
     const mounted = await request(`/packs/${packId}/mount?sessionId=one`);
     expect(mounted.status).toBe(200);
     const body = await mounted.json() as { markdown: string; tokens: number };
@@ -62,6 +68,63 @@ describe("Exchange API", () => {
     expect(body.tokens).toBeGreaterThan(0);
     expect((await request("/demo/reset", "POST", {})).status).toBe(200);
     expect((await request(`/packs/${packId}/mount?sessionId=one`)).status).toBe(402);
+  });
+
+  it("does not record repeat purchases and returns payment failures", async () => {
+    const store = new MemoryStore();
+    const api = createApi({ store });
+    const buy = (sessionId: string) => api(new Request(`https://example.test/api/packs/${packId}/buy`, { method: "POST", body: JSON.stringify({ sessionId }) }));
+    expect((await buy("one")).status).toBe(200);
+    expect((await buy("one")).status).toBe(200);
+    expect(store.sessions.get("one")?.filter((event) => event.type === "buy")).toHaveLength(1);
+    const pack = store.packs.get(packId)!;
+    store.packs.set("expensive", { ...pack, id: "expensive", priceUsd: 1.01 });
+    const failed = await api(new Request("https://example.test/api/packs/expensive/buy", { method: "POST", body: JSON.stringify({ sessionId: "one" }) }));
+    expect(failed.status).toBe(402);
+    expect(await failed.json()).toHaveProperty("error");
+    expect(store.sessions.get("one")?.filter((event) => event.type === "buy")).toHaveLength(1);
+  });
+
+  it("limits request bytes and validates page class types", async () => {
+    const request = client();
+    const response = await request("/memory", "POST", { sessionDiff: "x".repeat(1024 * 1024) });
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({ error: "payload_too_large" });
+    const valid = { id: "page", title: "title", markdown: "text", keep: true };
+    expect((await request("/memory", "POST", { pages: [{ ...valid, class: ["expertise"] }] })).status).toBe(400);
+    expect((await request("/memory", "POST", { pages: [{ ...valid, class: "expertise" }] })).status).toBe(200);
+  });
+
+  it("accepts exactly 1 MiB and rejects a longer body without Content-Length", async () => {
+    const api = createApi();
+    const send = (body: string) => api(new Request("https://example.test/api/memory", { method: "POST", body }));
+    const boundary = "{}" + " ".repeat(1024 * 1024 - 2);
+    expect((await send(boundary)).status).toBe(200);
+    const oversized = await send(boundary + " ");
+    expect(oversized.status).toBe(413);
+    expect(await oversized.json()).toEqual({ error: "payload_too_large" });
+  });
+
+  it("evicts the oldest sessions and jobs", async () => {
+    const store = new MemoryStore();
+    const api = createApi({ store, gates: { run: async () => store.packs.get(packId)! } });
+    for (let n = 0; n <= 200; n++) {
+      const response = await api(new Request(`https://example.test/api/sessions/s${n}/events`, { method: "POST", body: JSON.stringify({ type: "loop", at: "now" }) }));
+      expect(response.status).toBe(200);
+    }
+    expect(store.sessions.size).toBe(200);
+    expect(store.sessions.has("s0")).toBe(false);
+    expect(store.sessions.has("s1")).toBe(true);
+    expect(store.sessions.has("s200")).toBe(true);
+    let first = "";
+    for (let n = 0; n <= 100; n++) {
+      const response = await api(new Request("https://example.test/api/packs/compile", { method: "POST" }));
+      const { jobId } = await response.json() as { jobId: string };
+      if (n === 0) first = jobId;
+    }
+    expect(store.jobs.size).toBe(100);
+    expect(store.jobs.has(first)).toBe(false);
+    expect((await api(new Request(`https://example.test/api/jobs/${first}/events`))).status).toBe(404);
   });
 
   it("streams job progress and session events as SSE", async () => {

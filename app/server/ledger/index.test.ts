@@ -32,6 +32,35 @@ describe("ledger", () => {
     expect(book.wallet("agent-demo")?.balanceUsd).toBe(10);
   });
 
+  it("allows a purchase exactly at the per-purchase limit", () => {
+    const book = ledger();
+    const result = book.buy({ packId: "pack", sessionId: "session", priceUsd: 1 });
+    expect(result).toMatchObject({ ok: true, balanceUsd: 9, alreadyPurchased: false, transaction: { amountUsd: 1 } });
+    expect(book.transactions()).toHaveLength(1);
+  });
+
+  it("allows a purchase equal to the remaining balance", () => {
+    const book = new Ledger(new MemoryLedgerStore([
+      { id: "agent-demo", balanceUsd: 0.5 },
+      { id: "creator-demo", balanceUsd: 0 },
+      { id: "platform", balanceUsd: 0 },
+    ]));
+    expect(book.buy({ packId: "pack", sessionId: "session" })).toMatchObject({ ok: true, balanceUsd: 0, alreadyPurchased: false });
+    expect(book.wallet("agent-demo")?.balanceUsd).toBe(0);
+    expect(book.transactions()).toHaveLength(1);
+  });
+
+  it("records a free purchase without changing balances and does not record it twice", () => {
+    const book = ledger();
+    const first = book.buy({ packId: "free", sessionId: "session", priceUsd: 0 });
+    const second = book.buy({ packId: "free", sessionId: "session", priceUsd: 0 });
+    expect(first).toMatchObject({ ok: true, balanceUsd: 10, alreadyPurchased: false, transaction: { amountUsd: 0, creatorUsd: 0, platformUsd: 0 } });
+    expect(second).toMatchObject({ ok: true, balanceUsd: 10, alreadyPurchased: true });
+    expect(book.transactions()).toHaveLength(1);
+    expect(book.wallet("creator-demo")?.balanceUsd).toBe(0);
+    expect(book.wallet("platform")?.balanceUsd).toBe(0);
+  });
+
   it("allows exactly the session limit and rejects the next pack", () => {
     const book = ledger();
     for (let i = 0; i < 6; i++) {

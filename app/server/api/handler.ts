@@ -6,6 +6,9 @@ import { MAX_SESSION_EVENTS, readSessionEvent, validSessionId } from "./session-
 import { createGates } from "./gates";
 
 type GateSource = "live" | "mock" | undefined;
+const MAX_BODY_BYTES = 1024 * 1024;
+const MAX_SESSIONS = 200;
+const MAX_JOBS = 100;
 interface Job { id: string; result: Promise<GBrainPack>; progress: Promise<GateSource>[] }
 export interface Store {
   pages: Map<string, MemoryPage>;
@@ -40,7 +43,27 @@ export interface GateRunner { run(pages: MemoryPage[], env?: unknown, onGate?: (
 function jsonError(error: string, status: number) { return Response.json({ error }, { status }); }
 function object(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null && !Array.isArray(value); }
 function page(value: unknown): value is MemoryPage {
-  return object(value) && typeof value.id === "string" && value.id.length > 0 && typeof value.title === "string" && typeof value.markdown === "string" && typeof value.keep === "boolean" && ["expertise", "project", "personal", "pii", "secret"].includes(String(value.class));
+  return object(value) && typeof value.id === "string" && value.id.length > 0 && typeof value.title === "string" && typeof value.markdown === "string" && typeof value.keep === "boolean" && typeof value.class === "string" && ["expertise", "project", "personal", "pii", "secret"].includes(value.class);
+}
+async function limitedRequest(request: Request): Promise<Request | null> {
+  const length = request.headers.get("content-length");
+  if (length !== null && /^\d+$/.test(length) && Number(length) > MAX_BODY_BYTES) return null;
+  if (!request.body) return request;
+  const reader = request.body.getReader(), chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      size += chunk.value.byteLength;
+      if (size > MAX_BODY_BYTES) { void reader.cancel(); return null; }
+      chunks.push(chunk.value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new Request(request, { body: bytes });
 }
 async function body(request: Request): Promise<Record<string, unknown> | null> {
   try { const value: unknown = await request.json(); return object(value) ? value : null; } catch { return null; }
@@ -66,15 +89,27 @@ export function createApi(options: { store?: Store; gates?: GateRunner; ledger?:
   const listeners = new Map<string, Set<(event: SessionEvent) => void>>();
   const sequences = new Map<string, number>();
   const record = (sessionId: string, event: SessionEvent) => {
-    const events = store.sessions.get(sessionId) ?? []; events.push(event); store.sessions.set(sessionId, events);
+    const events = store.sessions.get(sessionId) ?? [];
+    if (!store.sessions.has(sessionId) && store.sessions.size >= MAX_SESSIONS) {
+      const oldest = store.sessions.keys().next().value!;
+      store.sessions.delete(oldest); sequences.delete(oldest);
+    }
+    events.push(event); store.sessions.set(sessionId, events);
     if (events.length > MAX_SESSION_EVENTS) events.splice(0, events.length - MAX_SESSION_EVENTS);
     const seq = (sequences.get(sessionId) ?? 0) + 1; sequences.set(sessionId, seq);
-    for (const listener of listeners.get(sessionId) ?? []) listener(event);
+    const subscribers = listeners.get(sessionId);
+    for (const listener of subscribers ?? []) {
+      try { listener(event); } catch { subscribers?.delete(listener); }
+    }
+    if (subscribers && !subscribers.size) listeners.delete(sessionId);
     return seq;
   };
   return async function api(request: Request, env?: unknown): Promise<Response> {
     const url = new URL(request.url), path = url.pathname.replace(/^\/api(?=\/|$)/, ""), method = request.method;
     if (method === "POST" && path === "/demo/reset") { store.reset(); ledger.reset(); sequences.clear(); sessionDiff = undefined; return Response.json({ ok: true }); }
+    const limited = await limitedRequest(request);
+    if (!limited) return jsonError("payload_too_large", 413);
+    request = limited;
     if (method === "POST" && path === "/memory") {
       const data = await body(request);
       if (!data || (data.pages !== undefined && (!Array.isArray(data.pages) || !data.pages.every(page))) || (data.sessionDiff !== undefined && typeof data.sessionDiff !== "string")) return jsonError("invalid_request", 400);
@@ -98,6 +133,7 @@ export function createApi(options: { store?: Store; gates?: GateRunner; ledger?:
       const result = Promise.resolve().then(() => gates.run(pages, env, (gate, source) => resolve[gate - 1]?.(source), diff));
       void result.then(() => resolve.forEach((done) => done(undefined)), (error) => reject.forEach((fail) => fail(error)));
       const job: Job = { id, result, progress };
+      if (store.jobs.size >= MAX_JOBS) store.jobs.delete(store.jobs.keys().next().value!);
       store.jobs.set(id, job);
       void job.result.then((pack) => { if (store.jobs.get(id) === job) store.packs.set(pack.id, pack); }, () => {});
       return Response.json({ jobId: id }, { status: 202 });

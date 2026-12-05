@@ -25,8 +25,16 @@ describe("classifyPages", () => {
 		JSON.stringify(demoMemoryPages.map(({ class: cls }) => ({ id: "nixos-stdenv", class: cls }))),
 		JSON.stringify(demoMemoryPages.map(({ id, class: cls }) => ({ id, class: cls, keep: true }))),
 	])("falls back on an invalid response %#", async (response) => {
-		const result = await classifyPages(demoMemoryPages, fake(response));
+		const input = demoMemoryPages.map((page) => ({ ...page, class: "secret" as const, keep: false }));
+		const result = await classifyPages(input, fake(response));
 		expect(result).toEqual({ pages: demoMemoryPages, source: "mock" });
+		expect(result.pages).not.toBe(demoMemoryPages);
+		expect(result.pages[0]).not.toBe(demoMemoryPages[0]);
+	});
+
+	it("accepts fenced classifications", async () => {
+		const result = await classifyPages(demoMemoryPages, fake(` \n\`\`\`json\n${valid}\n\`\`\` `));
+		expect(result).toEqual({ pages: demoMemoryPages, source: "live" });
 	});
 
 	it("falls back when the client rejects and conservatively prunes unknown pages", async () => {

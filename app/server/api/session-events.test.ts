@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { SessionEvent } from "../types";
 import { createApi, MemoryStore } from "./handler";
 
@@ -66,10 +66,36 @@ describe("session event ingestion", () => {
   it("rejects malformed JSON, oversized bodies, and invalid session IDs", async () => {
     const { request, post, store } = client();
     expect((await request("/sessions/one/events", "POST", "{" )).status).toBe(400);
-    expect((await post({ ...attempt, message: "x".repeat(1024 * 1024) })).status).toBe(400);
+    expect((await post({ ...attempt, message: "x".repeat(1024 * 1024) })).status).toBe(413);
     expect((await post(attempt, "%20")).status).toBe(400);
     expect((await post(attempt, "x".repeat(1024))).status).toBe(400);
     expect(store.sessions.size).toBe(0);
+  });
+
+  it("removes the listener after cancellation", async () => {
+    const { request, post } = client();
+    const enqueue = vi.spyOn(ReadableStreamDefaultController.prototype, "enqueue");
+    try {
+      const reader = (await request("/sessions/one/events")).body!.getReader();
+      await reader.cancel();
+      enqueue.mockClear();
+      expect((await post(attempt)).status).toBe(200);
+      expect(enqueue).not.toHaveBeenCalled();
+    } finally { enqueue.mockRestore(); }
+  });
+
+  it("removes a failing listener without failing the recorded purchase", async () => {
+    const { request, store } = client();
+    const reader = (await request("/sessions/one/events")).body!.getReader();
+    const enqueue = vi.spyOn(ReadableStreamDefaultController.prototype, "enqueue").mockImplementation(() => { throw new Error("closed"); });
+    try {
+      const purchase = await request("/packs/nixos-native-clib-linking/buy", "POST", JSON.stringify({ sessionId: "one" }));
+      expect(purchase.status).toBe(200);
+      expect(store.sessions.get("one")).toHaveLength(1);
+      expect(enqueue).toHaveBeenCalledTimes(1);
+      expect((await request("/packs/nixos-native-clib-linking/mount?sessionId=one")).status).toBe(200);
+      expect(enqueue).toHaveBeenCalledTimes(1);
+    } finally { enqueue.mockRestore(); await reader.cancel(); }
   });
 
   it("replays existing events before immediately delivering a new event", async () => {

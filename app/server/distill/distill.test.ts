@@ -24,11 +24,22 @@ describe("distill", () => {
     expect(hasCitationsForEveryClaim(result.markdown, result.citations)).toBe(true);
   });
 
+  it.each(["json", "", "JSON"])("accepts a fenced JSON response with tag %s", async (tag) => {
+    const response = `  \n\`\`\`${tag}\n${JSON.stringify(valid)}\n\`\`\`\n `;
+    expect(await distill(pages, "", fake(response))).toEqual({ ...valid, source: "live" });
+  });
+
   it.each([
     ["invalid JSON", "{"],
+    ["unclosed fence", `\`\`\`json\n${JSON.stringify(valid)}`],
     ["missing citation", JSON.stringify({ ...valid, markdown: valid.markdown.replace(" [pkg-config]", "") })],
-    ["unknown source", JSON.stringify({ ...valid, citations: [{ id: "pkg-config", source: "unknown" }] })],
+    ["unknown source", JSON.stringify({ ...valid, citations: valid.citations.map((citation, index) => index === 0 ? { ...citation, source: "unknown" } : citation) })],
     ["unknown reference", JSON.stringify({ ...valid, markdown: valid.markdown.replace("[pkg-config]", "[unknown]") })],
+    ["heading order", JSON.stringify({ ...valid, markdown: valid.markdown.replace("## 症状", "## 原因") })],
+    ["empty section", JSON.stringify({ ...valid, markdown: valid.markdown.replace("[[pkg-config]] is missing. [pkg-config]", "") })],
+    ["duplicate node", JSON.stringify({ ...valid, nodes: [valid.nodes[0], valid.nodes[0], valid.nodes[2]] })],
+    ["too few nodes", JSON.stringify({ ...valid, nodes: valid.nodes.slice(0, 2) })],
+    ["unknown node", JSON.stringify({ ...valid, nodes: ["unknown", ...valid.nodes.slice(1)], markdown: valid.markdown.replace("[[pkg-config]]", "[[unknown]]") })],
   ])("uses the fixed mock for %s", async (_reason, response) => {
     const result = await distill(pages, "", fake(response));
     expect(result.source).toBe("mock");

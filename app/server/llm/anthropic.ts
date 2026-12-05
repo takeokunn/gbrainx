@@ -3,6 +3,12 @@ import type { LiveEnv, LlmClient } from "../types";
 const MODEL = "claude-sonnet-5-5";
 const TIMEOUT_MS = 15_000;
 
+export function parseJsonResponse(text: string): unknown {
+  const trimmed = text.trim();
+  const fenced = /^```(?:[a-zA-Z0-9_+-]+)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/.exec(trimmed);
+  return JSON.parse(fenced ? fenced[1] : trimmed);
+}
+
 export function createAnthropicClient(env: LiveEnv, fetchImpl: typeof fetch = fetch): LlmClient {
   return {
     async complete({ system, user, maxTokens = 4096 }) {
