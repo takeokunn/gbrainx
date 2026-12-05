@@ -1,6 +1,6 @@
 # Files kept in the submission snapshot, the single commit that replaces the history before the
 # repository goes public. Only tracked files are read, and anything not listed is dropped (fail
-# closed). Secret values are caught by gitleaks in scan.sh, not by this list.
+# closed). Secret values are caught by gitleaks in ./ops publish scan, not by this list.
 # include <prefix>    copy every tracked file whose path starts with <prefix>
 # exclude <pattern>   drop a matching path even when included (bash case pattern, * matches /)
 # map <src> <dest>    copy one tracked file to another path in the snapshot
@@ -31,7 +31,6 @@ include .claude/settings.json
 include .claude/hooks/
 include .claude/agents/
 include .claude/commands/
-include .claude/skills/factory-core/
 include .claude/skills/factory-loop/
 include .claude/skills/cloudflare-deploy/
 exclude .claude/agents/judge.md

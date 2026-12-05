@@ -1,21 +1,20 @@
 # 工場の計画
 
-lead だけが書く。書き方は `.claude/skills/factory-loop/SKILL.md` の「記録」に従う。
+オーケストレーターだけが書く。1 行が 1 課題。手順は `.claude/skills/factory-loop/SKILL.md`。
 
 ## Queue
 
-| id | 対象 | 仮説 | 触るパス | 証拠の種類 | 状態 |
+- 状態は `todo`、`doing`、`shipped`、`reverted`、`held` のどれか。
+- 範囲は書いてよいパスの glob。空なら配らずに `Held` に移す。
+- 共有は共有ファイルを触る課題なら `yes`（オーケストレーターが自分で ship する）。
+
+| id | 対象（仕様の節、落ちたシナリオ、指摘） | 範囲 | 共有 | レーン | 状態 |
 | --- | --- | --- | --- | --- | --- |
 
 ## Runs
 
-| 時刻 | id | adopt.sh の判定 | 合格数 | verifier | 備考 |
+| 時刻 | id | ship の commit | verdict | 合格数 | 備考 |
 | --- | --- | --- | --- | --- | --- |
-
-## Assumptions
-
-| 時刻 | 前提 | 根拠 | 確かめる方法 |
-| --- | --- | --- | --- |
 
 ## Held
 

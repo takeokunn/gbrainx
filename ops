@@ -10,13 +10,39 @@ app_rel=.
 app="$root"
 app_paths=(app public workers package.json pnpm-lock.yaml pnpm-workspace.yaml .node-version react-router.config.ts vite.config.ts vitest.config.ts tsconfig.json tsconfig.cloudflare.json tsconfig.node.json worker-configuration.d.ts wrangler.json)
 profile="$root/factory/profile.json"
-work="$root/.work/publish"
+# Lanes are jj workspaces at <home>/.work/lane-<n>. The log, state.json and the locks they share live in
+# the orchestrator's checkout (home), so every lane reads and writes the same ones.
+home="${FACTORY_HOME:-${root%%/.work/*}}"
+work="$home/.work/publish"
 tree="$work/tree"
 
 usage() { echo "usage: ./ops $*" >&2; exit 2; }
 log_event() { # stage status detail; the demo replays factory/log.jsonl
   jq -cn --arg ts "$(date -u +%FT%TZ)" --arg stage "$1" --arg status "$2" --arg detail "${3:-}" \
-    '{ts: $ts, stage: $stage, status: $status, detail: $detail}' >>"$root/factory/log.jsonl" 2>/dev/null || true
+    '{ts: $ts, stage: $stage, status: $status, detail: $detail}' >>"$home/factory/log.jsonl" 2>/dev/null || true
+}
+# Waits until <home>/.work/<name>.lock is ours (mkdir is atomic). A lock whose holder process is gone is
+# taken over. Sets lock_waited to the seconds waited; returns 1 after LOCK_WAIT seconds (default 900).
+# Call it directly, not in $(...): the holder recorded is this ./ops process.
+lock_take() {
+  local dir="$home/.work/$1.lock" holder
+  lock_waited=0
+  mkdir -p "$home/.work"
+  until mkdir "$dir" 2>/dev/null; do
+    holder="$(cat "$dir/pid" 2>/dev/null || true)"
+    if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then rm -rf "$dir"; continue; fi
+    [ "$lock_waited" -lt "${LOCK_WAIT:-900}" ] || return 1
+    sleep 5; lock_waited=$((lock_waited + 5))
+  done
+  echo "$$" >"$dir/pid"
+}
+lock_drop() { rm -rf "$home/.work/$1.lock"; }
+# Two jj git fetch runs at once fail with "Failed to update refs", so every fetch here takes a lock.
+fetch_main() {
+  lock_take fetch || { echo "FAIL fetch: another jj git fetch held the lock for ${LOCK_WAIT:-900}s"; return 1; }
+  jj --quiet git fetch --remote origin --branch main; local rc=$?
+  lock_drop fetch
+  return "$rc"
 }
 # Patterns from publish/denylist.example and publish/denylist.local into $1. Returns 1 when the local list
 # (names that cannot be committed) is missing or empty.
@@ -35,6 +61,8 @@ cmd_help() {
 ./ops ship [-m <msg> <paths>]    the only push path: rebase, gitleaks, denylist, CI checks, push, wait for deploy, smoke
                                  SHIP=0 runs every check and stops before the push; SHIP_WAIT=0 skips the deploy wait
 ./ops verify <app-dir> <label>   unit tests and hidden scenarios; prints a JSON verdict (adopt/keep/revert/error)
+./ops lane <n>                   create or reset the lane workspace .work/lane-<n> on main@origin, install dependencies
+./ops lanes                      how many lanes to run now, from conflicts, failures, GitHub, Claude and CPU headroom
 ./ops loop                       headless plan, build and verify rounds with claude -p, then ship (MAX_ROUNDS, BUDGET_USD)
 ./ops smoke [<url>]              HTTP status and denylist check of a URL (default deploy.dev_url)
 ./ops rollback [<version-id>]    put the previous dev Worker version back live, then smoke (asks a human)
@@ -107,7 +135,7 @@ cmd_log() {
 #   error  no scenario ran
 cmd_verify() (
   [ $# -eq 2 ] || usage "verify <app-dir> <label>"
-  dir="$1"; label="$2"; state="$root/factory/state.json"
+  dir="$1"; label="$2"; state="$home/factory/state.json"
   unit=pass; failures=""
   (cd "$dir" && pnpm test) >/dev/null 2>&1 || { unit=fail; failures="unit tests failed (run pnpm test in $dir)"; }
   total=0; passed=0
@@ -116,6 +144,9 @@ cmd_verify() (
     total=$((total + 1))
     if out="$(bash "$s" "$dir" 2>&1)"; then passed=$((passed + 1)); else failures+=$'\n'"scenario $(basename "$s") failed: $out"; fi
   done
+  # Lanes verify at the same time; the read, compare and write of best_pass happen under one lock.
+  lock_take state || { echo "FAIL verify: factory/state.json stayed locked for ${LOCK_WAIT:-900}s"; exit 1; }
+  trap 'lock_drop state' EXIT
   best="$(jq -r '.best_pass // -1' "$state")"
   if [ "$total" = 0 ]; then verdict=error
   elif [ "$unit" = fail ] || [ "$passed" -lt "$best" ]; then verdict=revert
@@ -175,8 +206,13 @@ cmd_ship() (
     msg="$2"; shift 2
     jj --quiet commit --no-pager -m "$msg" "$@"
   fi
+  # One lane at a time from fetch to push, so each ship rebases onto the commit the previous one pushed and
+  # runs the checks on the tree that is pushed. The deploy wait below runs outside the lock.
+  lock_take ship || fail "another ship held the lock for ${LOCK_WAIT:-900}s; see $home/.work/ship.lock/pid"
+  trap 'lock_drop ship' EXIT
+  [ "$lock_waited" = 0 ] || log_event ship wait "${lock_waited}s ${here#"$home"/}"
   rebase_onto_main() {
-    jj --quiet git fetch --remote origin --branch main
+    fetch_main
     # After ./ops publish push replaced the history, rebasing an old workspace would push every old commit
     # (research notes included) on top of the snapshot.
     if [ "$(jj log --no-pager --no-graph -r 'fork_point(@ | main@origin)' -T 'commit_id')" = "$(jj log --no-pager --no-graph -r 'root()' -T 'commit_id')" ]; then
@@ -210,8 +246,8 @@ cmd_ship() (
   if [ -n "$(jj diff --no-pager --name-only --from main@origin --to @- "${app_paths[@]}")" ]; then
     # The ci job of .github/workflows/deploy.yml runs the same four; a commit that fails one is never deployed.
     [ -d "$app_rel/node_modules" ] || (cd "$app_rel" && pnpm install --frozen-lockfile >/dev/null)
-    (cd "$app_rel" && pnpm run typecheck >/dev/null && pnpm run lint >/dev/null && pnpm run test >/dev/null &&
-      CLOUDFLARE_ENV=dev pnpm run build >/dev/null) ||
+    (cd "$app_rel" && pnpm --silent run typecheck >/dev/null && pnpm --silent run lint >/dev/null &&
+      pnpm --silent run test >/dev/null && CLOUDFLARE_ENV=dev pnpm --silent run build >/dev/null) ||
       fail "typecheck, lint, test or build failed; nothing was pushed. Run them in $app_rel/ to see the error."
     app_changed=1
   else
@@ -237,19 +273,21 @@ cmd_ship() (
     jj git push --remote origin -b main >/dev/null 2>&1 || fail "push rejected twice; run ./ops ship again"
   fi
   sha="$(jj log --no-pager --no-graph -r @- -T 'commit_id')"
+  lock_drop ship; trap - EXIT
   log_event ship ok "$sha"
   echo "pushed $sha to main"
 
   if [ "$app_changed" = 0 ] || [ "${SHIP_WAIT:-1}" = 0 ]; then echo "ok ship: pushed $sha (no deploy wait)"; exit 0; fi
+  # Every lane shares one GitHub REST quota (5000 calls an hour per user), so poll slowly: about 20 calls a ship.
   repo="$(jq -r '.repo' publish/config.json)"
   run_id=""
-  for _ in $(seq 1 30); do
+  for _ in $(seq 1 12); do
     run_id="$(gh run list -R "$repo" --workflow deploy.yml --commit "$sha" --json databaseId -q '.[0].databaseId' 2>/dev/null || true)"
     [ -n "$run_id" ] && break
-    sleep 2
+    sleep 5
   done
   [ -n "$run_id" ] || fail "no 'CI and Deploy' run appeared for $sha; check: gh run list -R $repo --workflow deploy.yml"
-  gh run watch -R "$repo" "$run_id" >/dev/null 2>&1 || true
+  gh run watch -R "$repo" -i 20 "$run_id" >/dev/null 2>&1 || true
   conclusion="$(gh run view -R "$repo" "$run_id" --json conclusion -q .conclusion)"
   case "$conclusion" in
     success) ;;
@@ -265,6 +303,73 @@ cmd_ship() (
   "$here/ops" smoke "$url" || fail "smoke test failed on $url (reason above). If the app is broken, restore the previous version: ./ops rollback"
   log_event ship deployed "$sha"
   echo "ok ship: $url is serving $sha"
+)
+
+# A lane is a long-lived jj workspace at <home>/.work/lane-<n>, reused issue after issue so its node_modules
+# and the directory's Claude Code trust carry over (project allow rules stay off in an untrusted directory).
+cmd_lane() (
+  set -e
+  { [ $# -eq 1 ] && [[ "$1" =~ ^[1-9]$ ]]; } || usage "lane <1-9>"
+  name="lane-$1"; dir="$home/.work/$name"
+  fail() { echo "FAIL lane: $1"; exit 1; }
+  cd "$home"
+  fetch_main
+  if [ -d "$dir/.jj" ]; then
+    cd "$dir"
+    unshipped="$(jj log --no-pager --no-graph -r '(main@origin..@) ~ empty()' -T 'change_id.short() ++ " "')"
+    [ -z "$unshipped" ] || [ "${LANE_DISCARD:-0}" = 1 ] ||
+      fail "$name has changes not on origin/main ($unshipped); ship them, or rerun with LANE_DISCARD=1 to start over without them"
+    jj --quiet new --no-pager main@origin
+  else
+    if jj workspace list --no-pager -T 'name ++ "\n"' | grep -qx "$name"; then jj --quiet workspace forget "$name"; fi
+    jj --quiet workspace add --no-pager --name "$name" --sparse-patterns full -r main@origin "$dir"
+    cd "$dir"
+  fi
+  # pnpm links packages from its shared store, so a reinstall costs seconds; skip it while the lockfile is unchanged.
+  want="$(shasum -a 256 "$app_rel/pnpm-lock.yaml" | cut -d' ' -f1)"
+  stamp="$app_rel/node_modules/.lane-lockfile"
+  if [ "$(cat "$stamp" 2>/dev/null || true)" != "$want" ]; then
+    (cd "$app_rel" && pnpm install --frozen-lockfile >/dev/null 2>&1) || fail "pnpm install --frozen-lockfile failed in .work/$name/$app_rel"
+    echo "$want" >"$stamp"
+  fi
+  echo "ok lane: .work/$name is on $(jj log --no-pager --no-graph -r @- -T 'commit_id.short()') (main@origin) with dependencies installed"
+)
+
+# How many lanes to run now. The orchestrator runs it before each dispatch and follows the number; the
+# thresholds live only here.
+cmd_lanes() (
+  cores="$(sysctl -n hw.logicalcpu 2>/dev/null || nproc)"
+  load="$( (sysctl -n vm.loadavg 2>/dev/null || cat /proc/loadavg) | tr -d '{}' | awk '{print $1}')"
+  # rate_limit is free: reading it does not count against the quota.
+  gh_left="$(gh api rate_limit --jq .resources.core.remaining 2>/dev/null || echo unknown)"
+  claude="$(reinloom rpc call listProviderAccountLimits --input '{"provider":"claude_subscription"}' --json 2>/dev/null |
+    jq -r '[.limits[] | select(.kind != "limited") | .utilizationPercent] | min // 100' 2>/dev/null || echo unknown)"
+  [ -n "$claude" ] || claude=unknown
+  events="$(cat "$home/factory/log.jsonl" 2>/dev/null || true)"
+  read -r ships conflicts failures <<<"$(jq -rs '[.[] | select(.stage == "ship" and (.status == "ok" or .status == "fail"))] | .[-6:] |
+    "\(length) \(map(select(.status == "fail" and (.detail | test("conflict")))) | length) \(map(select(.status == "fail" and (.detail | test("conflict") | not))) | length)"' <<<"$events")"
+  verify_bad="$(jq -rs '[.[] | select(.stage == "adopt")] | .[-6:] | map(select(.status == "error" or .status == "revert")) | length' <<<"$events")"
+  wait_max="$(jq -rs '[.[] | select(.stage == "ship" and .status == "wait" and ((.ts | fromdateiso8601) > now - 3600)) | (.detail | capture("^(?<s>[0-9]+)s").s | tonumber)] | max // 0' <<<"$events")"
+  ge() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a >= b) }'; }
+  num() { [[ "$1" =~ ^[0-9.]+$ ]]; }
+  hard=(); soft=()
+  if num "$gh_left"; then
+    [ "$gh_left" -ge 1000 ] || hard+=("GitHub calls left < 1000"); [ "$gh_left" -ge 2500 ] || soft+=("GitHub calls left < 2500")
+  fi
+  if num "$claude"; then ! ge "$claude" 90 || hard+=("Claude use >= 90%"); ! ge "$claude" 75 || soft+=("Claude use >= 75%"); fi
+  ! ge "$load" "$cores" || hard+=("load >= cores"); ! ge "$load" "$((cores * 3 / 4))" || soft+=("load >= 3/4 of cores")
+  [ "$conflicts" -lt 2 ] || soft+=("$conflicts rebase conflicts in the last 6 ships")
+  [ $((failures + verify_bad)) -lt 3 ] || soft+=("$((failures + verify_bad)) failed ships or bad verifies")
+  [ "$wait_max" -le 300 ] || soft+=("a ship waited ${wait_max}s for the lock")
+  if [ ${#hard[@]} -gt 0 ]; then n=1; why="$(IFS=,; echo "${hard[*]}")"
+  elif [ ${#soft[@]} -gt 0 ]; then n=2; why="$(IFS=,; echo "${soft[*]}")"
+  elif [ "$ships" -ge 6 ] && [ "$conflicts" = 0 ] && [ "$failures" = 0 ] && [ "$verify_bad" = 0 ] &&
+    num "$gh_left" && [ "$gh_left" -ge 3000 ] && num "$claude" && ! ge "$claude" 50 && ! ge "$load" "$((cores / 2))"; then
+    n=4; why="the last 6 ships were clean and every limit has room"
+  else n=3; why="default"
+  fi
+  log_event lanes "$n" "$why"
+  echo "ok lanes: $n ($why; GitHub $gh_left calls left, Claude ${claude}% used, load $load/$cores cores; last $ships ships: $conflicts conflicts, $failures other failures; $verify_bad of the last 6 verifies revert or error; longest ship wait in the last hour ${wait_max}s)"
 )
 
 # Headless factory rounds: plan, then build and verify until the hidden scenarios pass, then ship. Each stage
@@ -328,7 +433,7 @@ $feedback}" >/dev/null
 cmd_publish_export() (
   set -e
   cd "$root" # jj prints paths relative to the current directory
-  if [ $# = 0 ]; then jj git fetch --remote origin --branch main; fi
+  if [ $# = 0 ]; then fetch_main; fi
   rev="${1:-main@origin}"
   commit="$(jj --ignore-working-copy log --no-graph -r "exactly($rev, 1)" -T 'commit_id')"
   rm -rf "$tree" "$work/scan.ok"
@@ -496,7 +601,7 @@ cmd="${1:-help}"
 shift || true
 case "$cmd" in
   help | -h | --help) cmd_help ;;
-  doctor | clock | log | verify | smoke | rollback | ship | loop) "cmd_$cmd" "$@" ;;
+  doctor | clock | log | verify | smoke | rollback | ship | loop | lane | lanes) "cmd_$cmd" "$@" ;;
   publish)
     sub="${1:-}"
     shift || true

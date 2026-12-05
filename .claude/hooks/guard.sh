@@ -92,7 +92,7 @@ if [ "${FACTORY_ROLE:-}" = builder ]; then
       esac ;;
     Bash)
       case "$command" in *"git push"* | *wrangler* | *"gh "* | *deploy*) block "builder may not push, deploy or call GitHub; ./ops loop ships after the scenarios pass" ;; esac
-      if grep -qE "(^|[[:space:]/])ops[[:space:]]+(ship|loop|rollback|publish)" <<<"$command"; then block "builder may not ship, publish or start another loop"; fi
+      if grep -qE "(^|[[:space:]/])ops[[:space:]]+(ship|loop|lanes?|rollback|publish)" <<<"$command"; then block "builder may not ship, publish, manage lanes or start another loop"; fi
       ;;
   esac
 fi

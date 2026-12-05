@@ -1,6 +1,6 @@
 ---
 name: cloudflare-deploy
-description: Cloudflare Workers で動くアプリの形、使う製品とその理由、無料枠の上限、wrangler の使い方、preview、当日の落とし穴、操作者が事前に手作業ですること。app/ を実装する agent、ship とデプロイを担う lead、/publish が読む
+description: Cloudflare Workers で使う製品とその理由、無料枠の上限、wrangler の使い方と承認、preview、当日の落とし穴、操作者が事前に手作業ですること。アプリの製品の選択、デプロイの失敗、戻し、/publish のときに読む
 ---
 
 # cloudflare-deploy
@@ -8,16 +8,6 @@ description: Cloudflare Workers で動くアプリの形、使う製品とその
 デプロイの仕組み（`wrangler` の設定、環境分け、GitHub Actions、secret の名前）は `DEPLOY.md` に書かれている。この skill は製品の選択、上限、落とし穴を定める。`DEPLOY.md` と食い違ったら `DEPLOY.md` に従い、食い違いを `factory/DECISIONS.md` に書く。
 
 タグのない事実は 2026-12-05 に Cloudflare の公式文書で確かめた [確認済]。数値は文書の要約から取ったもので、原文と一字一句は照合していない。
-
-## アプリの形
-
-- repo のルートは React Router のプロジェクトで、Cloudflare Workers で動く。設定は `wrangler.json` にあり、環境は `dev`（Worker `c0mpiled15-dev`）だけ [確認済: `DEPLOY.md`]。Actions がそこにデプロイし、提出にもその URL を使う（`publish-submission`）。
-- 環境はビルドのときの `CLOUDFLARE_ENV` で決まる。環境を変えたら必ずビルドし直す [確認済: `DEPLOY.md`]。
-- パッケージマネージャは pnpm（`package.json` の `packageManager` で固定、lockfile は `pnpm-lock.yaml`）[確認済]。npm と npx は使わない。
-- `typecheck`、`lint`、`test`（vitest）、`build` が通る状態を保つ。Actions は `pnpm install --frozen-lockfile` のあとにこの 4 つを通さないとデプロイしない [確認済: `.github/workflows/deploy.yml`]。`./ops ship` も push の前に同じ 4 つを通す。ローカル起動は `pnpm run dev` [確認済: `package.json`]。
-- `compatibility_date` は 2025-10-08 で、`nodejs_compat` を指定している [確認済: `wrangler.json`]。指定を外さない。
-- 1 回の要求の CPU 時間は無料枠で 10 ms まで。重い計算（大きな PDF の解析、全件の走査）は要求の中でしない。
-- 秘密の値はコードにも `wrangler` の設定ファイルにも書かない。本番の値は人が登録する。
 
 ## 使う製品
 
@@ -87,12 +77,6 @@ agent はこの節の操作をしない。認証と課金に関わるため。
 4. トークンとアカウント ID は、`DEPLOY.md` に書かれた secret の名前でこの repo の Actions に登録し、変数 `CLOUDFLARE_ENV` を `dev` にする。repo に書かない。public にしたあとも同じ設定でデプロイが続く。
 5. 独自ドメインは使わない。使うなら、そのドメインのゾーンが Cloudflare で有効になっている必要がある。
 
-## Terraform で管理するかどうか
+## Terraform
 
-| 案 | 良い点 | 困る点 |
-| --- | --- | --- |
-| A: 当日は `wrangler` でデプロイし、Terraform は使わない（推奨） | `DEPLOY.md` の手順 1 つで済む。デプロイが数十秒で終わる | 設定がコードとして残らない |
-| B: Worker を Terraform で管理する | 変更が plan で見える。アカウント全体の設定と同じ場所で管理できる | Release を作ってから apply するまで、1 回に数分かかる。`wrangler deploy` と同じ Worker を触ると、後からの方が上書きする |
-| C: アカウント単位の設定（サブドメイン、D1 の作成）だけを事前に Terraform で作る | 当日に作る手順が減る | 前日までに apply が要る。ID をルートの設定に写す必要がある |
-
-- 当日は A にする。B と C を選ぶなら操作者が決める。ID、ゾーン名、ドメイン名をこの repo に写さない。
+当日は Worker を Terraform で管理せず、`wrangler`（Actions）でデプロイする。Terraform で Worker を持つと 1 回の apply に数分かかり、`wrangler deploy` と同じ Worker を取り合うため。ID、ゾーン名、ドメイン名をこの repo に写さない。
