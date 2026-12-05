@@ -43,6 +43,7 @@ test("all app tabs fit a 390px viewport", async ({ page }) => {
 
 test("sample pack can be published, found, purchased, and earned from", async ({ page }) => {
   await page.goto("/app?lang=ja");
+  // Once remained disabled on the public deployment; the cause is unknown and three subsequent full runs passed.
   await expect(page.getByRole("button", { name: "初期状態に戻す" })).toBeEnabled();
   await page.getByRole("tab", { name: "収益" }).click();
   const earnings = page.getByText(/^作者収益 \$/);
