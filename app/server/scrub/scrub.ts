@@ -28,6 +28,7 @@ function shannonEntropy(s: string): number {
 function looksRandom(hit: string): boolean {
 	return (
 		hit.length >= MIN_SECRET_LENGTH &&
+		!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(hit) &&
 		/[A-Za-z]/.test(hit) &&
 		/\d/.test(hit) &&
 		shannonEntropy(hit) >= MIN_ENTROPY_BITS
@@ -50,7 +51,7 @@ function hasJwtHeader(hit: string): boolean {
 const DETECTORS: Detector[] = [
 	{
 		kind: "PRIVATE_KEY",
-		pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
+		pattern: /-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|$)/g,
 	},
 	{ kind: "AWS_KEY", pattern: /\b(?:AKIA|ASIA|AGPA|AIDA|AROA)[A-Z0-9]{16}\b/g },
 	{
@@ -63,8 +64,12 @@ const DETECTORS: Detector[] = [
 			/(?<![\w.-])(?<!(?<!\/)\/)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.(?:local|corp|internal|intranet|lan)\b/gi,
 	},
 	{
+		kind: "URL_USERINFO",
+		pattern: /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@/gi,
+	},
+	{
 		kind: "EMAIL",
-		pattern: /(?<![\w.+:-])[\w.+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+\b/gi,
+		pattern: /(?<![\w.+-])[\w.+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?![\w-])/gi,
 	},
 	{
 		kind: "AUTHORIZATION",
@@ -72,12 +77,12 @@ const DETECTORS: Detector[] = [
 	},
 	{
 		kind: "JWT",
-		pattern: /(?<![\w./-])[A-Za-z0-9_-]{3,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(?![\w./-])/g,
+		pattern: /(?<![\w.-])[A-Za-z0-9_-]{3,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*(?![\w-]|\.[A-Za-z0-9])/g,
 		accept: hasJwtHeader,
 	},
 	{
 		kind: "ENV",
-		pattern: /\b(?:[A-Z][A-Z0-9]*_)*(?:KEY|PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|ACCESS_TOKEN)=(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`;]+)/gi,
+		pattern: /\b(?:[A-Z][A-Z0-9]*_)*(?:KEY|PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|ACCESS_TOKEN)=(?:"[^"]+"|'[^']+'|[^\s"'`;]+)/gi,
 	},
 	{
 		kind: "SECRET",
@@ -97,12 +102,17 @@ function findHits(text: string): Hit[] {
 	for (const [detector, d] of DETECTORS.entries()) {
 		for (const m of text.matchAll(d.pattern)) {
 			if (d.accept && !d.accept(m[0])) continue;
+			if (d.kind === "EMAIL" && /:\/\/[^\s/]*:$/.test(text.slice(Math.max(0, m.index - 2048), m.index))) continue;
 			if (d.kind === "SECRET" && /^[A-Za-z_][A-Za-z0-9_]*=(?:AKIA|ASIA|AGPA|AIDA|AROA)[A-Z0-9]{16}$/.test(m[0])) continue;
 			let start = m.index;
-			const end = start + m[0].length;
+			let end = start + m[0].length;
 			if (d.kind === "ENV") start += m[0].indexOf("=") + 1;
+			if (d.kind === "URL_USERINFO") {
+				start += m[0].lastIndexOf(":") + 1;
+				end -= 1;
+			}
 			const value = text.slice(start, end);
-			if (d.kind === "ENV" && /^\[REDACTED_(?!SECRET\])[A-Z_]+\]$/.test(value)) continue;
+			if (d.kind === "ENV" && /^(?:\[REDACTED_(?!SECRET\])[A-Z_]+\]|["']\[REDACTED_[A-Z_]+\]["'])$/.test(value)) continue;
 			let low = 0;
 			let high = placeholders.length;
 			while (low < high) {

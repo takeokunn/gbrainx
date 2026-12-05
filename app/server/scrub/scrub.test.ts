@@ -76,6 +76,83 @@ describe("scrub detectors", () => {
 		expect(r.rescan).toBe(0);
 	});
 
+	it("replaces a PGP private key block including its armor", () => {
+		const begin = "-----BEGIN PGP PRIVATE" + " KEY BLOCK-----";
+		const end = "-----END PGP PRIVATE" + " KEY BLOCK-----";
+		const input = `${begin}\n${KEY_BODY}\n${end}`;
+		const r = scrub(input);
+		expect(r.text).toBe("[REDACTED_PRIVATE_KEY]");
+		expect(r.rescan).toBe(0);
+	});
+
+	it("removes signed and unsigned JWTs at punctuation and path boundaries", () => {
+		const header = btoa(JSON.stringify({ alg: "none" })).replace(/=+$/, "");
+		for (const signature of ["", "sig"]) {
+			const token = [header, "e30", signature].join(".");
+			for (const input of [`${token}.`, `/api/${token}/next`]) {
+				const r = scrub(input);
+				expect(r.report).toEqual([{ kind: "JWT", count: 1 }]);
+				expect(r.text).not.toContain(token);
+				expect(r.rescan).toBe(0);
+			}
+		}
+	});
+
+	it("detects an email following a colon", () => {
+		const email = "person" + "@example.com";
+		const r = scrub(`mailto:${email}`);
+		expect(r.text).toBe("mailto:[REDACTED_EMAIL]");
+		expect(r.rescan).toBe(0);
+	});
+
+	it("removes multiline quoted credentials without re-detecting the result", () => {
+		for (const quote of ['"', "'"]) {
+			const r = scrub(`PRIVATE_KEY=${quote}${KEY_BEGIN}\n${KEY_BODY}\n${KEY_END}${quote}`);
+			expect(r.text).not.toContain(KEY_BODY);
+			expect(r.rescan).toBe(0);
+			expect(scrub(r.text).report).toEqual([]);
+		}
+	});
+
+	it("removes a complete authorization header containing a token", () => {
+		const r = scrub(`Authorization: Bearer ${RANDOM}`);
+		expect(r.text).toBe("[REDACTED_AUTHORIZATION]");
+		expect(r.rescan).toBe(0);
+	});
+
+	it("counts a new detection exposed by replacement", () => {
+		const r = scrub(RANDOM + "KEY=" + AWS);
+		expect(r.report).toEqual([{ kind: "AWS_KEY", count: 1 }]);
+		expect(r.rescan).toBe(1);
+	});
+
+	it("merges partially overlapping email and host matches", () => {
+		const r = scrub("user" + "@db.internal.corp");
+		expect(r.text).toBe("[REDACTED_EMAIL]");
+		expect(r.report).toEqual([{ kind: "EMAIL", count: 1 }]);
+		expect(r.rescan).toBe(0);
+	});
+
+	it("extends a private key match to cover an overlapping secret", () => {
+		const input = `${KEY_BEGIN}\n${KEY_BODY}\n${KEY_END}${RANDOM}`;
+		const r = scrub(input);
+		expect(r.text).toBe("[REDACTED_PRIVATE_KEY]");
+		expect(r.rescan).toBe(0);
+	});
+
+	it("leaves a low-entropy alphanumeric string unchanged", () => {
+		const lowEntropy = "a1".repeat(15);
+		expect(scrub(lowEntropy).report).toEqual([]);
+	});
+
+	it("removes URL userinfo passwords", () => {
+		const password = "short" + "pass";
+		const r = scrub(`https://user:${password}@example.com/path`);
+		expect(r.text).toBe("https://user:[REDACTED_URL_USERINFO]@example.com/path");
+		expect(r.report).toEqual([{ kind: "URL_USERINFO", count: 1 }]);
+		expect(r.rescan).toBe(0);
+	});
+
 	it("replaces a truncated private key block up to the end of the text", () => {
 		const r = scrub(`${KEY_BEGIN}\n${KEY_BODY}`);
 		expect(r.text).toBe("[REDACTED_PRIVATE_KEY]");
@@ -126,6 +203,9 @@ describe("scrub false positives", () => {
 		"/nix/store/0c7q1v8z3b5n9m2k4h6j8f0d2s4a6g8l-openssl-3.0.13-dev/include",
 		"theVeryLongCamelCaseIdentifierWithoutDigits",
 		"Read app.config.value and use version 123.4.5.",
+		"react-dom@19.3.1_react@19.3.1",
+		"commit " + "ab12cd34".repeat(5),
+		"a1".repeat(20),
 		"Contact the on-call engineer before 10:00 on Monday.",
 	];
 
