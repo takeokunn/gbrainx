@@ -78,16 +78,18 @@ for (const lang of ["ja", "en"] as Lang[]) {
 			expect(foreign, "requests to non-font third-party origins").toEqual([]);
 		});
 
-		test("every CTA goes to /demo", async ({ page }) => {
+		test("every CTA carries the selected language to the demo", async ({ page }) => {
 			await page.goto(path);
-			const ctas = page.locator('a[href="/demo"]');
+			const demoPath = lang === "en" ? "/demo?lang=en" : "/demo";
+			const ctas = page.locator(`a[href="${demoPath}"]`);
 			// header, hero (2), closing
 			await expect(ctas).toHaveCount(4);
 			for (let i = 0; i < 4; i++) {
 				await page.goto(path);
 				await ctas.nth(i).click();
-				await expect(page).toHaveURL(/\/demo$/);
-				await expect(page.getByRole("button", { name: "JA", exact: true })).toBeVisible();
+				await expect(page).toHaveURL(new RegExp(lang === "en" ? "/demo\\?lang=en$" : "/demo$"));
+				await expect(page.locator("html")).toHaveAttribute("lang", lang);
+				await expect(page.getByRole("button", { name: lang.toUpperCase(), exact: true })).toHaveAttribute("aria-pressed", "true");
 			}
 		});
 
@@ -112,6 +114,8 @@ test("language switch on the LP swaps copy and html lang", async ({ page }) => {
 	await page.getByRole("button", { name: "EN", exact: true }).click();
 	await expect(page.getByRole("heading", { level: 1 })).toContainText(lpDict("en").h1a);
 	await expect(page.locator("html")).toHaveAttribute("lang", "en");
+	await expect(page.getByRole("banner").getByRole("link", { name: lpDict("en").ctaDemo })).toHaveAttribute("href", "/demo?lang=en");
 	await page.getByRole("button", { name: "JA", exact: true }).click();
 	await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+	await expect(page.getByRole("banner").getByRole("link", { name: lpDict("ja").ctaDemo })).toHaveAttribute("href", "/demo");
 });

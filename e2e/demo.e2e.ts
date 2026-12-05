@@ -28,8 +28,7 @@ function agentChecks(): Check[] {
 // SPEC A-3: seconds after pressing buy.
 const AGENT_EXPECTED = { mounting: 0, running: 900, solved: 2100 };
 
-const chipLabel = (lang: Lang, id: string, keep: boolean) => fmt(keep ? demoDict(lang).prune : demoDict(lang).keepIt, { id });
-const chip = (page: Page, lang: Lang, id: string, keep: boolean) => page.getByRole("button", { name: chipLabel(lang, id, keep), exact: true });
+const chip = (page: Page, id: string) => page.getByRole("button", { name: id, exact: true });
 
 async function open(page: Page, lang: Lang = "ja") {
 	await page.goto(lang === "en" ? "/demo?lang=en" : "/demo");
@@ -38,7 +37,7 @@ async function open(page: Page, lang: Lang = "ja") {
 
 async function upload(page: Page, lang: Lang = "ja") {
 	await page.getByRole("button", { name: demoDict(lang).upload }).click();
-	await expect(chip(page, lang, KEPT_IDS[0], true)).toBeVisible();
+	await expect(chip(page, KEPT_IDS[0])).toBeVisible();
 }
 
 async function toAgentViaPublish(page: Page, lang: Lang = "ja") {
@@ -67,21 +66,23 @@ test.describe("factory screen", () => {
 	test("upload shows 8 chips (3 kept / 5 pruned) and chips toggle the kept count", async ({ page }) => {
 		await open(page);
 		await upload(page);
-		for (const id of KEPT_IDS) await expect(chip(page, "ja", id, true)).toHaveAttribute("aria-pressed", "true");
-		for (const id of PRUNED_IDS) await expect(chip(page, "ja", id, false)).toHaveAttribute("aria-pressed", "false");
+		for (const id of KEPT_IDS) await expect(chip(page, id)).toHaveAttribute("aria-pressed", "true");
+		for (const id of PRUNED_IDS) await expect(chip(page, id)).toHaveAttribute("aria-pressed", "false");
 		await expect(page.getByText(fmt(t.kept, { n: 3 }), { exact: true })).toBeVisible();
 		await expect(page.getByText(t.legendKeep, { exact: true })).toBeVisible();
 		await expect(page.getByText(t.legendPrune, { exact: true })).toBeVisible();
 
 		// A pruned chip becomes kept, a kept chip becomes pruned.
-		await chip(page, "ja", PRUNED_IDS[0], false).click();
-		await expect(chip(page, "ja", PRUNED_IDS[0], true)).toHaveAttribute("aria-pressed", "true");
+		await chip(page, PRUNED_IDS[0]).click();
+		await expect(chip(page, PRUNED_IDS[0])).toHaveAttribute("aria-pressed", "true");
 		await expect(page.getByText(fmt(t.kept, { n: 4 }), { exact: true })).toBeVisible();
-		await chip(page, "ja", KEPT_IDS[0], true).click();
-		await expect(chip(page, "ja", KEPT_IDS[0], false)).toHaveAttribute("aria-pressed", "false");
+		await chip(page, KEPT_IDS[0]).click();
+		await expect(chip(page, KEPT_IDS[0])).toHaveAttribute("aria-pressed", "false");
 		await expect(page.getByText(fmt(t.kept, { n: 3 }), { exact: true })).toBeVisible();
-		await chip(page, "ja", PRUNED_IDS[0], true).click();
-		await chip(page, "ja", KEPT_IDS[0], false).click();
+		await chip(page, PRUNED_IDS[0]).click();
+		await chip(page, KEPT_IDS[0]).click();
+		await expect(chip(page, PRUNED_IDS[0])).toHaveAttribute("aria-pressed", "false");
+		await expect(chip(page, KEPT_IDS[0])).toHaveAttribute("aria-pressed", "true");
 		await expect(page.getByText(fmt(t.kept, { n: 3 }), { exact: true })).toBeVisible();
 	});
 
@@ -93,7 +94,7 @@ test.describe("factory screen", () => {
 
 		// Mid-run: button locked, chips locked.
 		await expect(page.getByRole("button", { name: t.verifying })).toBeDisabled();
-		await expect(chip(page, "ja", KEPT_IDS[0], true)).toBeDisabled();
+		await expect(chip(page, KEPT_IDS[0])).toBeDisabled();
 
 		const seen = await collect(page, FACTORY_CHECKS.map((c) => c.name));
 		expectTimeline(seen, FACTORY_EXPECTED);
@@ -124,7 +125,7 @@ test.describe("factory screen", () => {
 	test("kept count flows into the gate-1 stat", async ({ page }) => {
 		await open(page);
 		await upload(page);
-		await chip(page, "ja", PRUNED_IDS[0], false).click();
+		await chip(page, PRUNED_IDS[0]).click();
 		await page.getByRole("button", { name: t.compile }).click();
 		await expect(page.locator('[data-gate="1"]')).toContainText(fmt(t.stats[0], { n: 4 }), { timeout: 8_000 });
 		// "Run again" replays from the start.
@@ -137,7 +138,7 @@ test.describe("factory screen", () => {
 	test("compile without upload uploads first", async ({ page }) => {
 		await open(page);
 		await page.getByRole("button", { name: t.compile }).click();
-		await expect(chip(page, "ja", KEPT_IDS[0], true)).toBeVisible();
+		await expect(chip(page, KEPT_IDS[0])).toBeVisible();
 		await expect(page.locator('[data-gate="1"]')).toHaveAttribute("data-status", "running");
 	});
 });
