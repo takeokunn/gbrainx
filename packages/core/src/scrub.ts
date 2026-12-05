@@ -206,13 +206,37 @@ function replaceTerm(text: string, term: string, replace: () => string): string 
   return parts.join('');
 }
 
-// Capitalised only because they start a sentence; a name is never one of these there. Words that double as
-// names (Will, May, Mark) are deliberately absent, and a listed word anywhere else in a sentence stays a term.
+// Capitalised only because they start a sentence, a line or a heading, or label a section; a name is never one of
+// these there. Words that double as names (Will, May, Mark) are deliberately absent, and a listed word anywhere
+// else in a sentence stays a term.
 const SENTENCE_STARTERS = new Set([
   'The', 'This', 'That', 'These', 'Those', 'There', 'Then', 'When', 'Where', 'What', 'Which', 'While', 'Who', 'Why', 'How',
   'And', 'But', 'For', 'From', 'With', 'Without', 'Not', 'Its', 'Our', 'Your', 'Their', 'Also', 'Each', 'Any', 'All', 'Some',
   'After', 'Before', 'Because', 'Since', 'Until', 'Once', 'Use', 'Using', 'Do', 'Does', 'Did', 'Are', 'Was', 'Were', 'Has',
   'Have', 'Had', 'Can', 'Could', 'Should', 'Would', 'Must', 'Only', 'Both', 'Either', 'Neither', 'Here', 'Note', 'See', 'Let',
+  'However', 'Otherwise', 'Instead', 'First', 'Second', 'Next', 'Finally', 'Always', 'Never', 'Every', 'Most', 'Many', 'Other',
+  'Another', 'Such', 'Even', 'Still', 'Today', 'Yesterday', 'Tomorrow', 'Make', 'Run', 'Check', 'Add', 'Remove', 'Keep', 'Set',
+  'Symptom', 'Symptoms', 'Cause', 'Causes', 'Fix', 'Fixes', 'Avoid', 'Verify', 'Verification', 'Related', 'Summary', 'Context',
+  'Background', 'Problem', 'Solution', 'Notes', 'Steps', 'Example', 'Examples', 'Overview', 'Details', 'Result', 'Results',
+  'Impact', 'Workaround', 'Resolution', 'Status', 'Decision', 'Outcome', 'Question', 'Answer', 'Tags', 'Links', 'References',
+  'Source', 'Sources', 'Update', 'Updates', 'Warning', 'Tip', 'Important', 'Requirements', 'Setup', 'Usage', 'Description',
+  'Goal', 'Goals', 'Scope', 'Risk', 'Risks', 'Mitigation', 'Timeline', 'Incident', 'Todo', 'Requests', 'Request', 'Errors',
+  'Error', 'Users', 'Calls', 'Retries', 'Logs', 'Tests', 'Jobs', 'Queries', 'Writes', 'Reads', 'Messages', 'Events', 'Responses',
+]);
+// Given and company names that are also lowercase English words. Capitalised at a sentence start with the lowercase
+// word elsewhere, these still stay terms: "Will approved it" next to "it will fail" names a person.
+const NAME_HOMOGRAPHS = new Set([
+  'Will', 'May', 'Mark', 'Grace', 'Bill', 'Rose', 'Hope', 'Faith', 'Joy', 'June', 'April', 'August', 'Art', 'Bob', 'Jack',
+  'Frank', 'Sue', 'Pat', 'Rob', 'Guy', 'Penny', 'Ruby', 'Amber', 'Iris', 'Lily', 'Daisy', 'Dawn', 'Summer', 'Crystal', 'Sandy',
+  'Rich', 'Gene', 'Earl', 'Chase', 'Hunter', 'Victor', 'Miles', 'Grant', 'Drew', 'Lane', 'Reed', 'Wade', 'Dean', 'Cliff',
+  'Glen', 'Carol', 'Holly', 'Ivy', 'Jade', 'Pearl', 'Violet', 'Heather', 'Hazel', 'Melody', 'Autumn', 'Sky', 'River', 'Forest',
+  'Brook', 'Cash', 'Duke', 'Major', 'King', 'Prince', 'Sterling', 'Price', 'Bell', 'Wood', 'Stone', 'Young', 'Brown', 'Green',
+  'White', 'Black', 'Gray', 'Grey', 'Hall', 'Long', 'Little', 'Hill', 'Ford', 'Banks', 'Frost', 'Snow', 'Winter', 'Storm',
+  'Sunny', 'Robin', 'Jay', 'Wren', 'Max', 'Kit', 'Don', 'Ray', 'Eve', 'Nick', 'Jean', 'Sage', 'Basil', 'Clay', 'Dale', 'Rex',
+  'Angel', 'Star', 'Ace', 'Mercy', 'Cook', 'Baker', 'Carter', 'Fisher', 'Mason', 'Taylor', 'Turner', 'Porter', 'Page',
+  'Apple', 'Amazon', 'Oracle', 'Square', 'Stripe', 'Slack', 'Notion', 'Linear', 'Segment', 'Front', 'Loom', 'Ramp', 'Mercury',
+  'Plaid', 'Chime', 'Render', 'Railway', 'Sentry', 'Honeycomb', 'Shell', 'Target', 'Gap', 'Visa', 'Delta', 'Signal',
+  'Discord', 'Zoom', 'Box', 'Meta', 'Snowflake', 'Monday', 'Buffer', 'Vault', 'Consul', 'Terraform',
 ]);
 // After a line break or sentence punctuation, optionally behind list or heading markers. Only the text just before
 // the word is looked at, so a marker run longer than the window counts as mid-sentence, which keeps the term.
@@ -227,20 +251,59 @@ function startsSentence(text: string, index: number): boolean {
   return (from === 0 ? sentenceStartAtText : sentenceStartInside).test(text.slice(from, index));
 }
 
-function capitalisedWords(text: string): string[] {
-  const words: string[] = [];
+// Visits the capitalised words `wanted` accepts, telling whether each one starts a sentence, a list item or a
+// heading, or sits anywhere on a heading line, where ordinary words are capitalised too ("## Root Cause").
+function eachCapitalised(text: string, wanted: (word: string) => boolean, visit: (word: string, start: boolean) => void): void {
+  let lineEnd = -1;
+  let heading = false;
   for (const match of text.matchAll(/\b[A-Z][a-zA-Z]{2,}\b/g)) {
-    if (!SENTENCE_STARTERS.has(match[0]) || !startsSentence(text, match.index)) words.push(match[0]);
+    if (!wanted(match[0])) continue;
+    if (match.index > lineEnd) {
+      const lineStart = text.lastIndexOf('\n', match.index) + 1;
+      lineEnd = text.indexOf('\n', match.index);
+      if (lineEnd < 0) lineEnd = text.length;
+      heading = /^ {0,3}#{1,6}[ \t]/.test(text.slice(lineStart, lineStart + 10));
+    }
+    // A possessive ("Grace's runbook", not "Today's") marks a name wherever it stands.
+    const end = match.index + match[0].length;
+    const possessive = (text[end] === "'" || text[end] === '’') && text[end + 1] === 's' && !SENTENCE_STARTERS.has(match[0]);
+    visit(match[0], !possessive && (heading || startsSentence(text, match.index)));
   }
-  return words;
 }
+
+const anyWord = () => true;
 
 export function buildForbiddenDictionary(excluded: Page[], retained: string[]): ForbiddenDictionary {
   const terms = new Set<string>();
+  const startOnly = new Set<string>();
   for (const page of excluded) {
-    for (const term of [page.title, page.id, ...capitalisedWords(page.markdown)]) {
-      if (term.trim()) terms.add(term.trim());
+    for (const term of [page.title, page.id]) if (term.trim()) terms.add(term.trim());
+    eachCapitalised(page.markdown, anyWord, (word, start) => {
+      if (!start) terms.add(word);
+      else if (!SENTENCE_STARTERS.has(word)) startOnly.add(word);
+    });
+  }
+  // A word capitalised only at starts is ordinary prose when the brain also writes it lowercase and never
+  // capitalises it mid-sentence. Anything else, and every name that doubles as a word, stays a term.
+  const candidates = new Map<string, string>();
+  for (const word of startOnly) {
+    if (NAME_HOMOGRAPHS.has(word) || !/^[A-Z][a-z]+$/.test(word)) terms.add(word);
+    else if (!terms.has(word)) candidates.set(word.toLowerCase(), word);
+  }
+  if (candidates.size) {
+    const texts = [...excluded.map((page) => page.markdown), ...retained];
+    const prose = new Set<string>();
+    for (const text of texts) {
+      // A lowercase name inside an address, a slug or a path ("kenji.tanaka@", "initech-api") is not prose.
+      for (const match of text.matchAll(/(?<![\w@./:\\-])[a-z]{3,}(?![\w@/\\-]|[.:]\w)/g)) {
+        const word = candidates.get(match[0]);
+        if (word) prose.add(word);
+      }
     }
+    for (const text of retained) {
+      eachCapitalised(text, (word) => prose.has(word), (word, start) => { if (!start) prose.delete(word); });
+    }
+    for (const word of candidates.values()) if (!prose.has(word)) terms.add(word);
   }
   const all = [...terms].sort((a, b) => b.length - a.length || a.localeCompare(b));
   // NUL cannot occur in a term that is checked against the joined text, so no match spans two paragraphs.

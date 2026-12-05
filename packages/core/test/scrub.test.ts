@@ -197,6 +197,42 @@ describe('layered scrubbing', () => {
     for (const word of ['The', 'This', 'When', 'Use', 'Here']) expect(dictionary.terms).not.toContain(word);
   });
 
+  const runbook = (n: number) => `# customer ${n}\n\nSynthetic page ${n}. This page explains db migration.\n\n## Symptom\n\nRequests fail intermittently; see [[rate-limiting-1]].\n\n## Cause\n\nThe handler derives its key from \`order.id\`. Related: [[stripe-idempotency-2]].\n\n## Fix\n\nUse the same key.\n\n## Avoid\n\nDo not generate a new identifier per attempt.\n\n## Database Migration\n\nRun it twice.`;
+  const kept = [runbook(1).replace('# customer 1', '# cache invalidation 0'), 'Paragraph 0: detail in the synthetic runbook about a database migration.'];
+
+  it('does not take section headings, labels and sentence starts of excluded pages as names', () => {
+    const page: Page = { id: 'customer-8885', title: 'customer 8885', markdown: runbook(8885), links: [], class: 'personal', keep: false };
+    const dictionary = buildForbiddenDictionary([page], kept);
+    expect(dictionary.terms).toEqual(expect.arrayContaining(['customer-8885', 'customer 8885']));
+    for (const word of ['Synthetic', 'Symptom', 'Requests', 'Cause', 'Related', 'Fix', 'Avoid', 'Database', 'Migration']) expect(dictionary.terms).not.toContain(word);
+    expect(dictionary.shared).toEqual([]);
+    for (const text of kept) expect(scrubDetailed(text, dictionary).changes).toEqual([]);
+  });
+
+  it('keeps a name that starts one sentence and sits inside another, or only starts sentences', () => {
+    const page: Page = { id: 'team-notes', title: 'team notes', markdown: `${runbook(1)}\n\nPriya rotated the keys. We paged Priya again.\n\nOkonkwo approved it.\n\n## Kovacs\n\nOwner: Lindqvist.`, links: [], class: 'personal', keep: false };
+    const dictionary = buildForbiddenDictionary([page], [...kept, 'Priya and Okonkwo fixed it. Kovacs and Lindqvist reviewed.']);
+    expect(dictionary.shared).toEqual(expect.arrayContaining(['Priya', 'Okonkwo', 'Kovacs', 'Lindqvist']));
+    const result = scrubDetailed('Priya and Okonkwo fixed it. Kovacs and Lindqvist reviewed.', dictionary);
+    expect(result.markdown).not.toMatch(/Priya|Okonkwo|Kovacs|Lindqvist/);
+    expect(result.remaining).toBe(0);
+  });
+
+  it('keeps a sentence-initial name that is also a word, or one the brain capitalises mid-sentence', () => {
+    const page: Page = { id: 'p', title: 'p', markdown: 'Will approved the refund. Grace\'s runbook failed.\n\nStripe charged twice. Delta signed.\n\nCandy rotated keys.', links: [], class: 'personal', keep: false };
+    // Lowercase twins everywhere: "will", "grace", "stripe", "delta" and "candy" also occur as plain words.
+    const retained = ['It will retry after a grace period; the stripe and delta columns and the candy jar drift.', 'We asked Candy about it.'];
+    const dictionary = buildForbiddenDictionary([page], retained);
+    // Will, Stripe and Delta are listed homographs, Grace is possessive, Candy is capitalised mid-sentence in a kept page.
+    expect(dictionary.terms).toEqual(expect.arrayContaining(['Will', 'Grace', 'Stripe', 'Delta', 'Candy']));
+  });
+
+  it('does not take a lowercase name inside an address, a slug or a path as prose', () => {
+    const page: Page = { id: 'p', title: 'p', markdown: 'Initech signed. Kenji approved.', links: [], class: 'personal', keep: false };
+    const dictionary = buildForbiddenDictionary([page], ['Deploy initech-api and mail kenji.tanaka@example.invalid or see docs/kenji/notes.md.']);
+    expect(dictionary.terms).toEqual(expect.arrayContaining(['Initech', 'Kenji']));
+  });
+
   it('scrubs with the dictionary as it is now, even when its terms change after an earlier scrub', () => {
     const dictionary = { terms: ['Foo'], shared: [] as string[] };
     expect(scrubOnly('Foo', dictionary).markdown).toBe('[REDACTED_NAME_1]');
