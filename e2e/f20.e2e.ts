@@ -2,6 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { demoDict } from "./dict";
 
+const dict = demoDict("ja");
+const status = (page: Page) => page.getByRole("status").and(page.locator(":not([data-testid])"));
+const storedLedger = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("gbrainx:v1")!).ledger as { packId: string; result: string }[]);
+
 // One click loads the sample and the factory runs the four gates by itself; the pack is named after the brain.
 async function preparePack(page: Page) {
   await page.getByRole("button", { name: "サンプルの GBrain で試す" }).click();
@@ -9,59 +13,48 @@ async function preparePack(page: Page) {
   await expect(page.getByRole("button", { name: "確認して出品する" })).toBeEnabled();
 }
 
-test("all app tabs fit a 390px viewport", async ({ page }) => {
+test("every app step fits a 390px viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/app?lang=ja");
-  for (const name of ["ファクトリー", "Claude Code", "収益"]) {
-    await page.getByRole("tab", { name }).click();
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  }
+  const fits = () => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await fits();
+  await preparePack(page);
+  await fits();
+  await page.getByRole("button", { name: "確認して出品する" }).click();
+  await fits();
+  await page.getByRole("button", { name: "購入する" }).click();
+  await page.getByRole("button", { name: `${dict.toEarn} →` }).click();
+  await fits();
 });
 
 test("sample pack can be published, found, purchased, and earned from", async ({ page }) => {
   await page.goto("/app?lang=ja");
   // Once remained disabled on the public deployment; the cause is unknown and three subsequent full runs passed.
   await expect(page.getByRole("button", { name: "初期状態に戻す" })).toBeEnabled();
-  await page.getByRole("tab", { name: "収益" }).click();
-  const earnings = page.getByText(/^作者収益 \$/);
-  const before = await earnings.textContent();
-  expect(before).toMatch(/^作者収益 \$\d+\.\d{2}$/);
-  await page.getByRole("tab", { name: "ファクトリー" }).click();
 
   await preparePack(page);
   await page.getByRole("button", { name: "確認して出品する" }).click();
-  await expect(page.getByRole("status").and(page.locator(":not([data-testid])"))).toHaveText("パックを出品しました。");
-  await expect(page.getByRole("tab", { name: "Claude Code" })).toHaveAttribute("aria-selected", "true");
+  await expect(status(page)).toHaveText("パックを出品しました。");
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: dict.viewsLabel }).locator('[aria-current="step"]')).toHaveText(dict.tabAgent);
 
-  const secondTab = await page.context().newPage();
-  await secondTab.goto("/app?lang=ja");
-  await expect(secondTab.getByRole("button", { name: "初期状態に戻す" })).toBeEnabled();
-  await secondTab.getByRole("tab", { name: "収益" }).click();
-  const secondEarnings = secondTab.getByText(/^作者収益 \$/);
-  await expect(secondEarnings).toHaveText(before!);
+  // The step opens with the search already run: the result line is there and "Buy" is the only primary button.
+  await expect(page.getByText('gbrainx.search("')).toBeVisible();
+  await expect(page.getByText(/Payment retries · \$0\.50 · 一致度 \d+% · 秘密 0件/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "購入する" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: dict.importBtn })).toHaveCount(0);
+  await page.getByRole("button", { name: "購入する" }).click();
+  await expect(page.getByText('gbrainx.buy("payment-retries")')).toBeVisible();
+  const toEarn = page.getByRole("button", { name: `${dict.toEarn} →` });
+  await expect(toEarn).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "購入する" })).toHaveCount(0);
+  // The result is recorded without anyone pressing Solved.
+  expect((await storedLedger(page)).map((tx) => [tx.packId, tx.result])).toEqual([["payment-retries", "solved"]]);
 
-  await page.getByRole("tab", { name: "Claude Code" }).click();
-  await page.getByLabel("検索", { exact: true }).fill("duplicate charge");
-  await page.getByRole("button", { name: "検索する" }).click();
-  const result = page.getByRole("listitem").filter({ hasText: "Payment retries" });
-  await expect(result).toBeVisible();
-  await expect(result.getByRole("button", { name: "スキルを書き出す" })).toBeDisabled();
-  const expectedEarnings = `作者収益 $${(Number(before!.match(/\$(\d+\.\d{2})/)![1]) + 0.45).toFixed(2)}`;
-  const started = performance.now();
-  await result.getByRole("button", { name: "購入する" }).click();
-  await expect(secondEarnings).toHaveText(expectedEarnings, { timeout: 1000 });
-  expect(performance.now() - started).toBeLessThanOrEqual(1000);
-  await expect(result.getByRole("button", { name: "スキルを書き出す" })).toBeEnabled();
-  const outcome = result.getByTestId("transaction-result");
-  await expect(outcome).toContainText("実行中");
-  await outcome.getByRole("button", { name: "解決", exact: true }).click();
-  await expect(outcome.getByRole("button", { name: "解決", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("status")).toHaveText("利用結果を保存しました。");
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("gbrainx:v1")!).ledger.find((tx: { packId: string }) => tx.packId === "payment-retries")?.result)).toBe("solved");
   const brainZipPromise = page.waitForEvent("download");
-  await result.getByRole("button", { name: demoDict("ja").importBtn }).click();
+  await page.getByRole("button", { name: dict.importBtn }).click();
   const brainZip = await brainZipPromise;
-  await expect(result.getByRole("button", { name: demoDict("ja").importDone })).toBeDisabled();
+  await expect(page.getByRole("button", { name: dict.importDone })).toBeDisabled();
   expect(brainZip.suggestedFilename()).toBe("payment-retries-gbrain.zip");
   expect(await brainZip.failure()).toBeNull();
   const archive = await brainZip.path();
@@ -78,28 +71,20 @@ test("sample pack can be published, found, purchased, and earned from", async ({
     expect(frontmatter).not.toBeNull();
     expect(frontmatter![1]).toMatch(/^source:\s*gbrainx\s*$/m);
     expect(frontmatter![1]).toMatch(/^license:\s*personal-use\s*$/m);
-    if (!entry.endsWith("/index.md")) {
-      expect(index).toContain(`[[${entry.split("/").at(-1)!.slice(0, -3)}]]`);
-    }
+    if (!entry.endsWith("/index.md")) expect(index).toContain(`[[${entry.split("/").at(-1)!.slice(0, -3)}]]`);
   }
   const downloadPromise = page.waitForEvent("download");
-  await result.getByRole("button", { name: "スキルを書き出す" }).click();
+  await page.getByRole("button", { name: "スキルを書き出す" }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe("payment-retries.zip");
   expect(await download.failure()).toBeNull();
-  await expect(page.getByRole("status")).toHaveText("利用結果を保存しました。");
-  await page.getByRole("tab", { name: "収益" }).click();
-  const after = await earnings.textContent();
-  expect(after).toMatch(/^作者収益 \$\d+\.\d{2}$/);
-  expect(Number(after!.match(/\$(\d+\.\d{2})/)![1])).toBeCloseTo(Number(before!.match(/\$(\d+\.\d{2})/)![1]) + 0.45, 2);
-  await expect(secondEarnings).toHaveText(after!);
+
+  await toEarn.click();
+  await expect(page.getByTestId("earn-balance")).toHaveText("$13.81");
+  await expect(page.getByTestId("earn-uses")).toHaveText("87");
+  await expect(page.getByRole("navigation", { name: dict.viewsLabel }).locator('[aria-current="step"]')).toHaveText(dict.tabEarn);
   await page.reload();
-  await page.getByRole("tab", { name: "収益" }).click();
-  await expect(earnings).toHaveText(after!);
-  await page.getByRole("tab", { name: "Claude Code" }).click();
-  await page.getByLabel("検索", { exact: true }).fill("duplicate charge");
-  await page.getByRole("button", { name: "検索する" }).click();
-  await expect(result.getByTestId("transaction-result").getByRole("button", { name: "解決", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect((await storedLedger(page)).map((tx) => tx.result)).toEqual(["solved"]);
 });
 
 test("invalid stored data is backed up before recovery and remains available after a new publish", async ({ page }) => {
@@ -111,23 +96,27 @@ test("invalid stored data is backed up before recovery and remains available aft
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("gbrainx:v1")!).packs)).toBeInstanceOf(Array);
   await preparePack(page);
   await page.getByRole("button", { name: "確認して出品する" }).click();
-  await expect(page.getByRole("status").and(page.locator(":not([data-testid])"))).toHaveText("パックを出品しました。");
+  await expect(status(page)).toHaveText("パックを出品しました。");
   expect(await page.evaluate(() => localStorage.getItem("gbrainx:v1:backup:1"))).toBe("invalid store");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("gbrainx:v1")!).packs.some((p: { author: string }) => p.author === "you"))).toBe(true);
 });
 
-test("publishing the same brain twice lists a second pack under a new ID and leaves the first untouched", async ({ page }) => {
+test("publishing the same brain twice lists a second pack under a new ID and buys the new one", async ({ page }) => {
   await page.goto("/app?lang=ja");
   await expect(page.getByRole("button", { name: "初期状態に戻す" })).toBeEnabled();
   const ids = () => page.evaluate(() => JSON.parse(localStorage.getItem("gbrainx:v1")!).packs.filter((p: { author: string }) => p.author === "you").map((p: { id: string }) => p.id));
   await preparePack(page);
   await page.getByRole("button", { name: "確認して出品する" }).click();
-  await expect(page.getByRole("tab", { name: "Claude Code" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText('gbrainx.search("')).toBeVisible();
   expect(await ids()).toEqual(["payment-retries"]);
-  await page.getByRole("tab", { name: "ファクトリー" }).click();
+  // Start over keeps the store: the first listing stays and the new pack gets its own ID.
+  await page.getByRole("button", { name: "最初からやり直す" }).click();
   await expect(page.getByTestId("upload-box")).toBeVisible();
   await preparePack(page);
   await page.getByRole("button", { name: "確認して出品する" }).click();
-  await expect(page.getByRole("tab", { name: "Claude Code" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText('gbrainx.search("')).toBeVisible();
   expect(await ids()).toEqual(["payment-retries", "payment-retries-2"]);
+  await page.getByRole("button", { name: "購入する" }).click();
+  await expect(page.getByRole("button", { name: `${dict.toEarn} →` })).toBeVisible({ timeout: 10_000 });
+  expect((await storedLedger(page)).map((tx) => tx.packId)).toEqual(["payment-retries-2"]);
 });

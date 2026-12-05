@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { parse, StaticEvaluationError, type DistilledField, type Pack, type Page } from "../../packages/core/src/index";
+import { parse, resolveLink, StaticEvaluationError, type DistilledField, type Pack, type Page } from "../../packages/core/src/index";
 import { createFactoryPack, factoryReducer, initialFactoryState, isKept, LIST_PRICE_USD, recommendedKeep, type FactoryState } from "./factory-state";
 import { firstBlocker, issueMessage } from "./blockers";
 import { FIELDS, refreshAfterEdit, stageDecide, stageDistill, stageEvaluate, stageScrub } from "./pipeline";
@@ -223,6 +223,14 @@ function MemoryBody({ factory, chips }: { factory: Factory; chips: ReturnType<ty
   const busy = gate !== 5;
   const asks = useMemo(() => state.paragraphs.filter((paragraph) => paragraph.confidence < 0.7), [state.paragraphs]);
   const droppedAuto = useMemo(() => state.paragraphs.filter((paragraph) => !paragraph.keep && paragraph.confidence >= 0.7).length, [state.paragraphs]);
+  // A left-out paragraph on a page with no link to or from a kept page would be dropped again as isolated.
+  const keptIds = useMemo(() => new Set(state.paragraphs.filter((paragraph) => paragraph.keep).map((paragraph) => paragraph.pageId)), [state.paragraphs]);
+  const wouldBeIsolated = (pageId: string) => {
+    if (keptIds.has(pageId)) return false;
+    const ids = state.pages.map((page) => page.id);
+    const linked = (from: string, to: string) => (state.pages.find((page) => page.id === from)?.links ?? []).some((target) => resolveLink(target, ids) === to);
+    return ![...keptIds].some((kept) => linked(pageId, kept) || linked(kept, pageId));
+  };
   const pageParagraphs = (pageId: string) => state.paragraphs.filter((paragraph) => paragraph.pageId === pageId && paragraph.class === "expertise").map((paragraph) => paragraph.id);
   return <>
     <ChipList chips={chips.slice(0, CHIP_CAP)} busy={busy} label={(chip) => fill(chip.keep ? dt.prune : dt.keepIt, { id: chip.id })} onToggle={(id) => factory.choose(pageParagraphs(id), !chips.find((chip) => chip.id === id)!.keep)} />
@@ -238,7 +246,7 @@ function MemoryBody({ factory, chips }: { factory: Factory; chips: ReturnType<ty
             id={paragraph.id}
             tag={dt.tagAsk}
             kind="ask"
-            reason={<>{recommendedKeep(paragraph) ? t.recKeep : t.recDrop} · {t.askReason}<br />“{excerpt}”{wanted && !paragraph.keep && gate === 5 && <><br />{t.isolatedNote}</>}</>}
+            reason={<>{recommendedKeep(paragraph) ? t.recKeep : t.recDrop} · {t.askReason}<br />“{excerpt}”{wanted && !paragraph.keep && gate === 5 && <><br />{t.isolatedNote}</>}{!wanted && gate === 5 && wouldBeIsolated(paragraph.pageId) && <><br />{t.keepNoEffect}</>}</>}
             controls={<AskButtons t={dt} disabled={busy} selected={wanted ? "keep" : "drop"} onKeep={() => factory.choose([paragraph.id], true)} onDrop={() => factory.choose([paragraph.id], false)} />}
           />
         </div>;
@@ -313,7 +321,8 @@ export function FactoryScreen({ factory, ready, publish }: { factory: Factory; r
   const finished = gate === 5;
   const chips = useMemo(() => {
     const kept = new Set(state.paragraphs.filter((paragraph) => paragraph.keep).map((paragraph) => paragraph.pageId));
-    const pages = state.pages.map((page) => ({ id: page.id, expertise: kept.has(page.id) }));
+    // Kept pages first, then the left-out ones shortest first, so the pruned chips wrap several to a row as in /demo.
+    const pages = state.pages.map((page) => ({ id: page.id, expertise: kept.has(page.id) })).sort((a, b) => Number(b.expertise) - Number(a.expertise) || (a.expertise ? 0 : a.id.length - b.id.length) || a.id.localeCompare(b.id));
     return chipViews({ ...initialState(factory.lang), keep: Object.fromEntries(pages.map((page) => [page.id, page.expertise])) }, pages);
   }, [state.pages, state.paragraphs, factory.lang]);
   const keptPages = chips.filter((chip) => chip.keep).length;
@@ -322,7 +331,8 @@ export function FactoryScreen({ factory, ready, publish }: { factory: Factory; r
   const view: DemoView = { state: shell, t: dt, actions: { setLang: noop, setView: noop, restart: noop, upload: noop, reviewParagraph: noop, toggleKeep: noop, compile: noop, publish: noop, play: noop, importPack: noop, resetAgent: noop } };
 
   const idle = gateViews({ ...shell, fPhase: 0 }, dt);
-  const redacted = state.preview?.redactions?.length ?? state.preview?.rowTotal ?? 0;
+  // The same list the Secrets removed card shows, so the gate, the pack line and the rows agree.
+  const redacted = state.preview?.rowTotal ?? 0;
   const stats = [fill(dt.stats[0], { n: keptPages }), dt.stats[1], fill(t.removedN, { n: redacted }), dt.stats[3]];
   const gates = gateViews(shell, dt).map((item, index) => {
     if (finished && blocker && blocker.gate <= item.index) {
@@ -346,9 +356,12 @@ export function FactoryScreen({ factory, ready, publish }: { factory: Factory; r
   if (loaded && finished) {
     const kept = state.pages.filter((page) => page.keep);
     const cited = state.distilled ? FIELDS.reduce((sum, field) => sum + state.distilled!.fields[field].filter((entry) => entry.text.trim()).length, 0) : 0;
+    const leftOut = state.paragraphs.filter((paragraph) => !paragraph.keep);
+    const keptButIsolated = leftOut.filter((paragraph) => state.choices[paragraph.id] === true).length;
+    const leftOutLine = keptButIsolated > 0 ? fill(t.packLeftOutLinked, { n: leftOut.length, k: keptButIsolated }) : fill(t.packLeftOut, { n: leftOut.length });
     slots.pack = {
       title: state.title,
-      lines: [fill(t.packPagesLine, { n: kept.length, m: cited }), fill(t.packRedactLine, { n: redacted }), fill(t.packLeftOut, { n: state.paragraphs.filter((paragraph) => !paragraph.keep).length })],
+      lines: [fill(t.packPagesLine, { n: kept.length, m: cited }), fill(t.packRedactLine, { n: redacted }), leftOutLine],
       price: `$${LIST_PRICE_USD.toFixed(2)}`,
       unit: dt.perMount,
       buttonLabel: t.confirmPublish,
@@ -362,7 +375,7 @@ export function FactoryScreen({ factory, ready, publish }: { factory: Factory; r
   if (state.scrub && state.preview) slots.results.scrub = { meta: fill(t.scrubMetaReal, { n: state.scrub.result.remaining }), metaColor: state.scrub.result.remaining === 0 ? palette.greenText : palette.redText, children: <ScrubBody state={state} lang={factory.lang} /> };
   if (state.evaluation.static && state.preview) slots.results.eval = { meta: state.evaluation.static.passed && state.evaluation.keyword?.passed ? dt.evalMetaDone : "—", children: <EvalBody state={state} lang={factory.lang} /> };
 
-  const css = `.app-vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}.app-pick{margin:0;position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 14px;border:1.5px solid ${palette.navy};border-radius:999px;background:${palette.white};color:${palette.navy};font-size:12px;font-weight:700;cursor:pointer}.app-pick:hover:not([data-disabled]){border-color:${palette.blue}}.app-pick:focus-within{outline:2px solid ${palette.navy};outline-offset:2px}.app-pick[data-disabled]{opacity:.5;cursor:default}.app-solid{min-height:34px;padding:0 14px;border:0;border-radius:999px;background:${palette.navy};color:${palette.white};font:inherit;font-size:12px;font-weight:700;cursor:pointer}.app-solid:disabled{opacity:.5;cursor:default}.app-factory textarea:focus-visible{outline:2px solid ${palette.navy};outline-offset:1px}`;
+  const css = `.app-pick{margin:0;position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 14px;border:1.5px solid ${palette.navy};border-radius:999px;background:${palette.white};color:${palette.navy};font-size:12px;font-weight:700;cursor:pointer}.app-pick:hover:not([data-disabled]){border-color:${palette.blue}}.app-pick:focus-within{outline:2px solid ${palette.navy};outline-offset:2px}.app-pick[data-disabled]{opacity:.5;cursor:default}.app-solid{min-height:34px;padding:0 14px;border:0;border-radius:999px;background:${palette.navy};color:${palette.white};font:inherit;font-size:12px;font-weight:700;cursor:pointer}.app-solid:disabled{opacity:.5;cursor:default}.app-factory textarea:focus-visible{outline:2px solid ${palette.navy};outline-offset:1px}`;
   return <section className="app-factory" aria-labelledby="factory" data-testid={loaded ? "review-screen" : undefined} data-phase={loaded ? (finished ? "ready" : "running") : undefined}>
     <style>{css}</style>
     <h2 id="factory" className="app-vh">{t.factoryTitle}</h2>

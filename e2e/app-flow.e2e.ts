@@ -4,6 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { demoDict } from "./dict";
 
 const SAMPLE_DIR = fileURLToPath(new URL("../samples/brain", import.meta.url));
 const SAMPLE = { ja: "サンプルの GBrain で試す", en: "Try with the sample GBrain" } as const;
@@ -16,16 +17,24 @@ async function open(page: Page, lang: "ja" | "en") {
   await page.goto(`/app?lang=${lang}`);
   await expect(page.getByRole("button", { name: WORDS[lang].reset })).toBeEnabled();
 }
+const BUY = { ja: "購入する", en: "Buy" } as const;
+const EARN = { ja: `${demoDict("ja").toEarn} →`, en: `${demoDict("en").toEarn} →` } as const;
 const ready = (page: Page) => page.locator('[data-testid="review-screen"][data-phase="ready"]');
 
-test("the sample runs by itself, a yellow paragraph can be toggled, and one click publishes it to the Agent view", async ({ page }) => {
-  await open(page, "ja");
-  await page.getByRole("tab", { name: "収益" }).click();
-  const earnings = page.getByTestId("earnings-balance");
-  const before = await earnings.textContent();
-  expect(before).toMatch(/\$\d+\.\d{2}/);
-  await page.getByRole("tab", { name: "ファクトリー" }).click();
 
+// Buy, wait for the session to play out and the result to be recorded, then go to Earnings; returns the clicks it took.
+async function buyAndOpenEarnings(page: Page, lang: "ja" | "en") {
+  await page.getByRole("button", { name: BUY[lang], exact: true }).click();
+  const toEarn = page.getByRole("button", { name: EARN[lang] });
+  await expect(toEarn).toBeVisible({ timeout: 10_000 });
+  await toEarn.click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+}
+const ledger = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("gbrainx:v1")!).ledger as { packId: string; result: string }[]);
+
+
+test("the sample runs by itself, a yellow paragraph can be toggled, and the path ends in a purchase and Earnings", async ({ page }) => {
+  await open(page, "ja");
   // Click 1: the sample. Nothing else is needed to reach the review screen.
   await page.getByRole("button", { name: SAMPLE.ja }).click();
   await expect(page.getByTestId("review-screen")).toHaveAttribute("data-phase", "running");
@@ -49,34 +58,23 @@ test("the sample runs by itself, a yellow paragraph can be toggled, and one clic
   await expect(symptom).toHaveValue("Retrying an order causes a duplicate charge.");
   await expect(page.getByTestId("evaluation-stage-0")).toHaveAttribute("data-status", "passed");
   await expect(page.getByTestId("evaluation-stage-1")).toHaveAttribute("data-status", "passed");
-  const terms = (await page.getByTestId("distill-search-terms").inputValue()).split("\n").filter(Boolean);
 
-  // Click 2: Confirm and publish creates the pack, lists it and shows the Agent view.
+  // Click 2: Confirm and publish creates the pack and opens the buyer step with the search already run.
   await page.getByRole("button", { name: WORDS.ja.confirm }).click();
-  await expect(page.getByRole("tab", { name: "Claude Code" })).toHaveAttribute("aria-selected", "true");
-  await page.getByLabel("検索", { exact: true }).fill(terms[0]);
-  await page.getByRole("button", { name: "検索する" }).click();
-  const result = page.getByRole("listitem").filter({ hasText: "Payment retries" });
-  await expect(result).toBeVisible();
-  await result.getByRole("button", { name: "購入する" }).click();
-  const downloadPromise = page.waitForEvent("download");
-  await result.getByRole("button", { name: "スキルを書き出す" }).click();
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("payment-retries.zip");
-  expect(await download.failure()).toBeNull();
-  const archive = await download.path();
-  const skillPath = ".claude/skills/payment-retries/SKILL.md";
-  expect(execFileSync("unzip", ["-Z1", archive], { encoding: "utf8" }).trim().split("\n")).toEqual([skillPath]);
-  const skill = execFileSync("unzip", ["-p", archive, skillPath], { encoding: "utf8" });
-  expect(skill).toMatch(/^---\r?\n[\s\S]*?name: "payment-retries"[\s\S]*?\r?\n---\r?\n[\s\S]+$/);
-  expect(skill).toContain("Import `orderKey` from `./pay-client.mjs`");
-  for (const secret of ["sk_live_", "internal.corp.local", "@example.test"]) expect(skill).not.toContain(secret);
-  const expected = (Number(before!.match(/\$(\d+\.\d{2})/)![1]) + 0.45).toFixed(2);
-  await page.getByRole("tab", { name: "収益" }).click();
-  await expect(earnings).toContainText(`$${expected}`);
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(page.getByRole("navigation").locator('[aria-current="step"]')).toHaveText(demoDict("ja").tabAgent);
+  await expect(page.getByText('gbrainx.search("')).toBeVisible();
+  await expect(page.getByRole("button", { name: BUY.ja, exact: true })).toHaveCount(1);
+
+  // Click 3: Buy plays the session and records the result as solved; click 4 opens Earnings.
+  await buyAndOpenEarnings(page, "ja");
+  expect((await ledger(page)).map((tx) => [tx.packId, tx.result])).toEqual([["payment-retries", "solved"]]);
+  await expect(page.getByTestId("earn-balance")).toHaveText("$13.81");
+  await expect(page.getByTestId("earn-uses")).toHaveText("87");
+  await expect(page.getByRole("row").filter({ hasText: "Payment retries" })).toBeVisible();
 });
 
-test("the English run has search terms that are short keyword phrases and ends in a purchase", async ({ page }) => {
+test("the Keep path and the English strings also end in a purchase and Earnings", async ({ page }) => {
   await open(page, "en");
   await page.getByRole("button", { name: SAMPLE.en }).click();
   await expect(ready(page)).toBeVisible({ timeout: 15_000 });
@@ -88,22 +86,27 @@ test("the English run has search terms that are short keyword phrases and ends i
     expect(line.split(/\s+/).length).toBeLessThanOrEqual(4);
     expect(line).not.toMatch(/[\d\\/]/);
   }
-  await page.getByRole("button", { name: "Confirm and publish" }).click();
-  await page.getByLabel("Search", { exact: true }).fill(lines[0]);
-  await page.getByRole("button", { name: "Search", exact: true }).click();
-  const result = page.getByRole("listitem").filter({ hasText: "Payment retries" });
-  await expect(result).toHaveCount(1);
-  await result.getByRole("button", { name: "Buy" }).click();
-  await expect(result.getByRole("button", { name: /Export skill/ })).toBeVisible();
-  await page.screenshot({ path: process.env.E2E_SHOT_DIR ? `${process.env.E2E_SHOT_DIR}/default-terms-purchase.png` : undefined });
+  const keep = page.getByTestId("paragraph-oncall-rotation#1").getByRole("button", { name: "Keep" });
+  await keep.click();
+  await expect(ready(page)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: WORDS.en.confirm })).toBeEnabled();
+  await page.getByRole("button", { name: WORDS.en.confirm }).click();
+  await expect(page.getByText(new RegExp(`gbrainx\\.search\\("${lines[0]}"\\)`))).toBeVisible();
+  await expect(page.getByText(/Payment retries · \$0\.50 · Match \d+% · 0 secrets/)).toBeVisible();
+  await buyAndOpenEarnings(page, "en");
+  expect((await ledger(page)).map((tx) => tx.result)).toEqual(["solved"]);
+  await expect(page.getByTestId("earn-balance")).toHaveText("$13.81");
+  await page.screenshot({ path: process.env.E2E_SHOT_DIR ? `${process.env.E2E_SHOT_DIR}/earnings.png` : undefined });
 });
 
-test("a real folder upload of samples/brain reaches the same publishable review screen", async ({ page }) => {
+test("a real folder upload of samples/brain goes through to the purchase and Earnings", async ({ page }) => {
   await open(page, "en");
   await page.getByLabel("Choose a folder", { exact: true }).setInputFiles(SAMPLE_DIR);
   await expect(ready(page)).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole("button", { name: "Confirm and publish" })).toBeEnabled();
   await expect(page.getByTestId("upload-summary").getByTestId("upload-loaded")).toHaveText("8");
+  await page.getByRole("button", { name: WORDS.en.confirm }).click();
+  await buyAndOpenEarnings(page, "en");
+  expect((await ledger(page)).map((tx) => tx.result)).toEqual(["solved"]);
 });
 
 for (const lang of ["ja", "en"] as const) test(`isolated pages are removed on their own (${lang})`, async ({ page }) => {
@@ -124,6 +127,7 @@ for (const lang of ["ja", "en"] as const) test(`isolated pages are removed on th
     await rm(directory, { recursive: true, force: true });
   }
 });
+
 
 test("a folder without Markdown shows the error on step 1 and Start over returns to it", async ({ page }) => {
   const directory = await mkdtemp(join(tmpdir(), "gbrainx-nomd-"));
@@ -146,32 +150,79 @@ test("a folder without Markdown shows the error on step 1 and Start over returns
   }
 });
 
-for (const [lang, width] of [["en", 1440], ["en", 390], ["ja", 390]] as const) test(`the review screen fits the viewport (${lang}, ${width}px)`, async ({ page }) => {
+test("Start over on the buyer step returns to step 1 and the step indicator cannot be clicked", async ({ page }) => {
+  await open(page, "en");
+  await page.getByRole("button", { name: SAMPLE.en }).click();
+  await expect(ready(page)).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: WORDS.en.confirm }).click();
+  const indicator = page.getByRole("navigation").locator('[aria-current="step"]');
+  await expect(indicator).toHaveText(demoDict("en").tabAgent);
+  await expect(page.getByRole("navigation").getByRole("button")).toHaveCount(0);
+  await page.getByRole("button", { name: "Start over" }).click();
+  await expect(page.getByTestId("upload-box")).toBeVisible();
+  await expect(indicator).toHaveText(demoDict("en").tabFactory);
+});
+
+for (const [lang, width] of [["en", 1440], ["en", 390], ["ja", 390]] as const) test(`every step fits the viewport (${lang}, ${width}px)`, async ({ page }) => {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
   await open(page, lang);
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  const fits = () => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  await fits();
   await page.getByRole("button", { name: SAMPLE[lang] }).click();
   await expect(ready(page)).toBeVisible({ timeout: 15_000 });
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  await fits();
   await expect(page.getByRole("button", { name: WORDS[lang].confirm })).toBeVisible();
+  await page.getByRole("button", { name: WORDS[lang].confirm }).click();
+  await fits();
+  await page.getByRole("button", { name: BUY[lang], exact: true }).click();
+  await expect(page.getByRole("button", { name: EARN[lang] })).toBeVisible({ timeout: 10_000 });
+  await fits();
+  await page.getByRole("button", { name: EARN[lang] }).click();
+  await fits();
 });
 
 test("the load confirmation is announced without pushing the panel down", async ({ page }) => {
   await open(page, "en");
-  const top = () => page.locator("#panel-factory").evaluate((panel) => Math.round(panel.getBoundingClientRect().top));
+  const top = () => page.locator("main > section").evaluate((panel) => Math.round(panel.getBoundingClientRect().top));
   const before = await top();
   await page.getByRole("button", { name: SAMPLE.en }).click();
   await expect(page.getByRole("status").filter({ hasText: "Loaded 8 pages." })).toHaveCount(1);
   expect(await top()).toBe(before);
 });
 
-test("the Earnings heading is an h1 at the same position as the demo, without the demo-data badge", async ({ page }) => {
-  await page.goto("/app?lang=en");
-  await expect(page.getByRole("button", { name: "Reset to initial state" })).toBeEnabled();
-  await page.getByRole("tab", { name: /Earnings/ }).click();
+test("the Earnings heading is an h1 at the same position as the demo and the figures are labelled as test data", async ({ page }) => {
+  await open(page, "en");
+  await page.getByRole("button", { name: SAMPLE.en }).click();
+  await expect(ready(page)).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: WORDS.en.confirm }).click();
+  await buyAndOpenEarnings(page, "en");
   const heading = page.getByRole("heading", { level: 1, name: "Earnings" });
   await expect(heading).toBeVisible();
   expect(Math.round((await heading.boundingBox())!.y)).toBe(100);
   await expect(page.getByText("Last 30 days")).toBeVisible();
-  await expect(page.getByText("Demo test data")).toHaveCount(0);
+  await expect(page.getByText("Demo test data")).toHaveCount(1);
+});
+
+test("the gate count, the pack line and the Secrets removed rows come from the same list", async ({ page }) => {
+  await open(page, "en");
+  await page.getByRole("button", { name: SAMPLE.en }).click();
+  await expect(ready(page)).toBeVisible({ timeout: 15_000 });
+  const rows = await page.locator("[data-card='scrub'] span[style*='line-through']").count();
+  // A function word at the start of a sentence is not a name, so nothing is removed from the sample's kept text.
+  expect(rows).toBe(0);
+  await expect(page.getByText(`${rows} redactions · rescan 0`)).toBeVisible();
+  await expect(page.getByText(`${rows} removed`)).toBeVisible();
+  await expect(page.getByText("No secrets found in the kept text.")).toBeVisible();
+});
+
+test("a Keep that cannot change the pack says so before the click and after it", async ({ page }) => {
+  await open(page, "en");
+  await page.getByRole("button", { name: SAMPLE.en }).click();
+  await expect(ready(page)).toBeVisible({ timeout: 15_000 });
+  const card = page.getByTestId("paragraph-oncall-rotation#1");
+  await expect(card).toContainText("Keeping changes nothing");
+  await card.getByRole("button", { name: "Keep" }).click();
+  await expect(ready(page)).toBeVisible({ timeout: 15_000 });
+  await expect(card).toContainText("stays out of the pack");
+  await expect(page.getByText(/paragraphs left out \(1 marked Keep but dropped for having no links\)/)).toBeVisible();
 });

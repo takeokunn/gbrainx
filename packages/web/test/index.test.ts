@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createInitialStore, purchase } from '../../core/src/index';
-import { calculateEarnings, detectMode, readStore, saveStore, STORAGE_KEY, subscribeStore } from '../src/index';
+import { calculateEarnings, readStore, saveStore, STORAGE_KEY, subscribeStore } from '../src/index';
 
 function memoryStorage(): Storage {
   const data = new Map<string, string>();
@@ -128,30 +128,6 @@ describe('browser store', () => {
     unsubscribe();
     send(STORAGE_KEY);
     expect(callback).toHaveBeenCalledTimes(3);
-  });
-});
-
-describe('mode detection', () => {
-  it('selects local only on a successful health response', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, version: 1 }) }));
-    await expect(detectMode()).resolves.toBe('local');
-    expect(fetch).toHaveBeenCalledWith('http://127.0.0.1:4747/api/health', expect.objectContaining({ signal: expect.any(AbortSignal) }));
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: false }) }));
-    await expect(detectMode()).resolves.toBe('browser');
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-    await expect(detectMode()).resolves.toBe('browser');
-  });
-
-  it('returns browser after 500 ms even if fetch or its body never settles', async () => {
-    vi.useFakeTimers();
-    vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise(() => {})));
-    const pending = detectMode();
-    await vi.advanceTimersByTimeAsync(500);
-    await expect(pending).resolves.toBe('browser');
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: () => new Promise(() => {}) }));
-    const body = detectMode();
-    await vi.advanceTimersByTimeAsync(500);
-    await expect(body).resolves.toBe('browser');
   });
 });
 

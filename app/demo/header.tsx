@@ -2,7 +2,7 @@ import { palette } from "./palette";
 import type { DemoView, Lang, View } from "./model";
 import type { Dict } from "./i18n";
 
-type AppHeader = { view: View; lang: Lang; current: number; setView: (view: View) => void; setLang: (lang: Lang) => void; restart: () => void; resetDisabled: boolean; undo?: () => void; undoLabel: string; restartLabel: string };
+type AppHeader = { view: View; lang: Lang; current: number; setLang: (lang: Lang) => void; restart: () => void; resetDisabled: boolean; undo?: () => void; undoLabel: string; restartLabel: string };
 export function Header(props: { view: DemoView } | { app: AppHeader; t: Dict }) {
   const demo = "view" in props ? props.view : undefined;
   const app = "app" in props ? props.app : undefined;
@@ -38,8 +38,10 @@ export function Header(props: { view: DemoView } | { app: AppHeader; t: Dict }) 
           </a>
           <span className="demo-hdrtag" style={{ fontSize: 12, color: palette.headerAccent, border: `1px solid ${palette.navyBorder}`, borderRadius: 999, padding: "2px 10px" }}>{t.ext}</span>
         </div>
-        <nav role={app ? "tablist" : undefined} aria-label={t.viewsLabel} style={{ display: "flex", gap: 4, padding: 4, background: palette.navyRaised, borderRadius: 999 }}>
-          {([['factory', t.tabFactory], ['agent', t.tabAgent], ['earnings', t.tabEarn]] as const).map(([id, label]) => <button key={id} className="demo-tab" type="button" role={app ? "tab" : undefined} id={app ? `tab-${id}` : undefined} aria-controls={app ? `panel-${id}` : undefined} aria-selected={app ? state.view === id : undefined} onClick={() => actions.setView(id)} aria-pressed={app ? undefined : state.view === id} style={tabStyle(state.view === id)}>{label}</button>)}
+        <nav aria-label={t.viewsLabel} style={{ display: "flex", gap: 4, padding: 4, background: palette.navyRaised, borderRadius: 999 }}>
+          {([['factory', t.tabFactory], ['agent', t.tabAgent], ['earnings', t.tabEarn]] as const).map(([id, label]) => app
+            ? <span key={id} className="demo-tab" aria-current={state.view === id ? "step" : undefined} style={{ ...tabStyle(state.view === id), cursor: "default", display: "inline-flex", alignItems: "center", boxSizing: "border-box" }}>{label}</span>
+            : <button key={id} className="demo-tab" type="button" onClick={() => demo!.actions.setView(id)} aria-pressed={state.view === id} style={tabStyle(state.view === id)}>{label}</button>)}
         </nav>
         <div style={{ flex: "1 1 auto" }} />
         <div role="img" aria-label={t.progressLabel} style={{ display: "flex", alignItems: "center", gap: 6 }}>

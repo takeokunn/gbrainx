@@ -34,10 +34,14 @@ it("renders no Japanese text in English across the tabs, including the sample fl
   await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
   expect(container.querySelector('[data-testid="review-screen"]')).not.toBeNull();
   expect(CJK.test(visibleText(container))).toBe(false);
-  await click("Claude Code");
-  await click("Search");
+  await click("Confirm and publish");
+  expect(container.textContent).toContain("gbrainx.search(");
   expect(CJK.test(visibleText(container))).toBe(false);
-  await click("Earnings");
+  await click("Buy");
+  await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+  expect(CJK.test(visibleText(container))).toBe(false);
+  await click("See earnings");
+  expect(container.querySelector("h1")?.textContent).toBe("Earnings");
   expect(CJK.test(visibleText(container))).toBe(false);
   await act(async () => root.unmount());
 });

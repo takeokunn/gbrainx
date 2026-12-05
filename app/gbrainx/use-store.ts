@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { buy as buyPack, createInitialStore, createSkillZip, decideBuy, hasPurchased, load, search, setTxResult, type Pack, type Page, type SearchResult, type Store } from "../../packages/core/src/index";
-import { detectMode, readStore, saveStore, subscribeStore } from "../../packages/web/src/index";
+import { buy as buyPack, createInitialStore, createSkillZip, decideBuy, hasPurchased, load, setTxResult, type Pack, type Page, type SearchResult, type Store } from "../../packages/core/src/index";
+import { readStore, saveStore, subscribeStore } from "../../packages/web/src/index";
 import { createImportZip } from "../../packages/web/src/import-zip";
 import { fill, getT, type Lang } from "./i18n";
 
@@ -8,25 +8,25 @@ export function useStore(lang: Lang = "en") {
   const t = getT(lang);
   const [store, setStore] = useState<Store>(() => createInitialStore());
   const [ready, setReady] = useState(false);
-  const [mode, setMode] = useState<"browser" | "local">("browser");
-  const [query, setQuery] = useState("");
-  const [searched, setSearched] = useState(false);
   const [message, setMessage] = useState("");
+  // Confirmations are announced to screen readers only; failures stay visible.
+  const [quiet, setQuiet] = useState(false);
   const [previous, setPrevious] = useState<Store | null>(null);
   const [sessionId, setSessionId] = useState("");
+  const say = (text: string) => { setMessage(text); setQuiet(false); };
+  const confirmed = (text: string) => { setMessage(text); setQuiet(true); };
 
   useEffect(() => {
     setSessionId(crypto.randomUUID());
     try {
       const result = readStore(window.localStorage);
       setStore(result.store); setReady(true);
-      if (result.recovered) setMessage(t.msgRecovered);
-    } catch { setMessage(t.msgLoadFailed); }
-    void detectMode().then(setMode);
+      if (result.recovered) say(t.msgRecovered);
+    } catch { say(t.msgLoadFailed); }
     return subscribeStore(window, (next) => {
       setStore(next.store); setReady(true);
-      if (next.recovered) setMessage(t.msgRecovered);
-    }, () => { setReady(false); setMessage(t.msgLoadFailed); });
+      if (next.recovered) say(t.msgRecovered);
+    }, () => { setReady(false); say(t.msgLoadFailed); });
   }, []);
 
   function persist(next: Store) {
@@ -36,35 +36,37 @@ export function useStore(lang: Lang = "en") {
   }
   function publish(draft: Pack | null, pages: Page[]): boolean {
     if (!draft) return false;
-    if (store.packs.some((pack) => pack.id === draft.id)) { setMessage(t.msgDuplicateId); return false; }
+    if (store.packs.some((pack) => pack.id === draft.id)) { say(t.msgDuplicateId); return false; }
     try {
       persist({ ...store, rev: store.rev + 1, brain: { pages }, packs: [...store.packs, draft] });
-      setMessage(t.msgPublished);
+      confirmed(t.msgPublished);
       return true;
-    } catch { setMessage(t.msgSaveFailed); return false; }
+    } catch { say(t.msgSaveFailed); return false; }
   }
-  function buy(result: SearchResult) {
+  // Returns the id of the purchase transaction, or null when nothing was bought.
+  function buy(result: SearchResult): string | null {
     const decision = decideBuy(store, result.id, sessionId, result.score);
-    if (!decision.ok) { setMessage(fill(t.msgBuyFailed, { reason: t.buyReasons[decision.code] ?? decision.code })); return; }
+    if (!decision.ok) { say(fill(t.msgBuyFailed, { reason: t.buyReasons[decision.code] ?? decision.code })); return null; }
     const bought = buyPack(store, result.id, sessionId, "web", new Date().toISOString(), crypto.randomUUID(), store.rev, result.score);
-    if (!bought.ok) { setMessage(fill(t.msgBuyFailed, { reason: t.buyReasons[bought.code] ?? bought.code })); return; }
+    if (!bought.ok) { say(fill(t.msgBuyFailed, { reason: t.buyReasons[bought.code] ?? bought.code })); return null; }
     try {
       if (!bought.alreadyPurchased) persist(bought.store);
-      setMessage(fill(bought.alreadyPurchased ? t.msgAlreadyBought : t.msgBought, { title: result.title }));
-    } catch { setMessage(t.msgBuySaveFailed); }
+      confirmed(fill(bought.alreadyPurchased ? t.msgAlreadyBought : t.msgBought, { title: result.title }));
+      return bought.tx.id;
+    } catch { say(t.msgBuySaveFailed); return null; }
   }
   function download(packId: string, kind: "skill" | "brain") {
     const tx = store.ledger.find((item) => item.packId === packId);
     const pack = store.packs.find((item) => item.id === packId);
     if (!tx || !pack || !hasPurchased(store, packId)) {
       const reason = t.msgNeedBuy;
-      setMessage(reason); return { ok: false as const, reason };
+      say(reason); return { ok: false as const, reason };
     }
     try {
       const loaded = load(store, packId);
       if (!loaded.ok) {
         const reason = fill(t.msgPackLoadFailed, { code: loaded.code });
-        setMessage(reason); return { ok: false as const, reason };
+        say(reason); return { ok: false as const, reason };
       }
       const bytes = Uint8Array.from(kind === "skill" ? createSkillZip(pack) : createImportZip(pack, tx.at));
       const url = URL.createObjectURL(new Blob([bytes.buffer], { type: "application/zip" }));
@@ -74,23 +76,22 @@ export function useStore(lang: Lang = "en") {
       return { ok: true as const };
     } catch (error) {
       const reason = error instanceof Error ? error.message : t.msgExportFailed;
-      setMessage(reason); return { ok: false as const, reason };
+      say(reason); return { ok: false as const, reason };
     }
   }
   function markResult(txId: string, result: "solved" | "unsolved") {
     const updated = setTxResult(store, txId, result);
-    if (!updated.ok) { setMessage(fill(t.msgResultFailed, { code: updated.code })); return; }
-    try { persist(updated.store); setMessage(t.msgResultSaved); } catch { setMessage(t.msgResultSaveFailed); }
+    if (!updated.ok) { say(fill(t.msgResultFailed, { code: updated.code })); return; }
+    try { persist(updated.store); confirmed(t.msgResultSaved); } catch { say(t.msgResultSaveFailed); }
   }
   function reset() {
-    try { persist({ ...createInitialStore(), rev: store.rev + 1 }); setPrevious(store); setMessage(t.msgReset); return true; }
-    catch { setMessage(t.msgSaveFailed); return false; }
+    try { persist({ ...createInitialStore(), rev: store.rev + 1 }); setPrevious(store); confirmed(t.msgReset); return true; }
+    catch { say(t.msgSaveFailed); return false; }
   }
   function undo() {
     if (!previous) return;
     try { persist({ ...previous, rev: store.rev + 1 }); setPrevious(null); }
-    catch { setMessage(t.msgSaveFailed); }
+    catch { say(t.msgSaveFailed); }
   }
-  return { store, ready, mode, query, setQuery, searched, setSearched, message, setMessage, previous, sessionId,
-    results: searched ? search(query, store) : [], publish, buy, download, markResult, reset, undo };
+  return { store, ready, message, quiet, setMessage: say, previous, sessionId, publish, buy, download, markResult, reset, undo };
 }

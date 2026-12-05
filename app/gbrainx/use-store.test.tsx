@@ -10,7 +10,6 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); window.localStora
 
 it("returns export success and failure with a reason", async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
   vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:test"), revokeObjectURL: vi.fn() }));
   const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   const initial = createInitialStore();

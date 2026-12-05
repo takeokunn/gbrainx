@@ -46,28 +46,6 @@ export function subscribeStore(target: Window, callback: (result: StoreReadResul
   return () => target.removeEventListener('storage', onStorage);
 }
 
-export async function detectMode(): Promise<'browser' | 'local'> {
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const response = await Promise.race([
-      fetch('http://127.0.0.1:4747/api/health', { signal: controller.signal }),
-      new Promise<never>((_, reject) => { timer = setTimeout(() => { controller.abort(); reject(new Error('Health check timed out')); }, 500); }),
-    ]);
-    if (!response.ok) return 'browser';
-    const payload: unknown = await Promise.race([
-      response.json(),
-      new Promise<never>((_, reject) => { controller.signal.addEventListener('abort', () => reject(new Error('Health check timed out')), { once: true }); }),
-    ]);
-    return payload !== null && typeof payload === 'object' && 'ok' in payload && payload.ok === true ? 'local' : 'browser';
-  } catch {
-    return 'browser';
-  } finally {
-    clearTimeout(timer);
-    controller.abort();
-  }
-}
-
 export function calculateEarnings(store: Store) {
   const ownIds = new Set(store.packs.filter((pack) => pack.author === 'you').map((pack) => pack.id));
   const transactions = store.ledger.filter((tx) => ownIds.has(tx.packId));

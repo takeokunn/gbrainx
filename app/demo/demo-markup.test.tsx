@@ -1,10 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { demoFactoryData } from "./display-data";
+import { AgentView } from "./agent-view";
+import { demoEarningsData, demoFactoryData } from "./display-data";
+import { EarningsView } from "./earnings-view";
 import { FactoryView } from "./factory-view";
 import { Header } from "./header";
 import { getDict } from "./i18n";
-import { initialState, MEMORY_PAGES, type DemoActions, type DemoState, type DemoView, type FactoryPhase } from "./model";
+import { initialState, MEMORY_PAGES, type DemoActions, type DemoState, type DemoView, type FactoryPhase, type TerminalPhase } from "./model";
+import { demoTerminalData } from "./terminal-data";
 
 // The markup of /demo is the reference the app view is built on; these snapshots pin it byte for byte.
 const noop = vi.fn();
@@ -29,5 +32,19 @@ describe("demo markup", () => {
   it.each(["en", "ja"] as const)("Header: %s", (lang) => {
     for (const view of ["factory", "agent", "earnings"] as const) expect(renderToStaticMarkup(<Header view={makeView({ lang, view })} />)).toMatchSnapshot(view);
     for (const fPhase of [0, 5] as FactoryPhase[]) expect(renderToStaticMarkup(<Header view={makeView({ lang, fPhase })} />)).toMatchSnapshot(`phase ${fPhase}`);
+  });
+  it.each(["en", "ja"] as const)("AgentView: %s", (lang) => {
+    for (const tPhase of [0, 1, 2, 3, 4, 5, 6] as TerminalPhase[]) {
+      const view = makeView({ lang, view: "agent", tPhase, published: true });
+      expect(renderToStaticMarkup(<AgentView view={view} data={demoTerminalData(view.t, tPhase)} />)).toMatchSnapshot(`phase ${tPhase}`);
+    }
+    const imported = makeView({ lang, view: "agent", tPhase: 6, imported: true });
+    expect(renderToStaticMarkup(<AgentView view={imported} data={demoTerminalData(imported.t, 6, true)} />)).toMatchSnapshot("imported");
+  });
+  it.each(["en", "ja"] as const)("EarningsView: %s", (lang) => {
+    for (const [name, patch] of [["initial", {}], ["published", { published: true }], ["paid", { published: true, tPhase: 3 }], ["solved", { published: true, tPhase: 6 }]] as const) {
+      const view = makeView({ lang, view: "earnings", ...patch });
+      expect(renderToStaticMarkup(<EarningsView view={view} data={demoEarningsData(view)} />)).toMatchSnapshot(name);
+    }
   });
 });

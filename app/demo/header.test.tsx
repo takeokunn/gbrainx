@@ -25,6 +25,18 @@ describe("Header", () => {
     const html = renderToStaticMarkup(<Header app={app} t={getDict(lang)} />);
     expect(html).toMatch(new RegExp(`<a href="${href.replace("?", "\\?")}"[^>]*>.*GbrainX</span></a>`));
   });
+  it.each(["factory", "agent", "earnings"] as const)("shows the app step %s as a non-clickable indicator", (view) => {
+    const app = { view, lang: "en" as const, current: 0, setLang() {}, restart() {}, resetDisabled: false, undoLabel: "Undo", restartLabel: "Reset" };
+    const html = renderToStaticMarkup(<Header app={app} t={getDict("en")} />);
+    const nav = html.match(/<nav[^>]*>(.*?)<\/nav>/)![1];
+    expect(nav).not.toContain("<button");
+    expect(nav).not.toContain("role=");
+    const steps = [...nav.matchAll(/<span class="demo-tab"([^>]*)>([^<]+)<\/span>/g)];
+    expect(steps).toHaveLength(3);
+    const current = steps.filter((step) => step[1].includes('aria-current="step"'));
+    expect(current).toHaveLength(1);
+    expect(current[0][2]).toBe(getDict("en")[view === "factory" ? "tabFactory" : view === "agent" ? "tabAgent" : "tabEarn"]);
+  });
   it.each([
     ["initial", {}, 0],
     ["verifying", { fPhase: 4 }, 0],

@@ -169,6 +169,17 @@ describe('layered scrubbing', () => {
     expect(result.remaining).toBe(0);
   });
 
+  it('does not treat sentence-initial function words from excluded pages as names', () => {
+    const page: Page = { id: 'customer-note', title: 'Customer note', markdown: 'The Acme team reported it. This happened for Tanaka. When it failed, Use retries.', links: [], class: 'personal', keep: false };
+    const dictionary = buildForbiddenDictionary([page], ['The fix is to retry. This is safe. When it fails, use the key.']);
+    for (const word of ['The', 'This', 'When', 'Use']) expect(dictionary.terms).not.toContain(word);
+    expect(dictionary.terms).toEqual(expect.arrayContaining(['Acme', 'Tanaka', 'customer-note', 'Customer note']));
+    const result = scrubDetailed('The fix is to retry. This is safe. Acme and Tanaka stay private.', dictionary);
+    expect(result.markdown).toMatch(/^The fix is to retry\. This is safe\. \[REDACTED_NAME_\d\] and \[REDACTED_NAME_\d\] stay private\.$/);
+    expect(result.markdown).not.toMatch(/Acme|Tanaka/);
+    expect(result.remaining).toBe(0);
+  });
+
   it('handles long adversarial connection strings without an at sign', () => {
     const input = `db://user:${'a'.repeat(100_000)}`;
     const start = performance.now();

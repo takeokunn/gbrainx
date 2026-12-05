@@ -185,10 +185,20 @@ function replaceTerm(text: string, term: string, replace: () => string): string 
   return parts.join('');
 }
 
+// Capitalised only because they start a sentence; a name is never one of these. Words that double as
+// names (Will, May, Mark) are deliberately absent.
+const SENTENCE_STARTERS = new Set([
+  'The', 'This', 'That', 'These', 'Those', 'There', 'Then', 'When', 'Where', 'What', 'Which', 'While', 'Who', 'Why', 'How',
+  'And', 'But', 'For', 'From', 'With', 'Without', 'Not', 'Its', 'Our', 'Your', 'Their', 'Also', 'Each', 'Any', 'All', 'Some',
+  'After', 'Before', 'Because', 'Since', 'Until', 'Once', 'Use', 'Using', 'Do', 'Does', 'Did', 'Are', 'Was', 'Were', 'Has',
+  'Have', 'Had', 'Can', 'Could', 'Should', 'Would', 'Must', 'Only', 'Both', 'Either', 'Neither', 'Here', 'Note', 'See', 'Let',
+]);
+
 export function buildForbiddenDictionary(excluded: Page[], retained: string[]): ForbiddenDictionary {
   const terms = new Set<string>();
   for (const page of excluded) {
-    for (const term of [page.title, page.id, ...(page.markdown.match(/\b[A-Z][a-zA-Z]{2,}\b/g) ?? [])]) {
+    const words = (page.markdown.match(/\b[A-Z][a-zA-Z]{2,}\b/g) ?? []).filter((word) => !SENTENCE_STARTERS.has(word));
+    for (const term of [page.title, page.id, ...words]) {
       if (term.trim()) terms.add(term.trim());
     }
   }

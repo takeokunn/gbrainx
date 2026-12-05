@@ -104,3 +104,18 @@ it("re-runs gates 2 to 4 when a paragraph is toggled and keeps what the author t
   expect(Array.from(card.querySelectorAll("button")).find((element) => element.textContent === "Keep")!.getAttribute("aria-pressed")).toBe("true");
   expect(button("Confirm and publish").disabled).toBe(false);
 });
+
+it("says before the click that Keep changes nothing, then counts the kept-but-isolated paragraph in the pack line", async () => {
+  await mount("en");
+  await act(async () => button("Try with the sample GBrain").click());
+  await runSeconds(6);
+  const card = () => container.querySelector('[data-testid="paragraph-oncall-rotation#1"]')!;
+  expect(card().textContent).toContain("Keeping changes nothing");
+  const packLines = () => Array.from(container.querySelectorAll("div")).filter((element) => element.children.length === 0).map((element) => element.textContent ?? "");
+  expect(packLines().some((line) => /^\d+ paragraphs left out$/.test(line))).toBe(true);
+  await act(async () => Array.from(card().querySelectorAll("button")).find((element) => element.textContent === "Keep")!.click());
+  await runSeconds(2);
+  expect(card().textContent).toContain("stays out of the pack");
+  expect(card().textContent).not.toContain("Keeping changes nothing");
+  expect(container.textContent).toMatch(/\d+ paragraphs left out \(1 marked Keep but dropped for having no links\)/);
+});

@@ -5,6 +5,7 @@ import { classifyParagraphs } from './prune';
 import { resolveLink } from './links';
 import { doubleChargeSeed } from './double-charge-seed';
 export * from './scrub';
+export { resolveLink } from './links';
 export * from './prune';
 export * from './distill';
 export * from './import-files';

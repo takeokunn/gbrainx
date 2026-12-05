@@ -11,7 +11,14 @@ export function TerminalShell({ title, children, footer }: { title: string; chil
   </div>;
 }
 
-export function AgentView({ view, data }: { view: DemoView; data: TerminalData }) {
+// The app drives the same screen with its own session: its own primary action, extra secondary buttons and reset label.
+export type AgentSlots = {
+  primary?: { label: ReactNode; disabled: boolean; hidden?: boolean; onClick: () => void };
+  extra?: ReactNode;
+  resetLabel?: string;
+};
+
+export function AgentView({ view, data, slots = {} }: { view: DemoView; data: TerminalData; slots?: AgentSlots }) {
   const { state, t, actions } = view;
   const phase = state.tPhase;
   const running = phase > 0 && phase < 6;
@@ -25,7 +32,7 @@ export function AgentView({ view, data }: { view: DemoView; data: TerminalData }
         {running && <span aria-hidden="true" style={{ animation: "demo-cursor 1s steps(1) infinite" }}>▍</span>}
     </TerminalShell>
     <div style={{ display: "flex", gap: 12, marginTop: 20, flexWrap: "wrap", alignItems: "center" }}>
-      <button type="button" onClick={actions.play} disabled={running} style={{ ...button, border: `1.5px solid ${palette.navy}`, opacity: running ? 0.6 : 1, background: phase === 6 ? palette.white : palette.navy, color: phase === 6 ? palette.navy : palette.white }}>{running ? t.playing : phase === 6 ? t.replay : t.play}</button>
+      {!slots.primary?.hidden && <button type="button" onClick={slots.primary?.onClick ?? actions.play} disabled={slots.primary ? slots.primary.disabled : running} style={{ ...button, border: `1.5px solid ${palette.navy}`, opacity: (slots.primary ? slots.primary.disabled : running) ? 0.6 : 1, background: phase === 6 ? palette.white : palette.navy, color: phase === 6 ? palette.navy : palette.white }}>{slots.primary?.label ?? (running ? t.playing : phase === 6 ? t.replay : t.play)}</button>}
       {phase === 6 && <button type="button" onClick={() => actions.setView("earnings")} style={{ ...button, display: "inline-flex", alignItems: "center", gap: 8, background: palette.navy, color: palette.white }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2" /></svg>{t.toEarn} →</button>}
       {phase === 6 && <button type="button" onClick={actions.importPack} disabled={state.imported} style={{ ...button, display: "inline-flex", alignItems: "center", gap: 8, minHeight: 50, border: `1.5px solid ${palette.navy}`, background: palette.white, color: palette.navy, opacity: state.imported ? 0.6 : 1 }}>
         <svg width="16" height="16" viewBox="72 36 56 56" aria-hidden="true">
@@ -35,7 +42,8 @@ export function AgentView({ view, data }: { view: DemoView; data: TerminalData }
         </svg>
         {state.imported ? t.importDone : t.importBtn}
       </button>}
-      <button type="button" onClick={actions.resetAgent} style={{ border: 0, marginLeft: "auto", minHeight: 36, background: "transparent", color: palette.muted, fontSize: 13, textDecoration: "underline", cursor: "pointer" }}>{t.resetAgent}</button>
+      {phase === 6 && slots.extra}
+      <button type="button" onClick={actions.resetAgent} style={{ border: 0, marginLeft: "auto", minHeight: 36, background: "transparent", color: palette.muted, fontSize: 13, textDecoration: "underline", cursor: "pointer" }}>{slots.resetLabel ?? t.resetAgent}</button>
     </div>
   </section>;
 }

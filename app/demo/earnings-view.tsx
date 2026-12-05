@@ -23,7 +23,7 @@ export interface EarningsData {
   dailyMax: number;
   highlightToday: boolean;
   showNoPack: boolean;
-  packs: { title: string; meta: string; price: string; uses: number; solved: number; eval: string; earned: string; status: string; highlight: boolean }[];
+  packs: { title: string; meta: string; price: string; uses: number | string; solved: number | string; eval: string; earned: string; status: string; highlight: boolean }[];
   activity: { description: string; pages: string[] }[];
   pages: { name: string; count: number }[];
   pageMax: number;
