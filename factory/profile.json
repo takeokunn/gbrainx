@@ -40,8 +40,8 @@
     "max_rounds": 3
   },
   "deploy": {
-    "doc": "app/DEPLOY.md",
-    "command": "cd app && CLOUDFLARE_ENV=dev pnpm run build && CLOUDFLARE_ENV=dev pnpm run deploy",
+    "doc": "DEPLOY.md",
+    "command": "CLOUDFLARE_ENV=dev pnpm run build && CLOUDFLARE_ENV=dev pnpm run deploy",
     "dev_url": "unset"
   }
 }

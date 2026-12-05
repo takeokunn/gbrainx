@@ -12,7 +12,7 @@ description: 提出直前に、開発に使っている takeokunn/c0mpiled15 を
 | 項目 | 決定 | 理由 |
 | --- | --- | --- |
 | 履歴 | G2 で `./ops publish push` が main を「走査を通った木」の 1 commit に置き換え、main 以外の branch と tag、古い commit の Actions の実行記録を消す。そのあとで public にする | 調査資料はすでに履歴に入っている。いまから資料を外へ移しても、提出時の置き換えは必要なまま。1 回のコマンドで済む置き換えに一本化する |
-| 公開する範囲 | `publish/manifest.txt` に書いたものだけ。`app/`、`.github/workflows/deploy.yml`、`factory/`、`scenarios/`、`spec/`、`publish/`、`CLAUDE.md`、`.gitignore`、`.claude/` の工場の部分、`publish/README.md` を写した `README.md` | 審査されるのは工場とプロダクト。除外を列挙する方式では、足したファイルが漏れる |
+| 公開する範囲 | `publish/manifest.txt` に書いたものだけ。アプリのソースと設定、`.github/workflows/deploy.yml`、`factory/`、`scenarios/`、`spec/`、`publish/`、`CLAUDE.md`、`.gitignore`、`.claude/` の工場の部分、`publish/README.md` を写した `README.md` | 審査されるのは工場とプロダクト。除外を列挙する方式では、足したファイルが漏れる |
 | 公開しない範囲 | `docs/`（調査資料、主催者と審査員の分析）、skill の `hackathon-brief`、`demo-and-submit`、`publish-submission`、コマンドの `/kickoff`、`/pitch`、`/publish`、`/retro`、`/submit-check`、agent の `judge`、追跡しないファイル | 置き換えた 1 commit に入らないので、public の main には現れない |
 | どこにも書かないもの | 秘密の値、個人情報（氏名、メールアドレス、手元の絶対パス）、勤務先や取引先の名前、私的なホスト名、Luma の招待 URL のトークン | 置き換えた古い commit も、SHA を知る人には GitHub が返しうる [推測]。そのため公開しない範囲にも書かない。`guard.sh` が編集のたびに、`./ops ship` が push のたびに denylist と gitleaks で止める |
 | 走査 | `./ops publish scan` が、残す木を gitleaks と denylist で、履歴全体を gitleaks で調べる。ツールか `publish/denylist.local` が欠けたら失敗にする | 名前、社名、ホスト名は repo に書けないので、追跡しない `denylist.local` にだけ置く |

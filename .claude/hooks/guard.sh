@@ -5,7 +5,6 @@
 set -euo pipefail
 input="$(cat)"
 root="${CLAUDE_PROJECT_DIR:-$PWD}"
-app_rel=app # keep in step with app_rel in ./ops
 tool="$(jq -r '.tool_name // ""' <<<"$input")"
 path="$(jq -r '.tool_input.file_path // .tool_input.path // ""' <<<"$input")"
 command="$(jq -r '.tool_input.command // ""' <<<"$input")"
@@ -84,7 +83,13 @@ esac
 
 if [ "${FACTORY_ROLE:-}" = builder ]; then
   case "$tool" in
-    Edit | Write) case "$path" in "$root/$app_rel"/* | "$app_rel"/*) ;; *) block "builder may edit only $app_rel/ (got: $path)" ;; esac ;;
+    Edit | Write)
+      relative="${path#"$root"/}"
+      case "$relative" in /* | ../* | */../* | */..) block "builder path escapes the project" ;; esac
+      case "$relative" in
+        app/* | public/* | workers/* | package.json | pnpm-lock.yaml | pnpm-workspace.yaml | .node-version | react-router.config.ts | vite.config.ts | vitest.config.ts | tsconfig.json | tsconfig.cloudflare.json | tsconfig.node.json | worker-configuration.d.ts | wrangler.json) ;;
+        *) block "builder may edit only application paths (got: $path)" ;;
+      esac ;;
     Bash)
       case "$command" in *"git push"* | *wrangler* | *"gh "* | *deploy*) block "builder may not push, deploy or call GitHub; ./ops loop ships after the scenarios pass" ;; esac
       if grep -qE "(^|[[:space:]/])ops[[:space:]]+(ship|loop|rollback|publish)" <<<"$command"; then block "builder may not ship, publish or start another loop"; fi

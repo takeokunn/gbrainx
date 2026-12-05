@@ -49,7 +49,7 @@ claude -p "<指示>" \
 
 ### デプロイ
 
-デプロイ先は Cloudflare Workers にした。wrangler はこの Mac に入っていない [確認済: `which`] ので `pnpm -C app exec wrangler` を使い、ログインは家で済ませる。製品の選定理由、無料枠の上限、preview、当日の落とし穴は `.claude/skills/cloudflare-deploy/SKILL.md` に、デプロイの手順は `app/DEPLOY.md` にある。
+デプロイ先は Cloudflare Workers にした。wrangler はこの Mac に入っていない [確認済: `which`] ので `pnpm exec wrangler` を使い、ログインは家で済ませる。製品の選定理由、無料枠の上限、preview、当日の落とし穴は `.claude/skills/cloudflare-deploy/SKILL.md` に、デプロイの手順は `DEPLOY.md` にある。
 
 ## ハマりどころ
 

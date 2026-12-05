@@ -14,9 +14,9 @@ tools: Read, Grep, Glob, Bash
 
 1. `jj diff --git -r <change>` を読む。変更したパスが、lead が割り当てたパスの中にあるかを確かめる。
 2. 仕様の節にある振る舞いがそれぞれ実装されているかを確かめ、実装しているファイルと行を示す。
-3. `pnpm -C <workspace>/app test` を実行し、結果の要約の行を引用する。
+3. `pnpm -C <workspace> test` を実行し、結果の要約の行を引用する。
 4. 正しさゲートの 1〜7 を 1 つずつ確かめる。確かめられない項目は `unchecked` に入れ、合格にしない。
-5. 正しさゲート 2 は、`pnpm -C <workspace>/app run typecheck`、`pnpm -C <workspace>/app run lint`、`CLOUDFLARE_ENV=dev pnpm -C <workspace>/app run build` で確かめる。デプロイはしない。
+5. 正しさゲート 2 は、`pnpm -C <workspace> run typecheck`、`pnpm -C <workspace> run lint`、`CLOUDFLARE_ENV=dev pnpm -C <workspace> run build` で確かめる。デプロイはしない。
 
 ## してはいけないこと
 

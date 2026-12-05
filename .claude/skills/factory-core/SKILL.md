@@ -30,7 +30,7 @@ description: すべての /コマンドと agent が最初に読む共通規則�
 | 禁止 | 他チームの成果物、審査員への連絡、SNS やフォームへの投稿、Cloudflare と GitHub の認証や課金の操作、secret の値の読み書き、repo の設定の変更 |
 | 禁止 | 実在の行政サイトや外部サービスへの自動アクセス。デモのデータは架空か公開資料から作る |
 | 人の承認が要る | G1、G2。`factory/profile.json` の `times`、`submission`、`team` の変更 |
-| 許可 | `app/` の中のすべて、`spec/SPEC.md`（G1 の部分を除く）、`factory/plan.md`、`factory/DECISIONS.md` への追記、`publish/README.md` と `publish/config.json` の編集、`./ops ship` による `main` への push、`./ops rollback` |
+| 許可 | `app/`、`public/`、`workers/` とルートのアプリ設定、`spec/SPEC.md`（G1 の部分を除く）、`factory/plan.md`、`factory/DECISIONS.md` への追記、`publish/README.md` と `publish/config.json` の編集、`./ops ship` による `main` への push、`./ops rollback` |
 
 - 持ち込みのコード（この雛形）は使ってよいと操作者が判断している。主催者の規則には記載がない [確認済: `hackathon-brief`]。README の「Built before the event」と「Built today」で必ず分けて申告する。
 
@@ -39,7 +39,7 @@ description: すべての /コマンドと agent が最初に読む共通規則�
 push の前に `./ops ship` が次のものを止める。速度のためでも外さない。
 
 1. 秘密の値、API トークン、`.env` の値が diff に入る（gitleaks）。個人情報は gitleaks では見つからないので、書かない。
-2. `app/` が変わったのに `pnpm run typecheck`、`pnpm run lint`、`pnpm run test`、`CLOUDFLARE_ENV=dev pnpm run build` のどれかが通らない。Actions も同じ 4 つを通らなければデプロイしない [確認済: `.github/workflows/deploy.yml`]。
+2. アプリが変わったのに `pnpm run typecheck`、`pnpm run lint`、`pnpm run test`、`CLOUDFLARE_ENV=dev pnpm run build` のどれかが通らない。Actions も同じ 4 つを通らなければデプロイしない [確認済: `.github/workflows/deploy.yml`]。
 
 次のものは push の後に確かめ、次の ship で直す。
 
@@ -84,7 +84,7 @@ lead は 1 つだけで、オーケストレーターの対話セッション。
 | implementer | `.claude/agents/implementer.md` | 候補 1 件の実装。専用の jj workspace で、割り当てたパスだけ編集する | JSON（`factory-loop` の「agent への依頼文」） |
 | verifier | `.claude/agents/verifier.md` | 認証、決済、データの削除など、壊すと戻せない変更だけを ship の前に確かめる。編集しない | JSON |
 | judge | `.claude/agents/judge.md` | 審査員の目で README と台本を採点する。編集しない | JSON |
-| 工場の段階 | `./ops loop` の `claude -p` | plan と build。`FACTORY_ROLE=builder` で `app/` だけを編集する。シナリオが通れば `./ops loop` が ship する | `factory/log.jsonl` の行 |
+| 工場の段階 | `./ops loop` の `claude -p` | plan と build。`FACTORY_ROLE=builder` で アプリのパスだけを編集する。シナリオが通れば `./ops loop` が ship する | `factory/log.jsonl` の行 |
 
 - lead は `./ops ship` の結果と `./ops verify` の判定で次の手を決め、agent の報告では決めない。
 - 強制する制約はスクリプトと hooks に置く。プロンプトだけで守らせる規則にはその旨を書く。
@@ -105,6 +105,6 @@ lead は 1 つだけで、オーケストレーターの対話セッション。
 
 - 対象（仕様の節、失敗したシナリオ名、judge の指摘、dev の URL で人が見つけたこと）
 - 仮説と、変わると予想する指標（合格数、動画で見せる場面）
-- 触るパス（`app/` の下に限る）
+- 触るアプリのパス
 - 証拠の種類（`[measured]`、`[code]`）
 - 戻し方（push 前は workspace を捨てる。push 後は `jj revert` を ship する。URL が壊れたら `./ops rollback`）

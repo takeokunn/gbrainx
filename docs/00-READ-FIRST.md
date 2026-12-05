@@ -23,7 +23,7 @@
 
 ここには確認結果と前提だけを置く。
 
-- Claude Code 2.1.336 と Codex はこの Mac に入っている [確認済: `claude --version`、`which codex`]。wrangler は単体では入っていないので、`app/` の依存として `pnpm -C app exec wrangler` で使う [確認済: `which`]。CleanShot X と iMovie は入っている [確認済: `/Applications`]。
+- Claude Code 2.1.336 と Codex はこの Mac に入っている [確認済: `claude --version`、`which codex`]。wrangler は単体では入っていないので、ルートの依存として `pnpm exec wrangler` で使う [確認済: `which`]。CleanShot X と iMovie は入っている [確認済: `/Applications`]。
 - 提出用リポジトリは公開になる前提で、`.env` を `.gitignore` に入れてから最初のコミットをする。API キーをコミットしない。
 - Ollama には埋め込みモデル bge-m3 しかない [確認済: `ollama list`]。案 C（ローカルモデルだけで動かす工場）を選ぶなら、家の回線でコード生成モデルを取得する。
 - repo の最上位で `claude` を対話モードで一度起動して信頼の確認を承認するまで、`claude -p` は `.claude/settings.json` の許可リストを無視する [確認済]。

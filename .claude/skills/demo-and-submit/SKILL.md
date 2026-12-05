@@ -43,7 +43,7 @@ description: 終盤の進め方。目安の時刻、90 秒の台本、README、�
 | --- | --- | --- |
 | SC01 | repo が public で、`main` が走査を通った 1 commit だけになっている | `./ops publish check` が `FAIL` を出さない |
 | SC02 | 秘密の値と denylist の語がない | `./ops publish export` と `./ops publish scan` |
-| SC03 | 単体テストと隠しシナリオが通る | `./ops verify app sc03` |
+| SC03 | 単体テストと隠しシナリオが通る | `./ops verify . sc03` |
 | SC04 | 最新の「CI and Deploy」の実行が成功している | `gh run list -w deploy.yml -L 1` |
 | SC05 | アプリの URL が応答し、denylist の語を返さない | `./ops smoke <app_url>` |
 | SC06 | README に動画とアプリの URL、2 つの申告の節がある | `publish/README.md` と `./ops publish scan` |

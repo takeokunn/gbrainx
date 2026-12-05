@@ -49,11 +49,11 @@ Everything else is automatic: `./ops ship` scans the diff with gitleaks and buil
 ## Run it
 
 ```sh
-pnpm -C app install --frozen-lockfile
-./ops verify app local   # unit tests, then the hidden scenarios; prints a JSON verdict
+pnpm install --frozen-lockfile
+./ops verify . local   # unit tests, then the hidden scenarios; prints a JSON verdict
 ```
 
-Deployment to Cloudflare is described in `app/DEPLOY.md`.
+Deployment to Cloudflare is described in `DEPLOY.md`.
 
 ## About this repository
 

@@ -5,17 +5,17 @@ description: Cloudflare Workers で動くアプリの形、使う製品とその
 
 # cloudflare-deploy
 
-デプロイの仕組み（`wrangler` の設定、環境分け、GitHub Actions、secret の名前）は `app/DEPLOY.md` に書かれている。この skill は製品の選択、上限、落とし穴を定める。`app/DEPLOY.md` と食い違ったら `app/DEPLOY.md` に従い、食い違いを `factory/DECISIONS.md` に書く。
+デプロイの仕組み（`wrangler` の設定、環境分け、GitHub Actions、secret の名前）は `DEPLOY.md` に書かれている。この skill は製品の選択、上限、落とし穴を定める。`DEPLOY.md` と食い違ったら `DEPLOY.md` に従い、食い違いを `factory/DECISIONS.md` に書く。
 
 タグのない事実は 2026-12-05 に Cloudflare の公式文書で確かめた [確認済]。数値は文書の要約から取ったもので、原文と一字一句は照合していない。
 
 ## アプリの形
 
-- `app/` は React Router のアプリで、Cloudflare Workers で動く。設定は `app/wrangler.json` にあり、環境は `dev`（Worker `c0mpiled15-dev`）だけ [確認済: `app/DEPLOY.md`]。Actions がそこにデプロイし、提出にもその URL を使う（`publish-submission`）。
-- 環境はビルドのときの `CLOUDFLARE_ENV` で決まる。環境を変えたら必ずビルドし直す [確認済: `app/DEPLOY.md`]。
-- パッケージマネージャは pnpm（`app/package.json` の `packageManager` で固定、lockfile は `app/pnpm-lock.yaml`）[確認済]。npm と npx は使わない。
-- `typecheck`、`lint`、`test`（vitest）、`build` が通る状態を保つ。Actions は `pnpm install --frozen-lockfile` のあとにこの 4 つを通さないとデプロイしない [確認済: `.github/workflows/deploy.yml`]。`./ops ship` も push の前に同じ 4 つを通す。ローカル起動は `pnpm -C app run dev` [確認済: `app/package.json`]。
-- `compatibility_date` は 2025-10-08 で、`nodejs_compat` を指定している [確認済: `app/wrangler.json`]。指定を外さない。
+- repo のルートは React Router のプロジェクトで、Cloudflare Workers で動く。設定は `wrangler.json` にあり、環境は `dev`（Worker `c0mpiled15-dev`）だけ [確認済: `DEPLOY.md`]。Actions がそこにデプロイし、提出にもその URL を使う（`publish-submission`）。
+- 環境はビルドのときの `CLOUDFLARE_ENV` で決まる。環境を変えたら必ずビルドし直す [確認済: `DEPLOY.md`]。
+- パッケージマネージャは pnpm（`package.json` の `packageManager` で固定、lockfile は `pnpm-lock.yaml`）[確認済]。npm と npx は使わない。
+- `typecheck`、`lint`、`test`（vitest）、`build` が通る状態を保つ。Actions は `pnpm install --frozen-lockfile` のあとにこの 4 つを通さないとデプロイしない [確認済: `.github/workflows/deploy.yml`]。`./ops ship` も push の前に同じ 4 つを通す。ローカル起動は `pnpm run dev` [確認済: `package.json`]。
+- `compatibility_date` は 2025-10-08 で、`nodejs_compat` を指定している [確認済: `wrangler.json`]。指定を外さない。
 - 1 回の要求の CPU 時間は無料枠で 10 ms まで。重い計算（大きな PDF の解析、全件の走査）は要求の中でしない。
 - 秘密の値はコードにも `wrangler` の設定ファイルにも書かない。本番の値は人が登録する。
 
@@ -46,19 +46,19 @@ description: Cloudflare Workers で動くアプリの形、使う製品とその
 
 ## wrangler
 
-`wrangler` は `app/` の devDependencies にあり、`pnpm -C app exec wrangler` で使う（操作者の Mac には単体では入っていない）。
+`wrangler` はルートの devDependencies にあり、`pnpm exec wrangler` で使う（操作者の Mac には単体では入っていない）。
 
 | コマンド | 用途 | 承認 |
 | --- | --- | --- |
-| `pnpm -C app exec wrangler whoami`、`… deployments list`、`… versions list` | ログインの状態、デプロイと版の一覧を見る | 要らない（`settings.json` の `allow`） |
-| `pnpm -C app exec wrangler deploy`、`pnpm -C app run deploy` | 本番に出す。`--dry-run` で中身だけ確かめる。通常のデプロイは `./ops ship` で `main` に push し、GitHub Actions に任せる | `ask`（`settings.json`） |
-| `pnpm -C app exec wrangler versions upload --preview-alias <alias>` | 本番に出さずに版を作り、preview の URL を得る | `ask`（URL は誰でも開ける） |
-| `pnpm -C app exec wrangler d1 migrations apply <DB> --local` または `--remote` | D1 の移行。`--local` か `--remote` を必ず書く | `--remote` は `ask` |
+| `pnpm exec wrangler whoami`、`… deployments list`、`… versions list` | ログインの状態、デプロイと版の一覧を見る | 要らない（`settings.json` の `allow`） |
+| `pnpm exec wrangler deploy`、`pnpm run deploy` | 本番に出す。`--dry-run` で中身だけ確かめる。通常のデプロイは `./ops ship` で `main` に push し、GitHub Actions に任せる | `ask`（`settings.json`） |
+| `pnpm exec wrangler versions upload --preview-alias <alias>` | 本番に出さずに版を作り、preview の URL を得る | `ask`（URL は誰でも開ける） |
+| `pnpm exec wrangler d1 migrations apply <DB> --local` または `--remote` | D1 の移行。`--local` か `--remote` を必ず書く | `--remote` は `ask` |
 | `./ops rollback` | 中で `wrangler rollback [<VERSION_ID>] --name <worker> --message <msg>` を実行し、直前の版に戻す。`--message` を付けると対話の確認が出ない。`VERSION_ID` を省くと、最新の 1 つ前にアップロードした版に戻る。すぐ反映される [確認済: https://developers.cloudflare.com/workers/wrangler/commands/workers/ , 2026-12-05] | `ask`（人が権限の確認で承認する） |
 | `wrangler login`、`wrangler secret …` | ログインと秘密の値 | agent は使わない（`settings.json` で拒否）。人が行う |
 
 - 認証の優先順は環境変数 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_API_KEY` と `CLOUDFLARE_EMAIL` の組、`wrangler login` の OAuth の順。環境変数があると OAuth のログインより優先される。
-- 実際のコマンドと環境の名前は `app/DEPLOY.md` に従う。手元からのデプロイは `cd app && CLOUDFLARE_ENV=<環境> pnpm run build && CLOUDFLARE_ENV=<環境> pnpm run deploy` の形で、`factory/profile.json` の `deploy.command` には `dev` の形を写してある。
+- 実際のコマンドと環境の名前は `DEPLOY.md` に従う。手元からのデプロイは `CLOUDFLARE_ENV=<環境> pnpm run build && CLOUDFLARE_ENV=<環境> pnpm run deploy` の形で、`factory/profile.json` の `deploy.command` には `dev` の形を写してある。
 
 ## preview
 
@@ -82,17 +82,17 @@ description: Cloudflare Workers で動くアプリの形、使う製品とその
 agent はこの節の操作をしない。認証と課金に関わるため。
 
 1. Cloudflare のアカウントを用意し、ダッシュボードで workers.dev のサブドメインを登録する。サブドメインは公開 URL に出る。
-2. 手元の端末で `pnpm -C app install` のあと `pnpm -C app exec wrangler login` を実行し、`pnpm -C app exec wrangler whoami` で確かめる。ブラウザのない端末なら `login --device` を使う。
+2. 手元の端末で `pnpm install` のあと `pnpm exec wrangler login` を実行し、`pnpm exec wrangler whoami` で確かめる。ブラウザのない端末なら `login --device` を使う。
 3. GitHub Actions などから自動でデプロイするなら、アカウント単位の API トークンを作る。テンプレート「Edit Cloudflare Workers」で Workers のスクリプト、KV、R2、Tail、ルートの権限が付く。D1 を使うなら「D1 Edit」を足す [推測: 権限の一覧から導いた。`wrangler deploy` に要る権限の一覧は文書にない]。トークンの対象は 1 アカウントに絞る。
-4. トークンとアカウント ID は、`app/DEPLOY.md` に書かれた secret の名前でこの repo の Actions に登録し、変数 `CLOUDFLARE_ENV` を `dev` にする。repo に書かない。public にしたあとも同じ設定でデプロイが続く。
+4. トークンとアカウント ID は、`DEPLOY.md` に書かれた secret の名前でこの repo の Actions に登録し、変数 `CLOUDFLARE_ENV` を `dev` にする。repo に書かない。public にしたあとも同じ設定でデプロイが続く。
 5. 独自ドメインは使わない。使うなら、そのドメインのゾーンが Cloudflare で有効になっている必要がある。
 
 ## Terraform で管理するかどうか
 
 | 案 | 良い点 | 困る点 |
 | --- | --- | --- |
-| A: 当日は `wrangler` でデプロイし、Terraform は使わない（推奨） | `app/DEPLOY.md` の手順 1 つで済む。デプロイが数十秒で終わる | 設定がコードとして残らない |
+| A: 当日は `wrangler` でデプロイし、Terraform は使わない（推奨） | `DEPLOY.md` の手順 1 つで済む。デプロイが数十秒で終わる | 設定がコードとして残らない |
 | B: Worker を Terraform で管理する | 変更が plan で見える。アカウント全体の設定と同じ場所で管理できる | Release を作ってから apply するまで、1 回に数分かかる。`wrangler deploy` と同じ Worker を触ると、後からの方が上書きする |
-| C: アカウント単位の設定（サブドメイン、D1 の作成）だけを事前に Terraform で作る | 当日に作る手順が減る | 前日までに apply が要る。ID を `app/` の設定に写す必要がある |
+| C: アカウント単位の設定（サブドメイン、D1 の作成）だけを事前に Terraform で作る | 当日に作る手順が減る | 前日までに apply が要る。ID をルートの設定に写す必要がある |
 
 - 当日は A にする。B と C を選ぶなら操作者が決める。ID、ゾーン名、ドメイン名をこの repo に写さない。

@@ -12,7 +12,7 @@
 
 | パス | 中身 |
 | --- | --- |
-| `app/` | アプリ（React Router、Cloudflare Workers）。デプロイの仕組みは `app/DEPLOY.md`。この場所を変えたら、`ops` と `.claude/hooks/guard.sh` の `app_rel`、`publish/manifest.txt`、この行を直す |
+| `app/` | React Router のソース。設定と依存は repo のルート、デプロイの仕組みは `DEPLOY.md` |
 | `ops` | すべてのコマンドを実行するスクリプト。一覧は `./ops help` |
 | `spec/SPEC.md` | 工場が受け取る仕様 |
 | `spec/design/` | Claude Design から書き出した画面（単体の HTML と画像）と、画面の一覧 `spec/design/README.md`。見た目はここに、振る舞いは `spec/SPEC.md` に従う |
@@ -63,7 +63,7 @@
 
 ## 1 周の回し方
 
-- 変更は `./ops ship -m "<msg>" <paths>` で `main` に直接 push する。PR は使わない。`./ops ship` は fetch と rebase、gitleaks、denylist、`app/` が変わったときの typecheck、lint、test、build（CI と同じ）を通し、push する commit の一覧を出してから push する。そのあと GitHub Actions が dev の Worker にデプロイするのを待ち、URL を確かめる。
+- 変更は `./ops ship -m "<msg>" <paths>` で `main` に直接 push する。PR は使わない。`./ops ship` は fetch と rebase、gitleaks、denylist、アプリが変わったときの typecheck、lint、test、build（CI と同じ）を通し、push する commit の一覧を出してから push する。そのあと GitHub Actions が dev の Worker にデプロイするのを待ち、URL を確かめる。
 - `jj git push` と `git push` を直接使わない（`settings.json` と `guard.sh` が止める）。
 - 隠しシナリオは push の後に並行で回す（`./ops verify <app-dir> <label>`）。合格数が減ったら、直す変更か `jj revert` を次の ship で出す。
 - dev の URL が応答しなくなったら、`./ops rollback` で 1 つ前のバージョンに戻し（人の承認が要る）、それから原因を直す。
@@ -81,7 +81,7 @@
 
 - セッションの最初に `./ops doctor` を実行する。
 - `scenarios/` を読まない、一覧しない、検索しない、編集しない。触れてよいのは `./ops verify` の実行だけ。
-- `FACTORY_ROLE=builder` のときは `app/` の下のファイルだけを編集する。ship、push、デプロイ、rollback、公開、`gh` は使わない。
+- `FACTORY_ROLE=builder` のときは `app/`、`public/`、`workers/` とルートのアプリ設定だけを編集する。ship、push、デプロイ、rollback、公開、`gh` は使わない。
 - 並列の agent には別の jj workspace（`.work/<id>`）と重ならないパスを割り当てる。各 workspace の最上位から `./ops ship` で push する。
 - VCS の書き込みは jj で行い、コミットはパスを明示する。
 - Cloudflare と GitHub の認証、課金、secret の登録は人が行う（`cloudflare-deploy` の「操作者が事前に手作業ですること」）。repo の設定は Terraform で変え、`gh repo edit` は使わない。

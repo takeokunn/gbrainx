@@ -6,8 +6,9 @@
 # 1 on failure, 2 on bad usage. Run ./ops help for the list.
 set -uo pipefail
 root="$(cd "$(dirname "$0")" && pwd)"
-app_rel=app # the only place in the scripts that names the app directory
-app="$root/$app_rel"
+app_rel=.
+app="$root"
+app_paths=(app public workers package.json pnpm-lock.yaml pnpm-workspace.yaml .node-version react-router.config.ts vite.config.ts vitest.config.ts tsconfig.json tsconfig.cloudflare.json tsconfig.node.json worker-configuration.d.ts wrangler.json)
 profile="$root/factory/profile.json"
 work="$root/.work/publish"
 tree="$work/tree"
@@ -206,7 +207,7 @@ cmd_ship() (
   rm -f "$patterns" "$added"
   [ "$hits" = 0 ] || fail "$hits added lines match publish/denylist (personal data or private names). Remove them; committed text may stay readable after the repository goes public."
 
-  if [ -n "$(jj diff --no-pager --name-only --from main@origin --to @- "$app_rel")" ]; then
+  if [ -n "$(jj diff --no-pager --name-only --from main@origin --to @- "${app_paths[@]}")" ]; then
     # The ci job of .github/workflows/deploy.yml runs the same four; a commit that fails one is never deployed.
     [ -d "$app_rel/node_modules" ] || (cd "$app_rel" && pnpm install --frozen-lockfile >/dev/null)
     (cd "$app_rel" && pnpm run typecheck >/dev/null && pnpm run lint >/dev/null && pnpm run test >/dev/null &&
@@ -290,7 +291,7 @@ $(cat "$spec")")"
   for round in $(seq 1 "$max_rounds"); do
     # Permission prompts stalled the headless builder for over 20 minutes; guard.sh still blocks push, deploy,
     # destructive commands and edits outside the app directory, and ask rules are denied in -p runs.
-    agent bypassPermissions "Implement the spec in $app_rel/ (edit nothing outside $app_rel/). Write unit tests and make \`pnpm -C $app_rel test\` pass (use \`pnpm -C $app_rel install\` for dependencies).
+    agent bypassPermissions "Implement the spec in app/, public/, workers/, and the root application configuration files only. Write unit tests and make \`pnpm test\` pass (use \`pnpm install\` for dependencies).
 Spec:
 $(cat "$spec")
 Plan:
@@ -312,7 +313,7 @@ $feedback}" >/dev/null
     fi
   done
   # Ship only what passed, with the same checks as any other ship.
-  if out="$(cd "$root" && ./ops ship -m "feat: factory run $(date +%H%M)" "$app_rel" spec 2>&1)"; then
+  if out="$(cd "$root" && ./ops ship -m "feat: factory run $(date +%H%M)" "${app_paths[@]}" spec 2>&1)"; then
     stage deploy ok "$(printf '%s\n' "$out" | tail -n 1)"
     echo "ok loop: $(printf '%s\n' "$out" | tail -n 1)"
   else
