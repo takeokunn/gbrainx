@@ -33,7 +33,7 @@ jobs:
       - run: pnpm build
   deploy:
     needs: ci
-    if: ${{ github.event_name != 'pull_request' && vars.CLOUDFLARE_ENV != '' }}
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.CLOUDFLARE_ENV != '' }}
     runs-on: ubuntu-latest
     concurrency:
       group: worker-deploy

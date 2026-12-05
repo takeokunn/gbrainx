@@ -47,6 +47,7 @@ description: Cloudflare Workers で使う製品とその理由、無料枠の上
 | `./ops rollback` | 中で `wrangler rollback [<VERSION_ID>] --name <worker> --message <msg>` を実行し、直前の版に戻す。`--message` を付けると対話の確認が出ない。`VERSION_ID` を省くと、最新の 1 つ前にアップロードした版に戻る。すぐ反映される [確認済: https://developers.cloudflare.com/workers/wrangler/commands/workers/ , 2026-12-05] | `ask`（人が権限の確認で承認する） |
 | `wrangler login`、`wrangler secret …` | ログインと秘密の値 | agent は使わない（`settings.json` で拒否）。人が行う |
 
+- ヘルプは `pnpm exec wrangler deploy --help`、確認は `pnpm run check`（dry-run）を使い、`pnpm run deploy -- <フラグ>` で確かめない。
 - 認証の優先順は環境変数 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_API_KEY` と `CLOUDFLARE_EMAIL` の組、`wrangler login` の OAuth の順。環境変数があると OAuth のログインより優先される。
 - 実際のコマンドと環境の名前は `DEPLOY.md` に従う。手元からのデプロイは `CLOUDFLARE_ENV=<環境> pnpm run build && CLOUDFLARE_ENV=<環境> pnpm run deploy` の形で、`factory/profile.json` の `deploy.command` には `dev` の形を写してある。
 

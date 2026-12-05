@@ -7,4 +7,4 @@ OpenAI API を dev Worker で使うには、次のどちらかで `OPENAI_API_KE
 
 A と B を併用すると、次回のデプロイで Actions secret の値が B で登録した Worker secret を上書きします。
 
-A の場合、任意の `OPENAI_MODEL` と `LLM_PROVIDER` は GitHub Actions variables に設定できます。B とローカル開発の設定は[デプロイ手順](../DEPLOY.md#llm-の設定)を参照してください。
+任意の `OPENAI_MODEL` と `LLM_PROVIDER` は GitHub Actions variables または Worker secret に設定できます。デプロイはダッシュボードで設定した変数を上書きしますが、secret は保持します。最大出力トークン数とローカル開発の設定は[デプロイ手順](../DEPLOY.md#llm-の設定)を参照してください。

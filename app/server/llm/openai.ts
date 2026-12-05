@@ -2,11 +2,19 @@ import type { LiveEnv, LlmClient } from "../types";
 
 const MODEL = "gpt-6.2-sol";
 const TIMEOUT_MS = 15_000;
+const MIN_OUTPUT_TOKENS = 8192;
+
+class IncompleteResponseError extends Error {}
 
 export function createOpenAIClient(env: LiveEnv, fetchImpl: typeof fetch = fetch): LlmClient {
   return {
     async complete({ system, user, maxTokens = 4096 }) {
       if (!env.OPENAI_API_KEY) throw new Error("OpenAI API key is missing");
+      const configuredTokens = env.OPENAI_MAX_OUTPUT_TOKENS;
+      if (configuredTokens && (!/^[1-9][0-9]*$/.test(configuredTokens) || !Number.isSafeInteger(Number(configuredTokens)))) {
+        throw new Error("Invalid OPENAI_MAX_OUTPUT_TOKENS");
+      }
+      const outputTokens = configuredTokens ? Number(configuredTokens) : Math.max(maxTokens, MIN_OUTPUT_TOKENS);
 
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -23,13 +31,20 @@ export function createOpenAIClient(env: LiveEnv, fetchImpl: typeof fetch = fetch
                 model: env.OPENAI_MODEL || MODEL,
                 instructions: system,
                 input: user,
-                max_output_tokens: maxTokens,
+                max_output_tokens: outputTokens,
+                reasoning: { effort: "low" },
                 store: false,
               }),
               signal: controller.signal,
             });
             if (!response.ok) throw new Error("Request failed");
             const body: unknown = await response.json();
+            if (body && typeof body === "object" && "status" in body && body.status === "incomplete") {
+              const details = "incomplete_details" in body ? body.incomplete_details : null;
+              const reason = details && typeof details === "object" && "reason" in details ? details.reason : null;
+              const safeReason = reason === "max_output_tokens" || reason === "content_filter" || reason === "max_messages" || reason === "steered" ? reason : "unknown";
+              throw new IncompleteResponseError(`OpenAI response incomplete: ${safeReason}`);
+            }
             if (!body || typeof body !== "object" || !("status" in body) || body.status !== "completed" ||
                 !("output" in body) || !Array.isArray(body.output)) throw new Error("Invalid response");
             const texts: string[] = [];
@@ -57,7 +72,8 @@ export function createOpenAIClient(env: LiveEnv, fetchImpl: typeof fetch = fetch
             }, TIMEOUT_MS);
           }),
         ]);
-      } catch {
+      } catch (error) {
+        if (error instanceof IncompleteResponseError) throw error;
         throw new Error("OpenAI request failed");
       } finally {
         clearTimeout(timer);

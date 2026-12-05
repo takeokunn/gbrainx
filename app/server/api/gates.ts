@@ -11,7 +11,7 @@ import type { GateRunner } from "./handler";
 const mockClient: LlmClient = { async complete() { throw new Error("Mock"); } };
 
 export function selectLlmClient(env: LiveEnv): LlmClient {
-  if (env.LLM_PROVIDER !== undefined) {
+  if (env.LLM_PROVIDER) {
     if (env.LLM_PROVIDER === "anthropic") return createAnthropicClient(env);
     if (env.LLM_PROVIDER === "openai") return createOpenAIClient(env);
     console.warn("Invalid LLM_PROVIDER; using mock LLM");

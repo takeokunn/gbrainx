@@ -20,7 +20,7 @@ Level A, the presentation demo (deployed):
 
 Level B, the exchange API, MCP server and relay:
 
-- `/api/*` is served by the same Worker (`app/server/api/`), and `GET /health` returns `{"ok":true}`. Without the `ANTHROPIC_API_KEY` secret the compile gates return mock results.
+- `/api/*` is served by the same Worker (`app/server/api/`), and `GET /health` returns `{"ok":true}`. The compile gates use Anthropic when `ANTHROPIC_API_KEY` is set, otherwise OpenAI when `OPENAI_API_KEY` is set. Set `LLM_PROVIDER` to `anthropic` or `openai` to choose explicitly; without a usable key or with an invalid provider, the gates return mock results.
 - `mcp/` is the earlier stdio MCP server for the deployed API (search, simulate, buy, load). It is not on npm. For your own machine use `@takeokunn/gbrainx-mcp` (below).
 - `relay/hook.mjs` is a Claude Code hook that sends failed attempts and the solved event to the session event stream after removing secrets. See `relay/README.md`.
 - The Playwright suites in `e2e/` run against the deployed app.

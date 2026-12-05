@@ -11,6 +11,9 @@ describe("LLM provider selection", () => {
   it.each([
     [{ ANTHROPIC_API_KEY: key, OPENAI_API_KEY: key }, "anthropic.com"],
     [{ OPENAI_API_KEY: key }, "openai.com"],
+    [{ ANTHROPIC_API_KEY: "", OPENAI_API_KEY: key }, "openai.com"],
+    [{ LLM_PROVIDER: "", ANTHROPIC_API_KEY: key, OPENAI_API_KEY: key }, "anthropic.com"],
+    [{ LLM_PROVIDER: "", OPENAI_API_KEY: key }, "openai.com"],
     [{ LLM_PROVIDER: "anthropic", ANTHROPIC_API_KEY: key, OPENAI_API_KEY: key }, "anthropic.com"],
     [{ LLM_PROVIDER: "openai", ANTHROPIC_API_KEY: key, OPENAI_API_KEY: key }, "openai.com"],
   ] satisfies [LiveEnv, string][])("chooses the configured or preferred provider", async (env, domain) => {
@@ -33,6 +36,16 @@ describe("LLM provider selection", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const fetchImpl = vi.spyOn(globalThis, "fetch");
     const env = { LLM_PROVIDER: key, ANTHROPIC_API_KEY: key, OPENAI_API_KEY: key } as unknown as LiveEnv;
+    await expect(selectLlmClient(env).complete(input)).rejects.toThrow("Mock");
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledOnce();
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(key);
+  });
+
+  it.each(["OpenAI", "ANTHROPIC"])("rejects case variants of the provider", async (provider) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetchImpl = vi.spyOn(globalThis, "fetch");
+    const env = { LLM_PROVIDER: provider, OPENAI_API_KEY: key } as unknown as LiveEnv;
     await expect(selectLlmClient(env).complete(input)).rejects.toThrow("Mock");
     expect(fetchImpl).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledOnce();

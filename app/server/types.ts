@@ -91,5 +91,6 @@ export interface LiveEnv {
   ANTHROPIC_API_KEY?: string;
   OPENAI_API_KEY?: string;
   OPENAI_MODEL?: string;
-  LLM_PROVIDER?: "anthropic" | "openai";
+  OPENAI_MAX_OUTPUT_TOKENS?: string;
+  LLM_PROVIDER?: "anthropic" | "openai" | "";
 }
