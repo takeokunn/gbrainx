@@ -8,11 +8,11 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Noto+Sans+JP:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Noto+Sans+JP:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#0B0B0C}
+body{margin:0;background:#F5F8FC}
 .mono{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace}
-.panel{background:#111113;border:1px solid #1F1F22;border-radius:12px}
+.card{background:#FFFFFF;border:1px solid #DCE5F0;border-radius:20px}
 .spin{animation:gbxspin .9s linear infinite}
 .blink{animation:gbxblink 1.2s ease-in-out infinite}
 .fadein{animation:gbxfade .35s ease-out both}
@@ -20,366 +20,404 @@ body{margin:0;background:#0B0B0C}
 @keyframes gbxblink{0%,100%{opacity:1}50%{opacity:.35}}
 @keyframes gbxfade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 button{font-family:inherit}
-button:focus-visible{outline:2px solid #EDEDED;outline-offset:2px}
-.btn-solid:hover{background:#D4D4D6}
-.chip:hover{border-color:#5A5A60}
+button:focus-visible{outline:2px solid #1E5AA8;outline-offset:2px}
+.pill{transition:transform .12s ease}
+.pill:hover{transform:translateY(-1px)}
 </style>
 </helmet>
-<div lang="{{lang}}" style="min-height: 100vh; background: #0B0B0C; color: #EDEDED; font-family: Inter, 'Noto Sans JP', system-ui, sans-serif; font-size: 14px; line-height: 1.5">
+<div lang="{{lang}}" style="min-height: 100vh; background: #F5F8FC; color: #062544; font-family: Inter, 'Noto Sans JP', system-ui, sans-serif; font-size: 14px; line-height: 1.5">
 
-<header style="border-bottom: 1px solid #1F1F22">
+<header style="background: #062544; color: #FFFFFF">
 <div style="max-width: 1320px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px">
 <div style="display: flex; align-items: center; gap: 10px">
-<svg width="22" height="22" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="6" fill="#EDEDED"></rect><circle cx="9" cy="9" r="2.6" fill="#0B0B0C"></circle><circle cx="19" cy="14" r="2.6" fill="#0B0B0C"></circle><circle cx="9" cy="19" r="2.6" fill="#0B0B0C"></circle><path d="M9 9L19 14L9 19" stroke="#0B0B0C" stroke-width="1.6" fill="none" stroke-linejoin="round"></path></svg>
-<span style="font-weight: 600; font-size: 16px">GbrainX</span>
+<svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#FFFFFF"></rect><circle cx="9" cy="9" r="2.6" fill="#062544"></circle><circle cx="19" cy="14" r="2.6" fill="#062544"></circle><circle cx="9" cy="19" r="2.6" fill="#062544"></circle><path d="M9 9L19 14L9 19" stroke="#062544" stroke-width="1.6" fill="none" stroke-linejoin="round"></path></svg>
+<span style="font-weight: 700; font-size: 17px">GbrainX</span>
+<span style="font-size: 12px; color: #9FC3EA; border: 1px solid #2B4A6B; border-radius: 999px; padding: 2px 10px">{{t.ext}}</span>
 </div>
-<nav aria-label="{{t.viewsLabel}}" style="display: flex; gap: 2px; padding: 3px; border: 1px solid #1F1F22; border-radius: 10px">
-<button type="button" onClick="{{goFactory}}" aria-pressed="{{isFactory}}" style="border: 0; cursor: pointer; padding: 7px 14px; border-radius: 7px; font-size: 13px; font-weight: 600; min-height: 36px; background: {{tabF.bg}}; color: {{tabF.fg}}">{{t.tabFactory}}</button>
-<button type="button" onClick="{{goAgent}}" aria-pressed="{{isAgent}}" style="border: 0; cursor: pointer; padding: 7px 14px; border-radius: 7px; font-size: 13px; font-weight: 600; min-height: 36px; background: {{tabA.bg}}; color: {{tabA.fg}}">{{t.tabAgent}}</button>
+<nav aria-label="{{t.viewsLabel}}" style="display: flex; gap: 4px; padding: 4px; background: #0B3157; border-radius: 999px">
+<button type="button" onClick="{{goFactory}}" aria-pressed="{{isFactory}}" style="border: 0; cursor: pointer; padding: 7px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; min-height: 36px; background: {{tabF.bg}}; color: {{tabF.fg}}">{{t.tabFactory}}</button>
+<button type="button" onClick="{{goAgent}}" aria-pressed="{{isAgent}}" style="border: 0; cursor: pointer; padding: 7px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; min-height: 36px; background: {{tabA.bg}}; color: {{tabA.fg}}">{{t.tabAgent}}</button>
+<button type="button" onClick="{{goEarnings}}" aria-pressed="{{isEarn}}" style="border: 0; cursor: pointer; padding: 7px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; min-height: 36px; background: {{tabE.bg}}; color: {{tabE.fg}}">{{t.tabEarn}}</button>
 </nav>
 <div style="flex: 1 1 auto"></div>
 <div aria-label="{{t.progressLabel}}" style="display: flex; align-items: center; gap: 6px">
-<sc-for list="{{steps}}" as="st" hint-placeholder-count="4">
-<span title="{{st.label}}" style="width: {{st.w}}; height: 6px; border-radius: 999px; background: {{st.c}}; transition: all 300ms"></span>
-</sc-for>
+<sc-for list="{{steps}}" as="st" hint-placeholder-count="4"><span title="{{st.label}}" style="width: {{st.w}}; height: 6px; border-radius: 999px; background: {{st.c}}; transition: all 300ms"></span></sc-for>
 </div>
-<div role="group" aria-label="Language" style="display: flex; border: 1px solid #2A2A2E; border-radius: 8px; overflow: hidden">
+<div role="group" aria-label="Language" style="display: flex; border: 1px solid #2B4A6B; border-radius: 999px; overflow: hidden">
 <button type="button" onClick="{{setJa}}" aria-pressed="{{isJa}}" class="mono" style="border: 0; cursor: pointer; min-width: 44px; min-height: 34px; font-size: 12px; background: {{jaBg}}; color: {{jaFg}}">JA</button>
-<button type="button" onClick="{{setEn}}" aria-pressed="{{isEn}}" class="mono" style="border: 0; border-left: 1px solid #2A2A2E; cursor: pointer; min-width: 44px; min-height: 34px; font-size: 12px; background: {{enBg}}; color: {{enFg}}">EN</button>
+<button type="button" onClick="{{setEn}}" aria-pressed="{{isEn}}" class="mono" style="border: 0; cursor: pointer; min-width: 44px; min-height: 34px; font-size: 12px; background: {{enBg}}; color: {{enFg}}">EN</button>
 </div>
-<button type="button" onClick="{{resetAll}}" aria-label="{{t.restart}}" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid #2A2A2E; background: transparent; color: #A9A9AE; border-radius: 8px; cursor: pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg></button>
+<button type="button" onClick="{{resetAll}}" aria-label="{{t.restart}}" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid #2B4A6B; background: transparent; color: #C9D6E6; border-radius: 999px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg></button>
 </div>
 </header>
 
-<!-- FACTORY -->
 <sc-if value="{{isFactory}}" hint-placeholder-val="{{ true }}">
 <main style="max-width: 1320px; margin: 0 auto; padding: 28px 24px 48px; display: flex; flex-direction: column; gap: 20px">
 <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
 
-<section class="panel" style="flex: 1 1 320px; max-width: 360px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<section class="card" style="flex: 1 1 320px; max-width: 360px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
 <div style="display: flex; align-items: center; justify-content: space-between">
-<h2 style="margin: 0; font-size: 15px; font-weight: 600">{{t.memTitle}}</h2>
-<sc-if value="{{loaded}}" hint-placeholder-val="{{ false }}"><span class="mono" style="font-size: 12px; color: #3DDC97">{{keptLabel}}</span></sc-if>
+<h2 style="margin: 0; font-size: 16px; font-weight: 800">{{t.memTitle}}</h2>
+<sc-if value="{{loaded}}" hint-placeholder-val="{{ false }}"><span class="mono" style="font-size: 12px; font-weight: 600; color: #0E7A4F">{{keptLabel}}</span></sc-if>
 </div>
 <sc-if value="{{notLoaded}}" hint-placeholder-val="{{ true }}">
-<button type="button" onClick="{{loadPreset}}" class="chip" style="flex: 1 1 auto; min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 1px dashed #3A3A40; background: transparent; color: #EDEDED; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 600">
-<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"></path><path d="M7 9l5-5 5 5"></path><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"></path></svg>
+<button type="button" onClick="{{loadPreset}}" style="flex: 1 1 auto; min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 2px dashed #B9CCE2; background: #F5F8FC; color: #062544; border-radius: 16px; cursor: pointer; font-size: 15px; font-weight: 700">
+<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#1E5AA8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"></path><path d="M7 9l5-5 5 5"></path><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"></path></svg>
 {{t.upload}}
-<span class="mono" style="font-size: 12px; font-weight: 400; color: #8F8F94">~/brain</span>
+<span class="mono" style="font-size: 12px; font-weight: 400; color: #4A6380">~/brain</span>
 </button>
 </sc-if>
 <sc-if value="{{loaded}}" hint-placeholder-val="{{ false }}">
 <div class="fadein" style="display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start">
 <sc-for list="{{nodes}}" as="n" hint-placeholder-count="8">
-<button type="button" onClick="{{n.toggle}}" aria-pressed="{{n.keep}}" aria-label="{{n.aria}}" class="mono chip" style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; min-height: 36px; border-radius: 8px; font-size: 12px; cursor: pointer; background: {{n.bg}}; color: {{n.fg}}; border: 1px {{n.bs}} {{n.bd}}; text-decoration: {{n.strike}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: {{n.dot}}"></span>{{n.name}}</button>
+<button type="button" onClick="{{n.toggle}}" aria-pressed="{{n.keep}}" aria-label="{{n.aria}}" class="mono" style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; min-height: 36px; border-radius: 999px; font-size: 12px; cursor: pointer; background: {{n.bg}}; color: {{n.fg}}; border: 1.5px {{n.bs}} {{n.bd}}; text-decoration: {{n.strike}}"><span style="width: 7px; height: 7px; border-radius: 999px; background: {{n.dot}}"></span>{{n.name}}</button>
 </sc-for>
 </div>
-<div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #8F8F94">
-<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 999px; background: #3DDC97"></span>{{t.legendKeep}}</span>
-<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 999px; background: #3A3A40"></span>{{t.legendPrune}}</span>
+<div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #4A6380">
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 7px; height: 7px; border-radius: 999px; background: #16A36A"></span>{{t.legendKeep}}</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 7px; height: 7px; border-radius: 999px; background: #B9CCE2"></span>{{t.legendPrune}}</span>
 </div>
 </sc-if>
 </section>
 
-<section class="panel" style="flex: 999 1 520px; min-width: 0; padding: 28px 24px; display: flex; flex-direction: column; justify-content: center; gap: 28px">
+<section class="card" style="flex: 999 1 520px; min-width: 0; padding: 28px 24px; display: flex; flex-direction: column; justify-content: center; gap: 28px">
 <div style="display: flex; align-items: flex-start">
 <sc-for list="{{gates}}" as="g" hint-placeholder-count="4">
 <div style="display: flex; align-items: flex-start; flex: {{g.flex}}">
-<sc-if value="{{g.hasLine}}" hint-placeholder-val="{{ false }}"><div style="flex: 1 1 auto; height: 1px; margin-top: 32px; background: {{g.line}}; transition: background 300ms"></div></sc-if>
+<sc-if value="{{g.hasLine}}" hint-placeholder-val="{{ false }}"><div style="flex: 1 1 auto; height: 3px; margin-top: 31px; border-radius: 999px; background: {{g.line}}; transition: background 300ms"></div></sc-if>
 <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; width: 104px">
-<div style="position: relative; width: 64px; height: 64px; border-radius: 999px; display: flex; align-items: center; justify-content: center; background: {{g.bg}}; color: {{g.fg}}; border: 1px solid {{g.bd}}; transition: all 300ms">
-<sc-if value="{{g.running}}" hint-placeholder-val="{{ false }}"><span class="spin" style="position: absolute; inset: -4px; border-radius: 999px; border: 2px solid transparent; border-top-color: #EDEDED"></span></sc-if>
-<sc-if value="{{g.isPrune}}" hint-placeholder-val="{{ false }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M20 4L8.1 15.9"></path><path d="M14.5 14.5L20 20"></path><path d="M8.1 8.1L12 12"></path></svg></sc-if>
-<sc-if value="{{g.isDistill}}" hint-placeholder-val="{{ false }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2.5"></circle><circle cx="19" cy="5" r="2.5"></circle><circle cx="19" cy="19" r="2.5"></circle><path d="M7.3 11l9.4-4.8"></path><path d="M7.3 13l9.4 4.8"></path></svg></sc-if>
-<sc-if value="{{g.isScrub}}" hint-placeholder-val="{{ false }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></sc-if>
-<sc-if value="{{g.isEval}}" hint-placeholder-val="{{ false }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V12"></path><path d="M12 20V5"></path><path d="M19 20v-9"></path></svg></sc-if>
+<div style="position: relative; width: 64px; height: 64px; border-radius: 999px; display: flex; align-items: center; justify-content: center; background: {{g.bg}}; color: {{g.fg}}; border: 2px solid {{g.bd}}; transition: all 300ms">
+<sc-if value="{{g.running}}" hint-placeholder-val="{{ false }}"><span class="spin" style="position: absolute; inset: -6px; border-radius: 999px; border: 3px solid transparent; border-top-color: #1E5AA8"></span></sc-if>
+<sc-if value="{{g.isPrune}}" hint-placeholder-val="{{ false }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M20 4L8.1 15.9"></path><path d="M14.5 14.5L20 20"></path></svg></sc-if><sc-if value="{{g.isDistill}}" hint-placeholder-val="{{ false }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2.5"></circle><circle cx="19" cy="5" r="2.5"></circle><circle cx="19" cy="19" r="2.5"></circle><path d="M7.3 11l9.4-4.8"></path><path d="M7.3 13l9.4 4.8"></path></svg></sc-if><sc-if value="{{g.isScrub}}" hint-placeholder-val="{{ false }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></sc-if><sc-if value="{{g.isEval}}" hint-placeholder-val="{{ false }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 20V12"></path><path d="M12 20V5"></path><path d="M19 20v-9"></path></svg></sc-if>
 </div>
-<span style="font-size: 13px; font-weight: 600">{{g.label}}</span>
+<span style="font-size: 13px; font-weight: 700">{{g.label}}</span>
 <span class="mono" style="font-size: 12px; color: {{g.sfg}}">{{g.stat}}</span>
 </div>
 </div>
 </sc-for>
 </div>
-<button type="button" onClick="{{compile}}" disabled="{{compileBusy}}" class="btn-solid" style="align-self: center; display: inline-flex; align-items: center; gap: 8px; border: 0; background: #EDEDED; color: #0B0B0C; font-size: 15px; font-weight: 600; padding: 0 24px; border-radius: 10px; cursor: pointer; min-height: 48px; opacity: {{compileOpacity}}">{{compileLabel}}</button>
+<button type="button" onClick="{{compile}}" disabled="{{compileBusy}}" class="pill" style="align-self: center; display: inline-flex; align-items: center; gap: 8px; border: 0; background: #062544; color: #FFFFFF; font-size: 15px; font-weight: 700; padding: 0 28px; border-radius: 999px; cursor: pointer; min-height: 50px; opacity: {{compileOpacity}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"></path></svg>{{compileLabel}}</button>
 </section>
 
 <section style="flex: 1 1 280px; max-width: 320px; display: flex">
 <sc-if value="{{evalDone}}" hint-placeholder-val="{{ false }}">
-<div class="fadein panel" style="flex: 1 1 auto; padding: 22px; display: flex; flex-direction: column; gap: 14px; border-color: #2E5A45">
-<span style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #3DDC97"><span style="width: 6px; height: 6px; border-radius: 999px; background: #3DDC97"></span>{{t.verifiedPack}}</span>
-<span style="font-size: 18px; font-weight: 600; line-height: 1.35">NixOS Native C-Lib Linking Fix</span>
-<div class="mono" style="font-size: 12px; line-height: 1.9; color: #A9A9AE"><div>{{t.packLift}}</div><div>{{t.packScrub}}</div></div>
+<div class="fadein" style="flex: 1 1 auto; background: #062544; color: #FFFFFF; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 44px; height: 44px; border-radius: 12px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="34" height="34" viewBox="72 36 56 56" aria-hidden="true"><g transform="translate(100 62) scale(0.9) translate(-100 -62)"><path d="M100 40 c-10 0 -22 2 -24 12 c-10 2 -14 14 -8 22 c-4 10 4 20 14 18 c4 6 12 6 18 2 M100 40 c10 0 22 2 24 12 c10 2 14 14 8 22 c4 10 -4 20 -14 18 c-4 6 -12 6 -18 2 M100 40 v56" fill="none" stroke="#1E5AA8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></g><line x1="89.2" y1="56.6" x2="100.0" y2="62.0" stroke="#1E5AA8" stroke-width="1.26" opacity="0.7"></line><line x1="92.8" y1="71.0" x2="100.0" y2="62.0" stroke="#1E5AA8" stroke-width="1.26" opacity="0.7"></line><line x1="109.0" y1="54.8" x2="100.0" y2="62.0" stroke="#1E5AA8" stroke-width="1.26" opacity="0.7"></line><line x1="110.8" y1="69.2" x2="100.0" y2="62.0" stroke="#1E5AA8" stroke-width="1.26" opacity="0.7"></line><line x1="89.2" y1="56.6" x2="92.8" y2="71.0" stroke="#1E5AA8" stroke-width="1.26" opacity="0.7"></line><line x1="109.0" y1="54.8" x2="110.8" y2="69.2" stroke="#1E5AA8" stroke-width="1.26" opacity="0.7"></line><circle cx="89.2" cy="56.6" r="2.3400000000000003" fill="#1E5AA8"></circle><circle cx="92.8" cy="71.0" r="2.3400000000000003" fill="#1E5AA8"></circle><circle cx="109.0" cy="54.8" r="2.3400000000000003" fill="#1E5AA8"></circle><circle cx="110.8" cy="69.2" r="2.3400000000000003" fill="#1E5AA8"></circle><circle cx="100.0" cy="62.0" r="2.3400000000000003" fill="#1E5AA8"></circle></svg></span><span style="font-size: 12px; font-weight: 700; color: #6EE7B7">{{t.verifiedPack}}</span></div>
+<span style="font-size: 18px; font-weight: 800; line-height: 1.35">Stripe Double-Charge Prevention</span>
+<div class="mono" style="font-size: 12px; line-height: 1.9; color: #C9D6E6"><div>{{t.packLift}}</div><div>{{t.packScrub}}</div></div>
 <div style="flex: 1 1 auto"></div>
-<div class="mono" style="font-size: 30px; font-weight: 500; letter-spacing: -0.02em">$0.50<span style="font-size: 13px; color: #8F8F94"> {{t.perMount}}</span></div>
-<button type="button" onClick="{{publish}}" class="btn-solid" style="display: flex; align-items: center; justify-content: center; border: 0; background: #EDEDED; color: #0B0B0C; font-size: 14px; font-weight: 600; padding: 0 16px; border-radius: 10px; cursor: pointer; min-height: 46px">{{t.publish}}</button>
+<div class="mono" style="font-size: 28px; font-weight: 500">$0.50<span style="font-size: 13px; color: #9FB4CC"> {{t.perMount}}</span></div>
+<button type="button" onClick="{{publish}}" class="pill" style="display: flex; align-items: center; justify-content: center; border: 0; background: #FFFFFF; color: #062544; font-size: 14px; font-weight: 800; padding: 0 16px; border-radius: 999px; cursor: pointer; min-height: 48px">{{t.publish}}</button>
 </div>
 </sc-if>
 <sc-if value="{{notEvalDone}}" hint-placeholder-val="{{ true }}">
-<div style="flex: 1 1 auto; border: 1px dashed #2A2A2E; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #5F5F64; min-height: 240px">
-<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"></path><path d="M3 8v8l9 5 9-5V8"></path><path d="M12 13v8"></path></svg>
-<span style="font-size: 13px; color: #8F8F94">{{t.packPlaceholder}}</span>
+<div style="flex: 1 1 auto; border: 2px dashed #B9CCE2; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #4A6380; min-height: 240px">
+<svg width="44" height="44" viewBox="72 36 56 56" aria-hidden="true"><g transform="translate(100 62) scale(0.9) translate(-100 -62)"><path d="M100 40 c-10 0 -22 2 -24 12 c-10 2 -14 14 -8 22 c-4 10 4 20 14 18 c4 6 12 6 18 2 M100 40 c10 0 22 2 24 12 c10 2 14 14 8 22 c4 10 -4 20 -14 18 c-4 6 -12 6 -18 2 M100 40 v56" fill="none" stroke="#9FB4CC" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></g><line x1="89.2" y1="56.6" x2="100.0" y2="62.0" stroke="#9FB4CC" stroke-width="1.26" opacity="0.7"></line><line x1="92.8" y1="71.0" x2="100.0" y2="62.0" stroke="#9FB4CC" stroke-width="1.26" opacity="0.7"></line><line x1="109.0" y1="54.8" x2="100.0" y2="62.0" stroke="#9FB4CC" stroke-width="1.26" opacity="0.7"></line><line x1="110.8" y1="69.2" x2="100.0" y2="62.0" stroke="#9FB4CC" stroke-width="1.26" opacity="0.7"></line><line x1="89.2" y1="56.6" x2="92.8" y2="71.0" stroke="#9FB4CC" stroke-width="1.26" opacity="0.7"></line><line x1="109.0" y1="54.8" x2="110.8" y2="69.2" stroke="#9FB4CC" stroke-width="1.26" opacity="0.7"></line><circle cx="89.2" cy="56.6" r="2.3400000000000003" fill="#9FB4CC"></circle><circle cx="92.8" cy="71.0" r="2.3400000000000003" fill="#9FB4CC"></circle><circle cx="109.0" cy="54.8" r="2.3400000000000003" fill="#9FB4CC"></circle><circle cx="110.8" cy="69.2" r="2.3400000000000003" fill="#9FB4CC"></circle><circle cx="100.0" cy="62.0" r="2.3400000000000003" fill="#9FB4CC"></circle></svg>
+<span style="font-size: 13px; font-weight: 700">{{t.packPlaceholder}}</span>
 </div>
 </sc-if>
 </section>
 </div>
 
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px">
-<section class="panel" style="padding: 20px; display: flex; flex-direction: column; gap: 14px; opacity: {{vDistill.op}}; transition: opacity 300ms">
-<div style="display: flex; align-items: center; justify-content: space-between"><h3 style="margin: 0; font-size: 14px; font-weight: 600">{{t.graphTitle}}</h3><span class="mono" style="font-size: 12px; color: #8F8F94">{{t.graphMeta}}</span></div>
-<div class="mono" style="font-size: 13px; line-height: 2.1; color: #A9A9AE">
-<div><span style="color: #EDEDED">[[nixos-stdenv]]</span></div>
-<div style="padding-left: 18px">└ <span style="color: #EDEDED">[[pkg-config]]</span></div>
-<div style="padding-left: 36px">└ <span style="color: #EDEDED">[[openssl-dev-output]]</span></div>
+<section class="card" style="padding: 22px; display: flex; flex-direction: column; gap: 14px; opacity: {{vDistill.op}}; transition: opacity 300ms">
+<div style="display: flex; align-items: center; justify-content: space-between"><h3 style="margin: 0; font-size: 15px; font-weight: 800">{{t.graphTitle}}</h3><span class="mono" style="font-size: 12px; color: #4A6380">{{t.graphMeta}}</span></div>
+<div class="mono" style="font-size: 13px; line-height: 2.1; color: #4A6380">
+<div><span style="color: #1E5AA8; font-weight: 600">[[stripe-idempotency]]</span></div>
+<div style="padding-left: 18px">└ <span style="color: #1E5AA8; font-weight: 600">[[idempotency-key]]</span></div>
+<div style="padding-left: 36px">└ <span style="color: #1E5AA8; font-weight: 600">[[webhook-dedupe]]</span></div>
 </div>
 </section>
-<section class="panel" style="padding: 20px; display: flex; flex-direction: column; gap: 14px; opacity: {{vScrub.op}}; transition: opacity 300ms">
-<div style="display: flex; align-items: center; justify-content: space-between"><h3 style="margin: 0; font-size: 14px; font-weight: 600">{{t.scrubTitle}}</h3><span class="mono" style="font-size: 12px; color: #3DDC97">{{t.scrubMeta}}</span></div>
-<div class="mono" style="font-size: 12.5px; line-height: 2.1; color: #A9A9AE">
-<div><span style="color: #FF6B6B; text-decoration: line-through">AKIA4XZ7Q2EX…</span> → <span style="color: #EDEDED">[REDACTED_AWS_KEY]</span></div>
-<div><span style="color: #FF6B6B; text-decoration: line-through">internal.corp.local</span> → <span style="color: #EDEDED">[REDACTED_HOST]</span></div>
-<div><span style="color: #FF6B6B; text-decoration: line-through">ghp_EXAMPLEa91f…</span> → <span style="color: #EDEDED">[REDACTED_GH_TOKEN]</span></div>
+<section class="card" style="padding: 22px; display: flex; flex-direction: column; gap: 14px; opacity: {{vScrub.op}}; transition: opacity 300ms">
+<div style="display: flex; align-items: center; justify-content: space-between"><h3 style="margin: 0; font-size: 15px; font-weight: 800">{{t.scrubTitle}}</h3><span class="mono" style="font-size: 12px; font-weight: 600; color: #0E7A4F">{{t.scrubMeta}}</span></div>
+<div class="mono" style="font-size: 12.5px; line-height: 2.1; color: #4A6380">
+<div><span style="color: #B42318; text-decoration: line-through">sk_live_EXAMPLE…</span> → <span style="color: #062544">[REDACTED_STRIPE_KEY]</span></div>
+<div><span style="color: #B42318; text-decoration: line-through">internal.corp.local</span> → <span style="color: #062544">[REDACTED_HOST]</span></div>
+<div><span style="color: #B42318; text-decoration: line-through">[EXAMPLE_EMAIL]</span> → <span style="color: #062544">[REDACTED_EMAIL]</span></div>
 </div>
 </section>
-<section class="panel" style="padding: 20px; display: flex; flex-direction: column; gap: 14px; opacity: {{vEval.op}}; transition: opacity 300ms">
-<div style="display: flex; align-items: center; justify-content: space-between"><h3 style="margin: 0; font-size: 14px; font-weight: 600">{{t.evalTitle}}</h3><span class="mono" style="font-size: 13px; color: #3DDC97">0% → 100%</span></div>
+<section class="card" style="padding: 22px; display: flex; flex-direction: column; gap: 14px; opacity: {{vEval.op}}; transition: opacity 300ms">
+<div style="display: flex; align-items: center; justify-content: space-between"><h3 style="margin: 0; font-size: 15px; font-weight: 800">{{t.evalTitle}}</h3><span class="mono" style="font-size: 13px; font-weight: 600; color: #0E7A4F">0/3 → 3/3</span></div>
 <div style="display: flex; align-items: flex-end; justify-content: center; gap: 48px; height: 120px">
-<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end"><span class="mono" style="font-size: 13px; color: #FF6B6B">0/3</span><div style="width: 48px; height: 2px; background: #FF6B6B"></div><span style="font-size: 12px; color: #8F8F94">{{t.without}}</span></div>
-<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end"><span class="mono" style="font-size: 13px; color: #3DDC97">{{evalWith}}</span><div style="width: 48px; height: {{evalH}}; background: #3DDC97; border-radius: 3px 3px 0 0; transition: height 1000ms cubic-bezier(.2,.8,.2,1)"></div><span style="font-size: 12px; color: #8F8F94">{{t.with}}</span></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end"><span class="mono" style="font-size: 13px; font-weight: 600; color: #B42318">0/3</span><div style="width: 48px; height: 3px; border-radius: 3px; background: #D64545"></div><span style="font-size: 12px; color: #4A6380">{{t.without}}</span></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end"><span class="mono" style="font-size: 13px; font-weight: 600; color: #0E7A4F">{{evalWith}}</span><div style="width: 48px; height: {{evalH}}; background: #16A36A; border-radius: 8px 8px 3px 3px; transition: height 1000ms cubic-bezier(.2,.8,.2,1)"></div><span style="font-size: 12px; color: #4A6380">{{t.with}}</span></div>
 </div>
 </section>
 </div>
 </main>
 </sc-if>
 
-<!-- LIVE AGENT -->
 <sc-if value="{{isAgent}}" hint-placeholder-val="{{ false }}">
-<main style="max-width: 1320px; margin: 0 auto; padding: 28px 24px 48px; display: flex; flex-direction: column; gap: 20px">
+<main style="max-width: 1100px; margin: 0 auto; padding: 28px 24px 48px; display: flex; flex-direction: column; gap: 16px">
+<p style="margin: 0; font-size: 14px; color: #4A6380">{{agentHint}}</p>
+<section aria-label="Claude Code" style="background: #062544; border-radius: 20px; overflow: hidden; box-shadow: 0 1px 0 #DCE5F0">
+<div style="display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-bottom: 1px solid #0B3157">
+<span style="width: 10px; height: 10px; border-radius: 999px; background: #2B4A6B"></span><span style="width: 10px; height: 10px; border-radius: 999px; background: #2B4A6B"></span><span style="width: 10px; height: 10px; border-radius: 999px; background: #2B4A6B"></span>
+<span class="mono" style="margin-left: 10px; font-size: 12px; color: #7E97B3">{{t.termTitle}}</span>
+</div>
+<div class="mono" aria-live="polite" style="padding: 20px 24px 22px; font-size: 13px; line-height: 1.85; color: #C9D6E6; min-height: 470px">
+<div><span style="color: #9FC3EA">›</span> <span style="color: #FFFFFF">{{t.prompt}}</span></div>
+<div style="margin-top: 10px"><span style="color: #FFFFFF">●</span> {{t.attempt1}}</div>
+<div style="padding-left: 18px; color: #FF9A9A">⎿ ✗ {{t.fail}} · order #1042 · 2 charges</div>
+<div style="margin-top: 6px"><span style="color: #FFFFFF">●</span> {{t.attempt2}}</div>
+<div style="padding-left: 18px; color: #FF9A9A">⎿ ✗ {{t.fail}} · order #1042 · 2 charges <span style="color: #F6C343">↻ {{t.loop}}</span></div>
+<sc-if value="{{p1}}" hint-placeholder-val="{{ false }}"><div class="fadein" style="margin-top: 10px"><span style="color: #FFFFFF">●</span> {{t.think}}</div>
+<div class="fadein" style="padding-left: 18px"><span style="color: #9FC3EA; font-weight: 600">gbrainx.search</span>("stripe double charge on retry")</div></sc-if>
+<sc-if value="{{p2}}" hint-placeholder-val="{{ false }}"><div class="fadein" style="padding-left: 18px">⎿ <span style="color: #FFFFFF; font-weight: 600">Stripe Double-Charge Prevention</span> · $0.50 · <span style="color: #6EE7B7">{{t.evalPass}}</span> · {{t.secrets0}}</div></sc-if>
+<sc-if value="{{p3}}" hint-placeholder-val="{{ false }}"><div class="fadein" style="margin-top: 6px; padding-left: 18px"><span style="color: #9FC3EA; font-weight: 600">gbrainx.buy</span>("stripe-double-charge-prevention")</div>
+<div class="fadein" style="padding-left: 36px">⎿ {{t.autoBuy}} · $10.00 → $9.50</div></sc-if>
+<sc-if value="{{p4}}" hint-placeholder-val="{{ false }}"><div class="fadein" style="margin-top: 6px; padding-left: 18px"><span style="color: #9FC3EA; font-weight: 600">gbrainx.load</span>("stripe-double-charge-prevention")</div>
+<div class="fadein" style="padding-left: 36px">⎿ {{t.mountedLine}} · <span style="color: #9FC3EA">[[stripe-idempotency]] [[idempotency-key]] [[webhook-dedupe]]</span></div></sc-if>
+<sc-if value="{{p5}}" hint-placeholder-val="{{ false }}"><div class="fadein" style="margin-top: 10px"><span style="color: #FFFFFF">●</span> {{t.attempt3}}</div>
+<div class="fadein" style="margin: 4px 0 0 18px; background: #0A2E52; border-radius: 10px; padding: 8px 14px">
+<div style="color: #7E97B3">src/checkout.ts</div>
+<div><span style="color: #6EE7B7">+</span> idempotencyKey: order.id</div>
+<div style="color: #7E97B3">src/webhooks.ts</div>
+<div><span style="color: #6EE7B7">+</span> if (seen(event.id)) return;</div>
+</div></sc-if>
+<sc-if value="{{p6}}" hint-placeholder-val="{{ false }}"><div class="fadein" style="margin-top: 8px; padding-left: 18px; color: #6EE7B7">⎿ ✓ {{t.done}}</div>
+<div class="fadein" style="padding-left: 36px; color: #7E97B3">{{t.cite}}</div></sc-if>
+<sc-if value="{{playing}}" hint-placeholder-val="{{ false }}"><span class="blink" style="color: #FFFFFF">▍</span></sc-if>
+</div>
+<div class="mono" style="display: flex; flex-wrap: wrap; gap: 6px 20px; padding: 10px 24px; border-top: 1px solid #0B3157; font-size: 12px; color: #7E97B3">
+<span>{{t.budget}} <span style="color: #FFFFFF">{{budgetText}}</span></span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 7px; height: 7px; border-radius: 999px; background: {{mountDot}}"></span>{{t.statusMounted}} <span style="color: #FFFFFF">{{mountedText}}</span></span>
+</div>
+</section>
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
-<span style="display: inline-flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; padding: 8px 14px; border-radius: 8px; background: {{status.bg}}; color: {{status.fg}}; border: 1px solid {{status.bd}}"><span class="{{status.dotClass}}" style="width: 8px; height: 8px; border-radius: 999px; background: {{status.dot}}"></span>{{status.text}}</span>
+<button type="button" onClick="{{play}}" disabled="{{playing}}" class="pill" style="display: inline-flex; align-items: center; gap: 8px; border: 0; background: {{playBg}}; color: {{playFg}}; border: 1.5px solid {{playBd}}; font-size: 15px; font-weight: 700; padding: 0 26px; border-radius: 999px; cursor: pointer; min-height: 50px; opacity: {{playOpacity}}">{{playLabel}}</button>
+<sc-if value="{{solved}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{goEarnings}}" class="pill fadein" style="display: inline-flex; align-items: center; gap: 8px; border: 0; background: #062544; color: #FFFFFF; font-size: 15px; font-weight: 700; padding: 0 26px; border-radius: 999px; cursor: pointer; min-height: 50px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5"></path><path d="M12 6v2M12 16v2"></path></svg>{{t.toEarn}} →</button></sc-if>
 <div style="flex: 1 1 auto"></div>
-<div class="panel" style="display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 8px">
-<span style="font-size: 12px; color: #8F8F94">{{t.budget}}</span>
-<span class="mono" style="font-size: 15px; color: {{budgetFromColor}}; text-decoration: {{budgetStrike}}">$10.00</span>
-<sc-if value="{{paid}}" hint-placeholder-val="{{ false }}"><span class="mono fadein" style="font-size: 15px">→ $9.50</span></sc-if>
+<button type="button" onClick="{{resetAgent}}" style="border: 0; background: transparent; color: #4A6380; font-size: 13px; cursor: pointer; min-height: 36px; text-decoration: underline">{{t.resetAgent}}</button>
 </div>
-<div class="panel" style="display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 8px">
-<span style="font-size: 12px; color: #8F8F94">{{t.royalty}}</span>
-<span class="mono" style="font-size: 15px; color: {{royaltyColor}}">{{royalty}}</span>
+</main>
+</sc-if>
+
+<sc-if value="{{isEarn}}" hint-placeholder-val="{{ false }}">
+<main style="max-width: 1180px; margin: 0 auto; padding: 28px 24px 48px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px">
+<div style="flex: 1 1 auto">
+<h1 style="margin: 0; font-size: 26px; font-weight: 800">{{t.earnTitle}}</h1>
+<p style="margin: 6px 0 0; font-size: 14px; color: #4A6380">{{t.earnSub}}</p>
 </div>
+<span style="font-size: 12px; font-weight: 700; color: #B45309; background: #FEF3C7; border-radius: 999px; padding: 6px 12px">{{t.testData}}</span>
+<span class="mono" style="font-size: 12px; color: #4A6380; border: 1px solid #DCE5F0; background: #FFFFFF; border-radius: 999px; padding: 6px 14px">{{t.period}}</span>
 </div>
 
 <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
-<section class="panel" style="flex: 35 1 360px; min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 10px">
-<div style="display: flex; align-items: center; gap: 10px; margin-bottom: 4px">
-<span style="font-size: 14px; font-weight: 600">Claude Code</span>
-<span class="mono" style="font-size: 12px; color: #8F8F94">nix build · aarch64</span>
+<section style="flex: 3 1 320px; background: #062544; color: #FFFFFF; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 13px; font-weight: 700; color: #9FC3EA">{{t.balance}}</span>
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 14px">
+<span class="mono" style="font-size: 44px; font-weight: 500; line-height: 1.1">{{balance}}</span>
+<sc-if value="{{earned}}" hint-placeholder-val="{{ false }}"><span class="mono fadein" style="font-size: 13px; font-weight: 600; padding: 4px 12px; border-radius: 999px; background: #0E4A3A; color: #6EE7B7">+$0.45 · {{t.justNow}}</span></sc-if>
 </div>
-<div class="mono" style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 8px; background: #161618; font-size: 12.5px">
-<span style="color: #FF6B6B">✗</span><div style="display: flex; flex-direction: column; min-width: 0"><span style="color: #EDEDED">{{t.attempt1}}</span><span style="color: #8F8F94">ld: cannot find -lssl</span></div>
+<div style="flex: 1 1 auto"></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: #7E97B3"><span>{{t.payoutNext}}</span><span class="mono">{{t.paidOut}}</span></div>
+</section>
+
+<section class="card" style="flex: 4 1 420px; padding: 22px 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; font-weight: 700; color: #4A6380">{{t.mounts}}</span><span class="mono" style="font-size: 34px; font-weight: 500; line-height: 1.1">{{useCount}}</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; font-weight: 700; color: #4A6380">{{t.solveRate}}</span><span class="mono" style="font-size: 34px; font-weight: 500; line-height: 1.1">{{solveRate}}</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; font-weight: 700; color: #4A6380">{{t.earned30}}</span><span class="mono" style="font-size: 34px; font-weight: 500; line-height: 1.1">{{earned30}}</span></div>
 </div>
-<div class="mono" style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 8px; background: #161618; font-size: 12.5px">
-<span style="color: #FF6B6B">✗</span><div style="display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto"><span style="color: #EDEDED">{{t.attempt2}}</span><span style="color: #8F8F94">ld: cannot find -lssl</span></div><span style="color: #E5B85C">{{t.loop}}</span>
+<div role="img" aria-label="{{t.chartLabel}}" style="display: flex; align-items: flex-end; gap: 3px; height: 72px; padding-top: 6px; border-bottom: 1px solid #DCE5F0">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="30"><div title="{{d.tip}}" style="flex: 1 1 0; height: {{d.h}}; background: {{d.c}}; border-radius: 3px 3px 0 0; transition: height 600ms ease, background 300ms"></div></sc-for>
 </div>
-<sc-if value="{{showA3}}" hint-placeholder-val="{{ false }}">
-<div class="mono fadein" style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 8px; background: {{a3.bg}}; font-size: 12.5px">
-<sc-if value="{{a3Running}}" hint-placeholder-val="{{ false }}"><span class="spin" style="width: 10px; height: 10px; border: 2px solid #3A3A40; border-top-color: #EDEDED; border-radius: 999px"></span></sc-if>
-<sc-if value="{{a3Done}}" hint-placeholder-val="{{ false }}"><span style="color: #3DDC97">✓</span></sc-if>
-<div style="display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto"><span style="color: #EDEDED">{{t.attempt3}}</span><span style="color: {{a3.fg}}">{{a3.msg}}</span></div>
-<sc-if value="{{a3Done}}" hint-placeholder-val="{{ false }}"><span style="color: #3DDC97">1.2s</span></sc-if>
+<div class="mono" style="display: flex; justify-content: space-between; font-size: 11px; color: #4A6380"><span>11/06</span><span>{{t.today}}</span></div>
+</section>
+</div>
+
+<section class="card" style="padding: 22px 24px; display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0 0 8px; font-size: 16px; font-weight: 800">{{t.packsTitle}}</h2>
+<div role="table" style="display: flex; flex-direction: column; overflow-x: auto">
+<div role="row" style="display: grid; grid-template-columns: minmax(280px, 2.6fr) repeat(6, minmax(76px, 1fr)); gap: 12px; padding: 0 0 10px; border-bottom: 1px solid #DCE5F0; font-size: 12px; font-weight: 700; color: #4A6380"><span role="columnheader">{{t.colPack}}</span><span role="columnheader">{{t.colPrice}}</span><span role="columnheader">{{t.colMounts}}</span><span role="columnheader">{{t.colSolved}}</span><span role="columnheader">{{t.colEval}}</span><span role="columnheader">{{t.colEarned}}</span><span role="columnheader">{{t.colStatus}}</span></div>
+<sc-for list="{{packs}}" as="p" hint-placeholder-count="3">
+<div role="row" class="{{p.cls}}" style="display: grid; grid-template-columns: minmax(280px, 2.6fr) repeat(6, minmax(76px, 1fr)); gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid #DCE5F0; background: {{p.bg}}">
+<span role="cell" style="display: flex; align-items: center; gap: 10px; min-width: 0"><span style="width: 36px; height: 36px; flex: 0 0 auto; border-radius: 10px; background: #DCE8F7; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="72 36 56 56" aria-hidden="true"><g transform="translate(100 62) scale(0.9) translate(-100 -62)"><path d="M100 40 c-10 0 -22 2 -24 12 c-10 2 -14 14 -8 22 c-4 10 4 20 14 18 c4 6 12 6 18 2 M100 40 c10 0 22 2 24 12 c10 2 14 14 8 22 c4 10 -4 20 -14 18 c-4 6 -12 6 -18 2 M100 40 v56" fill="none" stroke="#1E5AA8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></g><line x1="89.2" y1="56.6" x2="100.0" y2="62.0" stroke="#1E5AA8" stroke-width="1.26" opacity="0.7"></line><line x1="92.8" y1="71.0" x2="100.0" y2="62.0" stroke="#1E5AA8" stroke-width="1.26" opacity="0.7"></line><line x1="109.0" y1="54.8" x2="100.0" y2="62.0" stroke="#1E5AA8" stroke-width="1.26" opacity="0.7"></line><line x1="110.8" y1="69.2" x2="100.0" y2="62.0" stroke="#1E5AA8" stroke-width="1.26" opacity="0.7"></line><line x1="89.2" y1="56.6" x2="92.8" y2="71.0" stroke="#1E5AA8" stroke-width="1.26" opacity="0.7"></line><line x1="109.0" y1="54.8" x2="110.8" y2="69.2" stroke="#1E5AA8" stroke-width="1.26" opacity="0.7"></line><circle cx="89.2" cy="56.6" r="2.3400000000000003" fill="#1E5AA8"></circle><circle cx="92.8" cy="71.0" r="2.3400000000000003" fill="#1E5AA8"></circle><circle cx="109.0" cy="54.8" r="2.3400000000000003" fill="#1E5AA8"></circle><circle cx="110.8" cy="69.2" r="2.3400000000000003" fill="#1E5AA8"></circle><circle cx="100.0" cy="62.0" r="2.3400000000000003" fill="#1E5AA8"></circle></svg></span><span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 700">{{p.name}}</span><span class="mono" style="font-size: 11.5px; color: #4A6380">{{p.meta}}</span></span></span>
+<span role="cell" class="mono">{{p.price}}</span>
+<span role="cell" class="mono">{{p.uses}}</span>
+<span role="cell" class="mono">{{p.solved}}</span>
+<span role="cell" class="mono" style="color: #0E7A4F">3/3</span>
+<span role="cell" class="mono" style="font-weight: 600; color: #0E7A4F">{{p.earned}}</span>
+<span role="cell"><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #E3F6EC; color: #0E7A4F"><span style="width: 7px; height: 7px; border-radius: 999px; background: #16A36A"></span>{{p.status}}</span></span>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{noNewPack}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 10px; padding: 14px 18px; border: 2px dashed #B9CCE2; border-radius: 14px; color: #4A6380; font-size: 13px">
+<span style="flex: 1 1 auto">{{t.noPack}}</span>
+<button type="button" onClick="{{goFactory}}" class="pill" style="border: 1.5px solid #062544; background: #FFFFFF; color: #062544; font-size: 13px; font-weight: 700; padding: 0 18px; border-radius: 999px; cursor: pointer; min-height: 40px">{{t.goFactoryBtn}}</button>
 </div>
 </sc-if>
 </section>
 
-<section class="panel" style="flex: 30 1 300px; min-width: 0; padding: 22px; display: flex; flex-direction: column; gap: 16px">
-<span style="font-size: 12px; color: #8F8F94">{{t.matched}}</span>
-<span style="font-size: 18px; font-weight: 600; line-height: 1.35">NixOS Native C-Lib Linking Fix</span>
-<div style="display: flex; align-items: baseline; gap: 8px"><span class="mono" style="font-size: 36px; font-weight: 500; letter-spacing: -0.02em">98%</span><span style="font-size: 12px; color: #8F8F94">{{t.predicted}}</span></div>
-<div style="height: 3px; border-radius: 3px; background: #232326"><div style="width: 98%; height: 100%; border-radius: 3px; background: #EDEDED"></div></div>
-<div class="mono" style="font-size: 12px; line-height: 1.9; color: #A9A9AE"><div><span style="color: #3DDC97">✓</span> {{t.badgeVerified}}</div><div>{{t.packLift}}</div><div>{{t.packScrub}}</div></div>
-<button type="button" onClick="{{buy}}" disabled="{{buyDisabled}}" class="btn-solid" style="width: 100%; display: flex; align-items: center; justify-content: center; border: 0; background: {{buyBg}}; color: {{buyFg}}; font-size: 15px; font-weight: 600; padding: 0 16px; border-radius: 10px; cursor: pointer; min-height: 50px">{{buyLabel}}</button>
-<sc-if value="{{mountShown}}" hint-placeholder-val="{{ false }}">
-<span class="mono fadein" style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #A9A9AE"><span style="width: 6px; height: 6px; border-radius: 999px; background: {{mountColor}}"></span>gbrain mount · {{mountText}}</span>
-</sc-if>
-<button type="button" onClick="{{resetAgent}}" style="align-self: flex-start; border: 0; background: transparent; color: #8F8F94; font-size: 13px; cursor: pointer; min-height: 36px; padding: 0; text-decoration: underline">{{t.resetAgent}}</button>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
+<section class="card" style="flex: 3 1 460px; min-width: 0; padding: 22px 24px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0 0 4px; font-size: 16px; font-weight: 800">{{t.activityTitle}}</h2>
+<sc-for list="{{acts}}" as="a" hint-placeholder-count="4">
+<div class="{{a.cls}}" style="display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 14px; background: {{a.bg}}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px">
+<span style="width: 30px; height: 30px; flex: 0 0 auto; border-radius: 999px; background: #062544; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v6M15 2v6"></path><path d="M6 8h12v4a6 6 0 0 1-12 0z"></path><path d="M12 18v4"></path></svg></span>
+<div style="display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0"><span style="font-weight: 700">{{a.what}}</span><span class="mono" style="font-size: 12px; color: #4A6380">{{a.sub}}</span></div>
+<span style="font-size: 12px; font-weight: 700; color: {{a.rfg}}">{{a.result}}</span>
+<span class="mono" style="font-size: 14px; font-weight: 600; color: #0E7A4F; min-width: 56px; text-align: right">{{a.amt}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 44px; font-size: 12px; color: #4A6380">{{t.actPages}}<sc-for list="{{a.pages}}" as="pg" hint-placeholder-count="2"><span class="mono" style="font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: #DCE8F7; color: #062544">[[{{pg.id}}]]</span></sc-for></div>
+</div>
+</sc-for>
+<div style="flex: 1 1 auto"></div>
+<p style="margin: 4px 0 0; display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: #4A6380"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4A6380" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg><span>{{t.privacy}}</span></p>
 </section>
 
-<section class="panel" style="flex: 35 1 340px; min-width: 0; padding: 22px; display: flex; flex-direction: column; gap: 16px">
-<div style="display: flex; align-items: center; justify-content: space-between">
-<h3 style="margin: 0; font-size: 14px; font-weight: 600">{{t.mountedTitle}}</h3>
-<span style="font-size: 12px; color: {{graphTagFg}}">{{graphTag}}</span>
+<div style="flex: 2 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<section class="card" style="padding: 22px 24px; display: flex; flex-direction: column; gap: 12px">
+<div><h2 style="margin: 0; font-size: 16px; font-weight: 800">{{t.pagesTitle}}</h2><p style="margin: 4px 0 0; font-size: 12px; color: #4A6380">{{t.pagesSub}}</p></div>
+<sc-for list="{{pageRows}}" as="pr" hint-placeholder-count="5">
+<div style="display: flex; flex-direction: column; gap: 5px">
+<div style="display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px"><span class="mono" style="color: #1E5AA8; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">[[{{pr.id}}]]</span><span class="mono" style="color: #4A6380">{{pr.label}}</span></div>
+<div style="height: 6px; border-radius: 999px; background: #DCE8F7; overflow: hidden"><div style="width: {{pr.w}}; height: 100%; background: #1E5AA8; transition: width 800ms ease"></div></div>
 </div>
-<div class="mono" style="font-size: 13px; line-height: 2.1; color: {{graphFg}}; transition: color 300ms">
-<div>[[nixos-stdenv]]</div>
-<div style="padding-left: 18px">└ [[pkg-config]]</div>
-<div style="padding-left: 36px">└ [[openssl-dev-output]]</div>
-</div>
-<sc-if value="{{mounted}}" hint-placeholder-val="{{ false }}">
-<div class="mono fadein" style="border-top: 1px solid #1F1F22; padding-top: 14px; font-size: 12.5px; line-height: 1.9; color: #A9A9AE">
-<div><span style="color: #3DDC97">+</span> nativeBuildInputs = [ pkg-config ];</div>
-<div><span style="color: #3DDC97">+</span> buildInputs = [ openssl ];</div>
-<div style="color: #5F5F64">{{t.cite}}</div>
-</div>
-</sc-if>
+</sc-for>
 </section>
+<section class="card" style="padding: 22px 24px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 12px; font-weight: 700; color: #4A6380">{{t.splitTitle}}</span>
+<div style="display: flex; height: 28px; border-radius: 8px; overflow: hidden; font-size: 12px; font-weight: 700">
+<div style="flex: 9 1 0; background: #062544; color: #FFFFFF; display: flex; align-items: center; padding: 0 10px">{{t.splitYou}} 90%</div>
+<div style="flex: 1.6 1 0; background: #DCE8F7; color: #062544; display: flex; align-items: center; justify-content: center">10%</div>
+</div>
+<span style="font-size: 12px; color: #4A6380">{{t.splitFee}}</span>
+</section>
+</div>
 </div>
 </main>
 </sc-if>
+
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"lang":{"editor":"enum","options":["ja","en"],"default":"ja"},"$preview":{"width":1440,"height":1000}}'>
 var NODES = [
-  { id: 'nixos-stdenv', exp: true },
-  { id: 'pkg-config', exp: true },
-  { id: 'openssl-dev-output', exp: true },
-  { id: 'acme-edge-server', exp: false },
+  { id: 'stripe-idempotency', exp: true },
+  { id: 'webhook-dedupe', exp: true },
+  { id: 'payment-retries', exp: true },
+  { id: 'acme-checkout', exp: false },
   { id: 'standup-notes', exp: false },
   { id: 'oncall-rotation', exp: false },
   { id: 'customer-8812', exp: false },
   { id: 'aws-prod-account', exp: false }
 ];
-var COPY = {
-  ja: {
-    viewsLabel: '画面切り替え', tabFactory: '① ファクトリー', tabAgent: '② ライブエージェント', progressLabel: 'デモの進行', restart: 'デモを最初から',
-    steps: ['コンパイル', '出品', '購入', '解決'],
-    memTitle: 'あなたのメモリ', kept: function (n) { return n + ' / 8 件を保持'; }, upload: 'GBrain メモリをアップロード',
-    legendKeep: '専門知識（出品）', legendPrune: '枝刈り（端末に残る）', prune: function (id) { return id + ' を枝刈り'; }, keepIt: function (id) { return id + ' を保持'; },
-    gates: ['枝刈り', '蒸留', '秘密除去', '効果検証'], stats: function (n) { return [n + '件保持', '3ノード', '3件除去', '+100%']; }, running: '実行中…',
-    compile: 'コンパイル＆検証', verifying: '検証中…', again: 'もう一度実行',
-    verifiedPack: '検証済みパック', packLift: '効果 +100%（0/3 → 3/3）', packScrub: '秘密 3件除去', perMount: '/ マウント', publish: '出品してライブへ', packPlaceholder: 'パック',
-    graphTitle: 'ナレッジグラフ', graphMeta: '3ノード · 5リンク', scrubTitle: '秘密情報の除去', scrubMeta: '再スキャン 0件', evalTitle: '因果評価', without: 'Brainなし', with: 'Brainあり',
-    status: { stuck: 'Claude Code が詰まっています', mounting: 'GBrain を購入中…', running: 'マウント完了・再試行中', solved: 'GBrain で解決' },
-    budget: '予算', royalty: '作者の収益', attempt1: '試行 1', attempt2: '試行 2', attempt3: '試行 3 · GBrain 使用', loop: 'ループ',
-    a3Run: 'aarch64 向け openssl をリンク中…', a3Done: 'ビルド成功 · テスト 12/12',
-    matched: 'マーケットで自動マッチ', predicted: '解決予測', badgeVerified: '検証済み',
-    buy: '購入してホットスワップ · $0.50', mounting: 'マウント中…', swapped: 'ホットスワップ完了',
-    fetching: '取得中…', tokens: '+412 トークン', resetAgent: 'この画面をリセット',
-    mountedTitle: 'マウントされた知識', live: '稼働中', notMounted: '未マウント', cite: '出典 [1] session#a91f · [2] nixpkgs manual'
-  },
-  en: {
-    viewsLabel: 'Views', tabFactory: '① Factory', tabAgent: '② Live agent', progressLabel: 'Demo progress', restart: 'Restart demo',
-    steps: ['Compile', 'Publish', 'Buy', 'Solved'],
-    memTitle: 'Your memory', kept: function (n) { return n + ' / 8 kept'; }, upload: 'Upload GBrain memory',
-    legendKeep: 'Expertise (listed)', legendPrune: 'Pruned (stays local)', prune: function (id) { return 'Prune ' + id; }, keepIt: function (id) { return 'Keep ' + id; },
-    gates: ['Prune', 'Distill', 'Scrub', 'Verify'], stats: function (n) { return [n + ' kept', '3 nodes', '3 removed', '+100%']; }, running: 'Running…',
-    compile: 'Compile & verify', verifying: 'Verifying…', again: 'Run again',
-    verifiedPack: 'Verified pack', packLift: '+100% lift (0/3 → 3/3)', packScrub: '3 secrets removed', perMount: '/ mount', publish: 'Publish and go live', packPlaceholder: 'Pack',
-    graphTitle: 'Knowledge graph', graphMeta: '3 nodes · 5 links', scrubTitle: 'Secrets removed', scrubMeta: 'rescan: 0', evalTitle: 'Causal eval', without: 'without', with: 'with',
-    status: { stuck: 'Claude Code is stuck', mounting: 'Buying GBrain…', running: 'Mounted · retrying', solved: 'Solved with GBrain' },
-    budget: 'Budget', royalty: 'Author earnings', attempt1: 'Attempt 1', attempt2: 'Attempt 2', attempt3: 'Attempt 3 · with GBrain', loop: 'loop',
-    a3Run: 'Linking openssl for aarch64…', a3Done: 'Build passed · tests 12/12',
-    matched: 'Matched on the market', predicted: 'predicted fix', badgeVerified: 'verified',
-    buy: 'Buy & hot-swap · $0.50', mounting: 'Mounting…', swapped: 'Hot-swapped',
-    fetching: 'fetching…', tokens: '+412 tokens', resetAgent: 'Reset this screen',
-    mountedTitle: 'Mounted knowledge', live: 'live', notMounted: 'not mounted', cite: 'Sources [1] session#a91f · [2] nixpkgs manual'
-  }
-};
+var COPY = {"ja": {"ext": "GBrain の拡張", "viewsLabel": "画面切り替え", "tabFactory": "① ファクトリー", "tabAgent": "② Claude Code", "tabEarn": "③ 収益", "progressLabel": "デモの進行", "restart": "デモを最初から", "steps": ["コンパイル", "出品", "解決", "収益"], "memTitle": "あなたの GBrain", "kept": "{n} / 8 件を保持", "upload": "GBrain メモリを読み込む", "legendKeep": "専門知識（出品）", "legendPrune": "枝刈り（端末に残る）", "prune": "{id} を枝刈り", "keepIt": "{id} を保持", "gates": ["枝刈り", "蒸留", "秘密除去", "効果検証"], "stats": ["{n}件保持", "3ノード", "3件除去", "合格"], "running": "実行中…", "compile": "コンパイル＆検証", "verifying": "検証中…", "again": "もう一度実行", "verifiedPack": "検証済みの Expert brain", "packLift": "効果検証 合格（0/3 → 3/3）", "packScrub": "秘密 3件除去", "perMount": "/ 回", "publish": "出品してライブへ", "packPlaceholder": "Expert brain", "graphTitle": "ナレッジグラフ", "graphMeta": "3ノード · 5リンク", "scrubTitle": "秘密情報の除去", "scrubMeta": "再スキャン 0件", "evalTitle": "効果検証", "without": "Brainなし", "with": "Brainあり", "hintStuck": "Claude Code は一般的な修正を 2回試して止まっています。再生すると、ここから自分で専門知識を探して買います。", "hintSolved": "人は何も操作していません。Claude Code が自分で探し、予算内で買い、読み込んで解決しました。", "termTitle": "claude · ~/acme-checkout", "prompt": "注文 #1042 の二重課金を直して", "attempt1": "試行 1 · 決済ボタンの連打を防ぐ", "attempt2": "試行 2 · リトライ回数を減らす", "fail": "テスト失敗", "loop": "まだ二重課金", "think": "一般的な修正では直らない。決済の専門知識が必要と判断し、GbrainX を検索", "evalPass": "効果検証 3/3", "secrets0": "秘密 0件", "autoBuy": "予算内（1回の上限 $1.00）なので自動で購入", "mountedLine": "読み込み完了 · +412 トークン", "attempt3": "試行 3 · Expert brain の手順で修正", "done": "テスト 12/12 · 二重課金なし", "cite": "出典 [1] session#a91f · [2] Stripe docs", "budget": "予算", "statusMounted": "読み込み済み", "none": "なし", "play": "▶ セッションを再生", "playing": "再生中…", "replay": "↻ もう一度再生", "toEarn": "出品者の収益を見る", "resetAgent": "この画面をリセット", "earnTitle": "収益", "earnSub": "あなたの Expert brain が Claude Code に使われるたびに、ここに入ります。", "balance": "残高", "mounts": "利用回数", "justNow": "たった今", "packsTitle": "出品中の Expert brain", "colPack": "パック", "colPrice": "価格", "colMounts": "利用", "colEarned": "収益", "colStatus": "状態", "statusLive": "公開中", "goFactoryBtn": "ファクトリーで作る", "activityTitle": "最近の利用", "actWhat": "checkout の二重課金を修正", "solveRate": "解決率", "splitTitle": "1回 $0.50 の内訳", "splitYou": "あなた", "colSolved": "解決", "colEval": "効果検証", "actArea": "決済", "actPages": "使われたページ", "privacy": "利用者の名前・コード・リポジトリはあなたに共有されません。分かるのは分野と結果、使われたページだけです。", "pagesTitle": "役に立ったページ", "pageUses": "{n} 回", "testData": "デモ用テストデータ", "period": "過去 30日", "payoutNext": "次回の自動出金 · 12月31日", "paidOut": "前回 11/30 · $34.52", "earned30": "30日の収益", "chartLabel": "過去30日の利用回数", "today": "今日", "dayTip": "{n} 回", "statusNew": "公開中", "resOk": "✓ 解決", "resNg": "✗ 未解決", "resRun": "実行中…", "seedMeta": ["v1 · 決済 · 3ページ · たった今公開", "v3 · 決済 · 5ページ", "v2 · データ基盤 · 4ページ"], "seedActs": [["Webhook の署名検証エラーを修正", "決済", "2時間前"], ["本番 DB にロックなしでカラムを追加", "データ基盤", "5時間前"], ["Webhook のタイムアウト後に再試行が止まらない", "決済", "昨日"]], "noPack": "このデモで作るパック（Stripe Double-Charge Prevention）はまだ出品されていません。", "pagesSub": "解決に使われた回数。次に書き足すページの目安になります。", "splitFee": "1回の利用料のうち 90% があなたへ。10% は検証と配信の手数料。"}, "en": {"ext": "Extension for GBrain", "viewsLabel": "Views", "tabFactory": "① Factory", "tabAgent": "② Claude Code", "tabEarn": "③ Earnings", "progressLabel": "Demo progress", "restart": "Restart demo", "steps": ["Compile", "Publish", "Solved", "Earnings"], "memTitle": "Your GBrain", "kept": "{n} / 8 kept", "upload": "Load GBrain memory", "legendKeep": "Expertise (listed)", "legendPrune": "Pruned (stays local)", "prune": "Prune {id}", "keepIt": "Keep {id}", "gates": ["Prune", "Distill", "Scrub", "Verify"], "stats": ["{n} kept", "3 nodes", "3 removed", "passed"], "running": "Running…", "compile": "Compile & verify", "verifying": "Verifying…", "again": "Run again", "verifiedPack": "Verified expert brain", "packLift": "Eval passed (0/3 → 3/3)", "packScrub": "3 secrets removed", "perMount": "/ use", "publish": "Publish and go live", "packPlaceholder": "Expert brain", "graphTitle": "Knowledge graph", "graphMeta": "3 nodes · 5 links", "scrubTitle": "Secrets removed", "scrubMeta": "rescan: 0", "evalTitle": "Effect check", "without": "without", "with": "with", "hintStuck": "Claude Code tried two generic fixes and stalled. Press play: from here it finds and buys the expertise on its own.", "hintSolved": "No one touched anything. Claude Code searched, bought within budget, loaded the brain and fixed it.", "termTitle": "claude · ~/acme-checkout", "prompt": "Fix the double charge on order #1042", "attempt1": "Attempt 1 · block double clicks", "attempt2": "Attempt 2 · fewer retries", "fail": "tests failed", "loop": "still double-charged", "think": "Generic fixes do not work. This needs payments expertise, so searching GbrainX", "evalPass": "eval 3/3", "secrets0": "0 secrets", "autoBuy": "within budget ($1.00 per purchase), bought automatically", "mountedLine": "loaded · +412 tokens", "attempt3": "Attempt 3 · following the expert brain", "done": "tests 12/12 · no double charge", "cite": "Sources [1] session#a91f · [2] Stripe docs", "budget": "Budget", "statusMounted": "Loaded", "none": "none", "play": "▶ Play session", "playing": "Playing…", "replay": "↻ Play again", "toEarn": "See author earnings", "resetAgent": "Reset this screen", "earnTitle": "Earnings", "earnSub": "Each time Claude Code uses your expert brain, it shows up here.", "balance": "Balance", "mounts": "Uses", "justNow": "just now", "packsTitle": "Your listed expert brains", "colPack": "Pack", "colPrice": "Price", "colMounts": "Uses", "colEarned": "Earned", "colStatus": "Status", "statusLive": "Live", "goFactoryBtn": "Build one in the Factory", "activityTitle": "Recent uses", "actWhat": "Fixed a double charge in checkout", "solveRate": "Solve rate", "splitTitle": "Where each $0.50 goes", "splitYou": "You", "colSolved": "Solved", "colEval": "Eval", "actArea": "payments", "actPages": "pages used", "privacy": "Buyers’ names, code and repositories are never shared with you. You see only the domain, the result and the pages used.", "pagesTitle": "Most useful pages", "pageUses": "{n}×", "testData": "Demo test data", "period": "Last 30 days", "payoutNext": "Next automatic payout · Dec 31", "paidOut": "Last Nov 30 · $34.52", "earned30": "Earned, 30 days", "chartLabel": "Uses over the last 30 days", "today": "today", "dayTip": "{n} uses", "statusNew": "Live", "resOk": "✓ solved", "resNg": "✗ not solved", "resRun": "running…", "seedMeta": ["v1 · payments · 3 pages · just listed", "v3 · payments · 5 pages", "v2 · data · 4 pages"], "seedActs": [["Fixed a webhook signature error", "payments", "2 hours ago"], ["Added a column to the prod DB without locks", "data", "5 hours ago"], ["Retries kept firing after a webhook timeout", "payments", "yesterday"]], "noPack": "The pack built in this demo (Stripe Double-Charge Prevention) is not listed yet.", "pagesSub": "How often each page was used in a fix. A hint for what to write next.", "splitFee": "90% of each use goes to you. 10% covers verification and delivery."}};
+function fill(s, k, v) { return s.split('{' + k + '}').join(v); }
 function defaultKeep() { var k = {}; NODES.forEach(function (n) { k[n.id] = n.exp; }); return k; }
 function urlLang() { try { var m = /[?&]lang=(en|ja)/.exec(window.location.search); return m ? m[1] : null; } catch (e) { return null; } }
-var INITIAL = { view: 'factory', loaded: false, fPhase: 0, published: false, aPhase: 'stuck' };
+var INITIAL = { view: 'factory', loaded: false, fPhase: 0, published: false, tPhase: 0, earnSeen: false };
+var C = { navy: '#062544', blue: '#1E5AA8', green: '#16A36A', gtxt: '#0E7A4F', red: '#D64545', rtxt: '#B42318', line: '#DCE5F0', muted: '#4A6380', sky: '#DCE8F7' };
+var DAYS = [1, 1, 2, 1, 2, 2, 1, 2, 1, 2, 1, 1, 2, 4, 1, 2, 3, 5, 3, 4, 6, 2, 6, 3, 4, 4, 5, 7, 4, 4];
+var T_TIMES = [0, 800, 1600, 2400, 3300, 4300];
 
 class Component extends DCLogic {
   constructor(props) {
     super(props);
     this.state = Object.assign({}, INITIAL, { keep: defaultKeep(), lang: urlLang() });
-    this._ft = [];
-    this._at = [];
+    this._ft = []; this._at = [];
   }
   componentWillUnmount() { this._clear(this._ft); this._clear(this._at); }
   _clear(arr) { while (arr.length) clearTimeout(arr.pop()); }
   _later(arr, ms, fn) { arr.push(setTimeout(fn, ms)); }
 
   renderVals() {
-    var s = this.state, fp = s.fPhase, ap = s.aPhase, self = this;
+    var s = this.state, fp = s.fPhase, tp = s.tPhase, self = this;
     var lang = s.lang || this.props.lang || 'ja';
     var t = COPY[lang] || COPY.ja;
     var busy = fp > 0 && fp < 5, evalDone = fp >= 5;
     var kept = NODES.filter(function (n) { return s.keep[n.id]; }).length;
-
     var nodes = NODES.map(function (n) {
       var k = !!s.keep[n.id];
       return {
-        name: n.id, keep: k, aria: k ? t.prune(n.id) : t.keepIt(n.id),
-        bg: k ? '#12241B' : 'transparent', fg: k ? '#CFEFDF' : '#5F5F64',
-        bd: k ? '#2E5A45' : '#2A2A2E', bs: k ? 'solid' : 'dashed',
-        strike: k ? 'none' : 'line-through', dot: k ? '#3DDC97' : '#3A3A40',
+        name: n.id, keep: k, aria: fill(k ? t.prune : t.keepIt, 'id', n.id),
+        bg: k ? '#E3F6EC' : '#FFFFFF', fg: k ? C.gtxt : C.muted, bd: k ? '#9FDCBF' : C.line, bs: k ? 'solid' : 'dashed',
+        strike: k ? 'none' : 'line-through', dot: k ? C.green : '#B9CCE2',
         toggle: function () { if (busy) return; var nk = Object.assign({}, s.keep); nk[n.id] = !k; self.setState({ keep: nk }); }
       };
     });
-
-    var stats = t.stats(kept);
     var gates = t.gates.map(function (label, idx) {
-      var i = idx + 1;
-      var st = fp < i ? 'idle' : (fp === i ? 'running' : 'passed');
+      var i = idx + 1, st = fp < i ? 'idle' : (fp === i ? 'running' : 'passed');
       return {
         label: label, isPrune: i === 1, isDistill: i === 2, isScrub: i === 3, isEval: i === 4,
-        hasLine: i > 1, flex: i > 1 ? '1 1 0' : '0 0 auto',
-        line: fp >= i ? '#3DDC97' : '#2A2A2E', running: st === 'running',
-        bg: st === 'passed' ? '#12241B' : 'transparent',
-        fg: st === 'passed' ? '#3DDC97' : (st === 'running' ? '#EDEDED' : '#5F5F64'),
-        bd: st === 'passed' ? '#2E5A45' : (st === 'running' ? '#3A3A40' : '#2A2A2E'),
-        stat: st === 'passed' ? stats[idx] : (st === 'running' ? t.running : '—'),
-        sfg: st === 'passed' ? '#3DDC97' : '#8F8F94'
+        hasLine: i > 1, flex: i > 1 ? '1 1 0' : '0 0 auto', line: fp >= i ? C.green : C.line, running: st === 'running',
+        bg: st === 'passed' ? C.green : (st === 'running' ? C.sky : '#FFFFFF'),
+        fg: st === 'passed' ? '#FFFFFF' : (st === 'running' ? C.blue : '#9FB4CC'),
+        bd: st === 'passed' ? C.green : (st === 'running' ? C.blue : C.line),
+        stat: st === 'passed' ? fill(t.stats[idx], 'n', String(kept)) : (st === 'running' ? t.running : '—'),
+        sfg: st === 'passed' ? C.gtxt : C.muted
       };
     });
-
-    var cur = ap === 'solved' ? 4 : (ap !== 'stuck' ? 3 : (s.published ? 2 : (evalDone ? 1 : 0)));
-    var steps = t.steps.map(function (label, i) {
-      return { label: label, w: i === cur ? '24px' : '6px', c: i < cur ? '#3DDC97' : (i === cur ? '#EDEDED' : '#2A2A2E') };
-    });
-
-    var isF = s.view === 'factory', ja = lang === 'ja';
-    var on = { bg: '#EDEDED', fg: '#0B0B0C' }, off = { bg: 'transparent', fg: '#8F8F94' };
-    var mounted = ap === 'running' || ap === 'solved';
-    var neutral = { bg: '#161618', fg: '#EDEDED', bd: '#2A2A2E', dot: '#EDEDED', dotClass: 'blink' };
-    var statusMap = {
-      stuck: { text: t.status.stuck, bg: '#2A1414', fg: '#FFB4B4', bd: '#5A2626', dot: '#FF6B6B', dotClass: 'blink' },
-      mounting: Object.assign({ text: t.status.mounting }, neutral),
-      running: Object.assign({ text: t.status.running }, neutral),
-      solved: { text: t.status.solved, bg: '#12241B', fg: '#CFEFDF', bd: '#2E5A45', dot: '#3DDC97', dotClass: '' }
-    };
-
+    var solved = tp >= 6, playing = tp > 0 && tp < 6, earned = tp >= 3;
+    var cur = s.earnSeen ? 4 : (solved ? 3 : (s.published ? 2 : (evalDone ? 1 : 0)));
+    var steps = t.steps.map(function (label, i) { return { label: label, w: i === cur ? '24px' : '6px', c: i < cur ? '#6EE7B7' : (i === cur ? '#FFFFFF' : '#2B4A6B') }; });
+    var v = s.view, ja = lang === 'ja';
+    var on = { bg: '#FFFFFF', fg: C.navy }, off = { bg: 'transparent', fg: '#C9D6E6' };
+    var goEarnings = function () { self.setState({ view: 'earnings', earnSeen: self.state.tPhase >= 3 ? true : self.state.earnSeen }); };
     return {
-      lang: lang, t: t,
-      isJa: ja, isEn: !ja,
-      jaBg: ja ? '#EDEDED' : 'transparent', jaFg: ja ? '#0B0B0C' : '#8F8F94',
-      enBg: ja ? 'transparent' : '#EDEDED', enFg: ja ? '#8F8F94' : '#0B0B0C',
-      setJa: function () { self.setState({ lang: 'ja' }); },
-      setEn: function () { self.setState({ lang: 'en' }); },
-      isFactory: isF, isAgent: !isF, tabF: isF ? on : off, tabA: isF ? off : on,
-      goFactory: function () { self.setState({ view: 'factory' }); },
-      goAgent: function () { self.setState({ view: 'agent' }); },
+      lang: lang, t: t, isJa: ja, isEn: !ja,
+      jaBg: ja ? '#FFFFFF' : 'transparent', jaFg: ja ? C.navy : '#C9D6E6',
+      enBg: ja ? 'transparent' : '#FFFFFF', enFg: ja ? '#C9D6E6' : C.navy,
+      setJa: function () { self.setState({ lang: 'ja' }); }, setEn: function () { self.setState({ lang: 'en' }); },
+      isFactory: v === 'factory', isAgent: v === 'agent', isEarn: v === 'earnings',
+      tabF: v === 'factory' ? on : off, tabA: v === 'agent' ? on : off, tabE: v === 'earnings' ? on : off,
+      goFactory: function () { self.setState({ view: 'factory' }); }, goAgent: function () { self.setState({ view: 'agent' }); },
+      goEarnings: goEarnings,
       steps: steps,
       resetAll: function () { self._clear(self._ft); self._clear(self._at); self.setState(Object.assign({}, INITIAL, { keep: defaultKeep() })); },
-
-      loaded: s.loaded, notLoaded: !s.loaded, nodes: nodes, keptLabel: t.kept(kept),
+      loaded: s.loaded, notLoaded: !s.loaded, nodes: nodes, keptLabel: fill(t.kept, 'n', String(kept)),
       loadPreset: function () { self.setState({ loaded: true }); },
-      gates: gates,
-      compile: function () { self._compile(); },
-      compileBusy: busy, compileOpacity: busy ? '0.6' : '1',
-      compileLabel: busy ? t.verifying : (evalDone ? t.again : t.compile),
+      gates: gates, compile: function () { self._compile(); },
+      compileBusy: busy, compileOpacity: busy ? '0.6' : '1', compileLabel: busy ? t.verifying : (evalDone ? t.again : t.compile),
       evalDone: evalDone, notEvalDone: !evalDone,
       publish: function () { self.setState({ published: true, view: 'agent' }); },
       vDistill: { op: fp >= 3 ? '1' : '0.35' }, vScrub: { op: fp >= 4 ? '1' : '0.35' }, vEval: { op: fp >= 4 ? '1' : '0.35' },
-      evalWith: evalDone ? '3/3' : '…', evalH: evalDone ? '88px' : '2px',
-
-      status: statusMap[ap], paid: ap !== 'stuck',
-      budgetFromColor: ap !== 'stuck' ? '#5F5F64' : '#EDEDED', budgetStrike: ap !== 'stuck' ? 'line-through' : 'none',
-      royalty: ap !== 'stuck' ? '+$0.45' : '+$0.00', royaltyColor: ap !== 'stuck' ? '#3DDC97' : '#5F5F64',
-      showA3: mounted, a3Running: ap === 'running', a3Done: ap === 'solved',
-      a3: ap === 'solved' ? { bg: '#12241B', fg: '#3DDC97', msg: t.a3Done } : { bg: '#161618', fg: '#8F8F94', msg: t.a3Run },
-      buy: function () { self._buy(); }, buyDisabled: ap !== 'stuck',
-      buyLabel: ap === 'stuck' ? t.buy : (ap === 'mounting' ? t.mounting : t.swapped),
-      buyBg: ap === 'stuck' ? '#EDEDED' : (ap === 'solved' ? '#12241B' : '#232326'),
-      buyFg: ap === 'stuck' ? '#0B0B0C' : (ap === 'solved' ? '#3DDC97' : '#A9A9AE'),
-      mountShown: ap !== 'stuck', mounted: mounted,
-      mountText: ap === 'mounting' ? t.fetching : t.tokens,
-      mountColor: ap === 'mounting' ? '#8F8F94' : '#3DDC97',
-      resetAgent: function () { self._clear(self._at); self.setState({ aPhase: 'stuck' }); },
-      graphTag: mounted ? t.live : t.notMounted, graphTagFg: mounted ? '#3DDC97' : '#5F5F64',
-      graphFg: mounted ? '#EDEDED' : '#5F5F64'
+      evalWith: evalDone ? '3/3' : '…', evalH: evalDone ? '88px' : '3px',
+      agentHint: solved ? t.hintSolved : t.hintStuck,
+      p1: tp >= 1, p2: tp >= 2, p3: tp >= 3, p4: tp >= 4, p5: tp >= 5, p6: tp >= 6,
+      playing: playing, solved: solved,
+      budgetText: earned ? '$9.50 / $10.00' : '$10.00 / $10.00',
+      mountedText: tp >= 4 ? 'Stripe Double-Charge Prevention' : t.none, mountDot: tp >= 4 ? C.green : '#2B4A6B',
+      play: function () { self._play(); },
+      playLabel: playing ? t.playing : (solved ? t.replay : t.play),
+      playBg: solved ? '#FFFFFF' : C.navy, playFg: solved ? C.navy : '#FFFFFF', playBd: C.navy, playOpacity: playing ? '0.6' : '1',
+      resetAgent: function () { self._clear(self._at); self.setState({ tPhase: 0 }); },
+      earned: earned, notEarned: !earned,
+      balance: earned ? '$13.81' : '$13.36',
+      useCount: String(86 + (earned ? 1 : 0)), solveRate: Math.round((78 + (solved ? 1 : 0)) / (86 + (earned ? 1 : 0)) * 100) + '%',
+      earned30: earned ? '$48.33' : '$47.88',
+      days: DAYS.map(function (n, i) {
+        var last = i === DAYS.length - 1, v = n + (last && earned ? 1 : 0);
+        return { h: Math.max(3, Math.round(v / 8 * 66)) + 'px', c: last && earned ? C.green : (last ? C.blue : '#9FB4CC'), tip: fill(t.dayTip, 'n', String(v)) };
+      }),
+      packs: (function () {
+        var rows = [];
+        if (s.published || earned) rows.push({ name: 'Stripe Double-Charge Prevention', meta: t.seedMeta[0], price: '$0.50', uses: earned ? '1' : '0', solved: solved ? '1' : '0', earned: earned ? '$0.45' : '$0.00', status: t.statusNew, bg: '#F2FAF6', cls: 'fadein' });
+        rows.push({ name: 'Stripe Webhook Signature Errors', meta: t.seedMeta[1], price: '$0.50', uses: '52', solved: '48', earned: '$23.40', status: t.statusLive, bg: 'transparent', cls: '' });
+        rows.push({ name: 'Postgres Zero-Downtime Migrations', meta: t.seedMeta[2], price: '$0.80', uses: '34', solved: '30', earned: '$24.48', status: t.statusLive, bg: 'transparent', cls: '' });
+        return rows;
+      })(),
+      noNewPack: !(s.published || earned),
+      acts: (function () {
+        var rows = [];
+        if (earned) rows.push({ what: t.actWhat, sub: 'Claude Code · ' + t.actArea + ' · ' + t.justNow, result: solved ? t.resOk : t.resRun, rfg: solved ? C.gtxt : C.blue, amt: '+$0.45', bg: '#F2FAF6', cls: 'fadein', pages: [{ id: 'stripe-idempotency' }, { id: 'webhook-dedupe' }] });
+        var amts = ['+$0.45', '+$0.72', '+$0.45'], ok = [true, true, false];
+        var pages = [[{ id: 'stripe-webhook-signature' }, { id: 'raw-body-parsing' }], [{ id: 'pg-add-column-safely' }], [{ id: 'stripe-webhook-signature' }]];
+        t.seedActs.forEach(function (a, i) {
+          rows.push({ what: a[0], sub: 'Claude Code · ' + a[1] + ' · ' + a[2], result: ok[i] ? t.resOk : t.resNg, rfg: ok[i] ? C.gtxt : C.rtxt, amt: amts[i], bg: '#F5F8FC', cls: '', pages: pages[i] });
+        });
+        return rows;
+      })(),
+      pageRows: [['stripe-webhook-signature', 41], ['pg-add-column-safely', 27], ['raw-body-parsing', 22], ['stripe-idempotency', 0], ['webhook-dedupe', 0]].map(function (r) {
+        var n = r[1] + (r[1] === 0 && solved ? 1 : 0); return { id: r[0], w: Math.round(n / 41 * 100) + '%', label: fill(t.pageUses, 'n', String(n)) };
+      }),
+      earned: earned
     };
   }
-
   _compile() {
     var self = this;
     if (this.state.fPhase > 0 && this.state.fPhase < 5) return;
@@ -390,13 +428,12 @@ class Component extends DCLogic {
     this._later(this._ft, 3100, function () { self.setState({ fPhase: 4 }); });
     this._later(this._ft, 4200, function () { self.setState({ fPhase: 5 }); });
   }
-
-  _buy() {
-    var self = this;
-    if (this.state.aPhase !== 'stuck') return;
-    this.setState({ aPhase: 'mounting' });
-    this._later(this._at, 900, function () { self.setState({ aPhase: 'running' }); });
-    this._later(this._at, 2100, function () { self.setState({ aPhase: 'solved' }); });
+  _play() {
+    var self = this, tp = this.state.tPhase;
+    if (tp > 0 && tp < 6) return;
+    this._clear(this._at);
+    this.setState({ tPhase: 1 });
+    T_TIMES.forEach(function (ms, i) { if (i > 0) self._later(self._at, ms, function () { self.setState({ tPhase: i + 1 }); }); });
   }
 }
 </script>
