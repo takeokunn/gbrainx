@@ -22,6 +22,7 @@
 | D9 | | - | `gbrainx-mcp` を npm に公開するか | A: 当日は公開せず `claude mcp add gbrainx -- node <repo>/mcp/bin.js` のローカルパスで使う、B: npm に公開して `npx -y gbrainx-mcp` を使う | A。B は人の認証と公開が要る | |
 | D10 | | - | live の蒸留ノード数をどうするか | A: 入力ページ ID の 3 件に限る、B: 件数を緩める | A。SPEC T9 に従う。保持ページが 3 件に満たないと常に mock に戻る | |
 | D11 | | - | dev Worker に認証を付けるか | A: 付けない、B: 簡易トークンを付ける | A。デモ用の dev Worker とする。公開 dev に認証なしで書き込める | |
+| D12 | 14:53 | - | T21 が見つけた公開 URL の欠陥（job SSE は phase 1 の後に `gate_failed`、session SSE は POST が seq 1・2 を返した後に GET 200 で 0 件終了）をどう扱うか | A: 原因を調べて修正し、E2E を再実行する、B: レベル B の通しを未検証として扱う | A。レベル B の通しを確認するため。`e2e/api/level-b.e2e.ts` の該当する 2 件の `test.skip` を `test` に戻し、`nix develop path:./nix -c pnpm exec playwright test e2e/api/level-b.e2e.ts --reporter=list` で再現できる | 15:08 |
 
 ## Decided
 
