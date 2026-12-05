@@ -2,10 +2,9 @@ import { expect, test } from "@playwright/test";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createInterface } from "node:readline";
-import { fixtures } from "../dict";
 
 const packId = "nixos-native-clib-linking";
-const signature = fixtures.session.searchQuery;
+const signature = "stripe double charge retry";
 const sessionId = () => `e2e-${Date.now()}-${randomUUID()}`;
 
 async function events(baseURL: string, session: string, count: number) {
