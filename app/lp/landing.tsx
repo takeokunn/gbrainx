@@ -28,7 +28,7 @@ export function Landing({ lang, onLang }: { lang: LpLang; onLang: (lang: LpLang)
       <div style={{flex:1}}/><div className="buyer-lang" role="group" aria-label="Language">{(["ja","en"] as const).map(value => <button key={value} type="button" aria-pressed={lang===value} onClick={() => onLang(value)} style={{background:lang===value?"white":"transparent",color:lang===value?"#062544":"#C9D6E6"}}>{value.toUpperCase()}</button>)}</div>{form}
     </div></header>
     <main><section id="top" className="buyer-hero"><div className="buyer-wrap buyer-hero-inner">
-      <a href="https://github.com/search?q=gbrain&amp;type=repositories" style={{display:"inline-flex",alignItems:"center",gap:10,border:"1px solid #2B4A6B",borderRadius:999,padding:"6px 14px",color:"#C9D6E6",fontSize:13}}><GitHubIcon />{t.eyebrow}</a>
+      <a href="https://github.com/garrytan/gbrain" style={{display:"inline-flex",alignItems:"center",gap:10,border:"1px solid #2B4A6B",borderRadius:999,padding:"6px 14px",color:"#C9D6E6",fontSize:13}}><GitHubIcon />{t.eyebrow}</a>
       <h1 lang="en">{t.h1a}<span>{t.h1b}</span></h1><p className="buyer-sub">{t.sub}</p>
       <div className="buyer-actions">{form}<Link className="buyer-pill" to={demo}>{t.ctaDemo}</Link></div>
       {hasTypeform("buyer") && <span style={{fontSize:13,color:"#9FB4CC"}}>{t.formNote}</span>}

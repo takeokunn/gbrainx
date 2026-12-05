@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Seller, sellerCopy, type SellerLang } from "../sell/seller";
+import { Seller, sellerCopy } from "../sell/seller";
 
 export function meta({ location }: { location: { search: string } }) {
   const lang = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ja";
@@ -9,8 +8,11 @@ export function meta({ location }: { location: { search: string } }) {
 }
 
 export default function Sell() {
-  const [params] = useSearchParams();
-  const [lang, setLang] = useState<SellerLang>(() => params.get("lang") === "en" ? "en" : "ja");
-  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
-  return <Seller lang={lang} onLang={setLang} />;
+  const [params, setParams] = useSearchParams();
+  const lang = params.get("lang") === "en" ? "en" : "ja";
+  return <Seller lang={lang} onLang={(nextLang) => {
+    const next = new URLSearchParams(params);
+    next.set("lang", nextLang);
+    setParams(next);
+  }} />;
 }

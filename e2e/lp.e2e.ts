@@ -71,15 +71,24 @@ for (const audience of ["buyer", "seller"] as const) {
   }
 
   test(`${audience} language controls switch copy and links`, async ({ page }) => {
-    await page.goto(audience === "buyer" ? "/" : "/sell");
+    const path = audience === "buyer" ? "/" : "/sell";
+    await page.goto(path + "?utm_source=test-source&utm_medium=test-medium&utm_campaign=test-campaign");
     const en = audience === "buyer" ? lpDict("en") : seller.en;
     const ja = audience === "buyer" ? lpDict("ja") : seller.ja;
     await page.getByRole("button", { name: "EN", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`\\?utm_source=test-source&utm_medium=test-medium&utm_campaign=test-campaign&lang=en$`));
+    expect(new URL(page.url()).pathname).toBe(path);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page).toHaveTitle("GbrainX | " + en.eyebrow);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", en.sub);
     await expect(page.getByText(en.sub, { exact: true })).toBeVisible();
     await expect(page.locator('a[href="/demo?lang=en"]').first()).toBeVisible();
     await page.getByRole("button", { name: "JA", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`\\?utm_source=test-source&utm_medium=test-medium&utm_campaign=test-campaign&lang=ja$`));
+    expect(new URL(page.url()).pathname).toBe(path);
     await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+    await expect(page).toHaveTitle("GbrainX | " + ja.eyebrow);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", ja.sub);
     await expect(page.getByText(ja.sub, { exact: true })).toBeVisible();
     await expect(page.locator('a[href="/demo"]').first()).toBeVisible();
   });

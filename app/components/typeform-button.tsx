@@ -57,18 +57,18 @@ export function TypeformButton({ audience, lang, children, className }: {
   const id = formId(audience);
   const [PopupButton, setPopupButton] = useState<Popup | null>(null);
   const [loading, setLoading] = useState(false);
-  const [link, setLink] = useState<string | null>(null);
+  const [showLink, setShowLink] = useState(false);
   const done = useCallback(() => setPopupButton(null), []);
   const fail = useCallback(() => {
     if (!id) return;
-    setLink(fallbackUrl(id, lang, audience));
+    setShowLink(true);
     setPopupButton(null);
   }, [id, lang, audience]);
 
   if (!id) return null;
   const open = async () => {
     if (loading || PopupButton) return;
-    setLink(null);
+    setShowLink(false);
     setLoading(true);
     try {
       const module = await import("@typeform/embed-react");
@@ -79,7 +79,7 @@ export function TypeformButton({ audience, lang, children, className }: {
       setLoading(false);
     }
   };
-  return <>{link ? <a className={className} href={link} target="_blank" rel="noopener noreferrer">{children}</a>
+  return <>{showLink ? <a className={className} href={fallbackUrl(id, lang, audience)} target="_blank" rel="noopener noreferrer">{children}</a>
     : <button type="button" className={className} onClick={open}>{children}</button>}
     {PopupButton && <OpenPopup PopupButton={PopupButton} id={id} lang={lang} audience={audience}
       onClose={done} onFailure={fail} />}</>;

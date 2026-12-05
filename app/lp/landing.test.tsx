@@ -26,8 +26,9 @@ describe("Landing", () => {
     const t = getLpDict(lang);
     const html = render(lang);
     expect(html.match(/<h1[ >]/g)).toHaveLength(1);
-    expect(html).toContain(`lang="${lang}"`);
+    expect(html).toMatch(new RegExp(`^<div class="buyer" lang="${lang}"`));
     expect(html).toContain(`aria-label="${t.navLabel}"`);
+    expect(html).toContain(`href="https://github.com/garrytan/gbrain"`);
     for (const key of ["h1a", "h1b", "pT", "sT", "howTitle", "s1t", "s2t", "s3t", "safeTitle", "k1t", "k2t", "k3t", "footer"] as const) {
       expect(html).toContain(t[key]);
     }
