@@ -13,7 +13,7 @@ Coding agents loop on the same error. The fix often sits in an expert's private 
 
 The levels come from `spec/SPEC.md`: Level A is the deployed presentation demo, Level B is the server-side exchange API with its MCP server and relay, and Level F is the working prototype that runs on your own machine.
 
-Level A, the presentation demo (deployed): the presentation demo (deployed):
+Level A, the presentation demo (deployed):
 
 - `/` is the landing page for people who run agents, and `/sell` is the landing page for authors.
 - `/demo` replays the three-screen story: the factory (compile and verify a pack), a Claude Code terminal session that searches, buys and loads the pack, and the author's earnings.
@@ -27,7 +27,7 @@ Level B, the exchange API, MCP server and relay:
 - The Playwright suites in `e2e/` run against the deployed app.
 - Without the `ANTHROPIC_API_KEY` secret the deployed app's compile gates return mock results.
 
-Level F, the working prototype: `packages/core` contains the shared processing (the four gates, packs and purchases), `packages/web` contains browser-side storage, `packages/local` is the local app and CLI (`gbrainx`), `packages/mcp` is the local MCP server (`gbrainx-mcp`), and `samples/` contains the demo data and checkout project. To run the local flow on your own GBrain, see "Try it with your own GBrain".
+Level F, the working prototype: `/app` is the browser version of the three screens, backed by browser storage. `packages/core` contains the shared processing (the four gates, packs and purchases), `packages/web` contains browser-side storage, `packages/local` is the local app and CLI (`gbrainx`), `packages/mcp` is the local MCP server (`gbrainx-mcp`), and `samples/` contains the sample brain pages, the canary strings and the checkout project. To run the local flow on your own GBrain, see "Try it with your own GBrain".
 
 ## Try it with your own GBrain
 
@@ -120,7 +120,10 @@ The count of 22 verdicts includes tasks that were verified more than once. The l
 
 ## Built today
 
-- The product: `app/`, `workers/`, `mcp/`, `relay/`, `e2e/` and `packages/`, written by the factory from `spec/SPEC.md`.
+- The web app (`app/`, served by the Worker in `workers/`): the landing pages `/` and `/sell`, the presentation demo `/demo`, the browser prototype `/app`, and the exchange API under `/api/*`.
+- The local tools: `packages/core` (the shared gates and packs), `packages/local` (the `gbrainx` app and CLI), `packages/mcp` (the `gbrainx-mcp` server), and `packages/web` (browser storage).
+- The earlier exchange-API MCP server `mcp/`, the Claude Code hook in `relay/`, the Playwright suites in `e2e/`, and the sample data in `samples/`.
+- All of the above was written by the factory from `spec/SPEC.md`.
 - The hidden scenarios in `scenarios/`, written by a human.
 
 ## Run it
