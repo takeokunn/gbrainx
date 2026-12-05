@@ -243,7 +243,7 @@ export function AgentView({ view }: { view: DemoView }) {
                   {line.text}
                 </div>
               ))}
-              <div style={{ color: "#5F5F64" }}>{t.cite}</div>
+              <div style={{ color: "#7C7C81" }}>{t.cite}</div>
             </div>
           )}
         </section>

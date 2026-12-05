@@ -26,6 +26,34 @@ const render = (lang: Lang, phase: AgentPhase) =>
   renderToStaticMarkup(<AgentView view={makeView(lang, phase)} />).replaceAll("&amp;", "&");
 const buyButton = (html: string) => /<button[^>]*>(?:(?!<\/button>).)*<\/button>/.exec(html)![0];
 
+function contrast(foreground: string, background: string) {
+  const luminance = (hex: string) => {
+    const channels = [1, 3, 5].map((index) => {
+      const value = parseInt(hex.slice(index, index + 2), 16) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  };
+  return (luminance(foreground) + 0.05) / (luminance(background) + 0.05);
+}
+
+it("keeps muted text readable against the agent panel", () => {
+  const stuck = render("en", "stuck");
+  const mounting = render("en", "mounting");
+  const running = render("en", "running");
+  const colors = [
+    /color:(#[\da-f]+)[^"]*">\+\$0\.00/i.exec(stuck)?.[1],
+    /color:(#[\da-f]+)[^"]*">\$10\.00/i.exec(mounting)?.[1],
+    /color:(#[\da-f]+)[^"]*">Not mounted/i.exec(stuck)?.[1],
+    /color:(#[\da-f]+);transition:color 300ms/i.exec(stuck)?.[1],
+    /color:(#[\da-f]+)[^"]*">([^<]*Sources[^<]*)<\/div>/i.exec(running)?.[1],
+  ];
+  for (const color of colors) {
+    expect(color).toBeDefined();
+    expect(contrast(color!, "#111113")).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
 describe.each(["ja", "en"] as const)("AgentView (%s)", (lang) => {
   const t = getDict(lang);
 

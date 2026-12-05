@@ -61,8 +61,30 @@ describe("FactoryView after upload", () => {
     expect(html).toContain("3 / 8 件を保持");
     expect(html).not.toContain("~/brain");
     for (const page of MEMORY_PAGES) expect(html).toContain(`>${page.id}</button>`);
-    expect(html).toContain('aria-label="nixos-stdenv を枝刈り"');
-    expect(html).toContain('aria-label="acme-edge-server を保持"');
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*>.*?nixos-stdenv<\/button>/);
+    expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*>.*?acme-edge-server<\/button>/);
+    expect(html).not.toContain("aria-label=");
+  });
+  it("keeps the chip name fixed when its pressed state changes", () => {
+    const keep = { ...initialState("ja").keep, "nixos-stdenv": false, "acme-edge-server": true };
+    const toggled = render({ loaded: true, keep });
+    expect(toggled).toMatch(/<button[^>]*aria-pressed="false"[^>]*>.*?nixos-stdenv<\/button>/);
+    expect(toggled).toMatch(/<button[^>]*aria-pressed="true"[^>]*>.*?acme-edge-server<\/button>/);
+  });
+  it("maintains contrast for pruned chip text", () => {
+    const button = html.match(/<button[^>]*aria-pressed="false"[^>]*>/)?.[0] ?? "";
+    const foreground = button.match(/(?:^|;)color:(#[0-9A-F]{6})/)?.[1] ?? "";
+    const background = html.match(/background:(#111113)/)?.[1] ?? "";
+    const luminance = (hex: string) => {
+      const channels = [1, 3, 5].map((i) => {
+        const value = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    };
+    expect(foreground).toMatch(/^#[0-9A-F]{6}$/);
+    expect(background).toBe("#111113");
+    expect((luminance(foreground) + 0.05) / (luminance(background) + 0.05)).toBeGreaterThanOrEqual(4.5);
   });
   it("styles kept chips green and pruned chips dashed with strikethrough", () => {
     const chips = html.match(/<button[^>]*aria-pressed[^>]*>/g) ?? [];
@@ -163,7 +185,7 @@ describe("FactoryView language", () => {
   it("uses the English dictionary", () => {
     const html = render({ loaded: true, fPhase: 5 }, "en");
     expect(html).toContain("Publish and go live");
-    expect(html).toContain("Prune nixos-stdenv");
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*>.*?nixos-stdenv<\/button>/);
     expect(html).toContain("3 / 8 kept");
     expect(html).toContain(">without<");
   });

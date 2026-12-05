@@ -47,4 +47,5 @@ describe("Header", () => {
     expect(html).toContain(`aria-label="${getDict("en").progressLabel}"`);
     expect(html).toContain(`aria-label="${getDict("en").restart}"`);
   });
+
 });

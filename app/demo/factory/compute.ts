@@ -17,7 +17,6 @@ export interface GateView {
 export interface ChipView {
   id: string;
   keep: boolean;
-  ariaLabel: string;
   background: string;
   color: string;
   borderStyle: "solid" | "dashed";
@@ -85,15 +84,14 @@ export function gateViews(state: DemoState, t: Dict): GateView[] {
   });
 }
 
-export function chipViews(state: DemoState, t: Dict): ChipView[] {
+export function chipViews(state: DemoState): ChipView[] {
   return MEMORY_PAGES.map(({ id }) => {
     const keep = !!state.keep[id];
     return {
       id,
       keep,
-      ariaLabel: fmt(keep ? t.prune : t.keepIt, { id }),
       background: keep ? "#12241B" : "transparent",
-      color: keep ? "#CFEFDF" : "#5F5F64",
+      color: keep ? "#CFEFDF" : "#7C7C81",
       borderStyle: keep ? "solid" : "dashed",
       borderColor: keep ? "#2E5A45" : "#2A2A2E",
       textDecoration: keep ? "none" : "line-through",

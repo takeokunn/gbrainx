@@ -184,13 +184,12 @@ export function FactoryView({ view }: { view: DemoView }) {
                 className="fv-fade"
                 style={{ display: "flex", flexWrap: "wrap", gap: 8, alignContent: "flex-start" }}
               >
-                {chipViews(state, t).map((chip) => (
+                {chipViews(state).map((chip) => (
                   <button
                     key={chip.id}
                     type="button"
                     className="fv-chip"
                     aria-pressed={chip.keep}
-                    aria-label={chip.ariaLabel}
                     disabled={busy}
                     onClick={() => actions.toggleKeep(chip.id)}
                     style={{

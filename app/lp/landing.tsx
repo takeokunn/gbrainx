@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { getLpDict, type LpLang } from "./i18n";
 
 const MONO = "'JetBrains Mono', ui-monospace, monospace";
-const DEMO = "/demo";
+const demoUrl = (lang: LpLang) => lang === "en" ? "/demo?lang=en" : "/demo";
 
 const STYLES = `
 body{margin:0;background:#0B0B0C}
@@ -25,8 +25,8 @@ body{margin:0;background:#0B0B0C}
 .lp-frame-cols>div{min-width:0}
 @media (max-width:640px){
 .lp-nav{display:none}
-.lp-head{gap:12px}
-.lp-wrap{padding:0 20px}
+.lp-head{gap:12px;flex-wrap:wrap;height:auto}.lp-lang{flex-shrink:0}
+.lp-wrap{padding:0 20px}.lp-head{padding-top:12px;padding-bottom:12px}
 .lp-grid3,.lp-grid-how,.lp-grid-nums,.lp-grid-safe{grid-template-columns:1fr}
 .lp-grid-how,.lp-grid-safe{gap:36px}
 .lp-frame-cols{flex-direction:column}
@@ -72,10 +72,10 @@ function Logo() {
   );
 }
 
-function CtaSolid({ children, header }: { children: ReactNode; header?: boolean }) {
+function CtaSolid({ children, header, lang }: { children: ReactNode; header?: boolean; lang: LpLang }) {
   return (
     <Link
-      to={DEMO}
+      to={demoUrl(lang)}
       className="lp-btn lp-solid"
       style={{
         ...solidBtn,
@@ -129,7 +129,7 @@ function Header({ lang, onLang }: { lang: LpLang; onLang: (lang: LpLang) => void
           {langButton("ja", "JA", false)}
           {langButton("en", "EN", true)}
         </div>
-        <CtaSolid header>{t.ctaDemo}</CtaSolid>
+        <CtaSolid header lang={lang}>{t.ctaDemo}</CtaSolid>
       </div>
     </header>
   );
@@ -159,10 +159,10 @@ function Hero({ lang }: { lang: LpLang }) {
       </h1>
       <p style={{ margin: 0, maxWidth: 620, fontSize: 19, color: "#A9A9AE" }}>{t.sub}</p>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
-        <CtaSolid>{t.ctaDemo}</CtaSolid>
-        <Link to={DEMO} className="lp-btn lp-line" style={lineBtn}>{t.ctaSell}</Link>
+        <CtaSolid lang={lang}>{t.ctaDemo}</CtaSolid>
+        <Link to={demoUrl(lang)} className="lp-btn lp-line" style={lineBtn}>{t.ctaSell}</Link>
         <span className="lp-mono" style={{ marginLeft: 8, fontSize: 13, color: "#8F8F94" }}>
-          <span style={dim("#5A5A60")}>$ </span>claude mcp add gbrainx -- npx -y gbrainx-mcp
+          <span style={dim("#7B7B80")}>$ </span>claude mcp add gbrainx -- npx -y gbrainx-mcp
         </span>
       </div>
     </section>
@@ -239,7 +239,7 @@ function Product({ lang }: { lang: LpLang }) {
           </div>
         </div>
       </div>
-      <p style={{ margin: "14px 0 0", fontSize: 13, color: "#5F5F64" }}>{t.frameCaption}</p>
+      <p style={{ margin: "14px 0 0", fontSize: 13, color: "#7B7B80" }}>{t.frameCaption}</p>
     </section>
   );
 }
@@ -252,7 +252,7 @@ function Problem({ lang }: { lang: LpLang }) {
       <div className="lp-wrap lp-grid3">
         {items.map((text, index) => (
           <div key={index} style={{ padding: "36px 0", display: "flex", flexDirection: "column", gap: 6 }}>
-            <h2 className="lp-mono" style={{ margin: 0, fontSize: 12, fontWeight: 400, color: "#5F5F64" }}>
+            <h2 className="lp-mono" style={{ margin: 0, fontSize: 12, fontWeight: 400, color: "#7B7B80" }}>
               {t.pLabel} {index + 1}
             </h2>
             <span style={{ fontSize: 17, fontWeight: 500 }}>{text}</span>
@@ -292,10 +292,10 @@ function How({ lang }: { lang: LpLang }) {
           <h3 style={stepTitle}>{t.s1t}</h3>
           <span style={dim("#A9A9AE")}>{t.s1d}</span>
           <div className="lp-mono" style={stepCode}>
-            <div><span style={dim("#3DDC97")}>keep</span>{"   "}pkg-config</div>
-            <div><span style={dim("#3DDC97")}>keep</span>{"   "}nixos-stdenv</div>
-            <div style={dim("#5F5F64")}>prune  customer-8812</div>
-            <div style={dim("#5F5F64")}>prune  oncall-rotation</div>
+            <div><span style={dim("#3DDC97")}>{t.keep}</span>{"   "}pkg-config</div>
+            <div><span style={dim("#3DDC97")}>{t.keep}</span>{"   "}nixos-stdenv</div>
+            <div style={dim("#7B7B80")}>{t.prune}  customer-8812</div>
+            <div style={dim("#7B7B80")}>{t.prune}  oncall-rotation</div>
           </div>
         </div>
         <div style={{ ...stepBox, borderTop: "1px solid #2A2A2E" }}>
@@ -305,7 +305,7 @@ function How({ lang }: { lang: LpLang }) {
           <div className="lp-mono" style={stepCode}>
             <div>{t.without}  <span style={dim("#FF6B6B")}>0/3</span></div>
             <div>{t.with}  <span style={dim("#3DDC97")}>3/3</span></div>
-            <div style={dim("#5F5F64")}>AKIA4XZ7… → [REDACTED_AWS_KEY]</div>
+            <div style={dim("#7B7B80")}>AKIA4XZ7… → [REDACTED_AWS_KEY]</div>
           </div>
         </div>
         <div style={{ ...stepBox, borderTop: "1px solid #EDEDED" }}>
@@ -343,7 +343,7 @@ function Numbers({ lang }: { lang: LpLang }) {
           </div>
         ))}
       </div>
-      <p style={{ margin: "12px 0 0", fontSize: 13, color: "#5F5F64" }}>{t.nNote}</p>
+      <p style={{ margin: "12px 0 0", fontSize: 13, color: "#7B7B80" }}>{t.nNote}</p>
     </section>
   );
 }
@@ -414,7 +414,7 @@ function Closing({ lang }: { lang: LpLang }) {
         >
           {t.endTitle}
         </h2>
-        <CtaSolid>{t.ctaDemo}</CtaSolid>
+        <CtaSolid lang={lang}>{t.ctaDemo}</CtaSolid>
       </div>
     </section>
   );
@@ -434,7 +434,7 @@ function Footer({ lang }: { lang: LpLang }) {
           paddingTop: 24,
           paddingBottom: 24,
           fontSize: 13,
-          color: "#5F5F64",
+          color: "#7B7B80",
         }}
       >
         <span>{t.footer}</span>

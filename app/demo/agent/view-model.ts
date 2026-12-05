@@ -76,11 +76,11 @@ export function agentVM(phase: AgentPhase, t: Dict): AgentVM {
   return {
     status: statusFor(phase, t),
     paid,
-    budgetFromColor: paid ? "#5F5F64" : "#EDEDED",
+    budgetFromColor: paid ? "#7C7C81" : "#EDEDED",
     budgetStrike: paid,
     budgetAfter: AGENT.budgetAfter,
     royalty: paid ? AGENT.royaltyAfter : AGENT.royaltyBefore,
-    royaltyColor: paid ? GREEN : "#5F5F64",
+    royaltyColor: paid ? GREEN : "#7C7C81",
     attempt3: attempt3For(phase, t),
     buyLabel,
     buyDisabled: paid,
@@ -91,8 +91,8 @@ export function agentVM(phase: AgentPhase, t: Dict): AgentVM {
       : null,
     mounted,
     graphTag: mounted ? t.live : t.notMounted,
-    graphTagColor: mounted ? GREEN : "#5F5F64",
-    graphColor: mounted ? "#EDEDED" : "#5F5F64",
+    graphTagColor: mounted ? GREEN : "#7C7C81",
+    graphColor: mounted ? "#EDEDED" : "#7C7C81",
   };
 }
 

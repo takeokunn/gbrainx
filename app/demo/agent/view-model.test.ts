@@ -12,7 +12,7 @@ describe("agentVM", () => {
     expect(vm.paid).toBe(false);
     expect(vm.budgetStrike).toBe(false);
     expect(vm.royalty).toBe("+$0.00");
-    expect(vm.royaltyColor).toBe("#5F5F64");
+    expect(vm.royaltyColor).toBe("#7C7C81");
     expect(vm.attempt3).toBeNull();
     expect(vm.buyLabel).toBe(ja.buy);
     expect(vm.buyDisabled).toBe(false);
@@ -20,7 +20,7 @@ describe("agentVM", () => {
     expect(vm.mount).toBeNull();
     expect(vm.mounted).toBe(false);
     expect(vm.graphTag).toBe(ja.notMounted);
-    expect(vm.graphColor).toBe("#5F5F64");
+    expect(vm.graphColor).toBe("#7C7C81");
   });
 
   it("mounting: neutral blinking status, paid, buy disabled, fetching, tree still gray", () => {

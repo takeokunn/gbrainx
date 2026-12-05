@@ -65,7 +65,7 @@ describe("gates", () => {
 
 describe("chips", () => {
   it("keeps the expertise pages and prunes the rest", () => {
-    const chips = chipViews(at(0), t);
+    const chips = chipViews(at(0));
     expect(chips).toHaveLength(8);
     expect(chips.filter((c) => c.keep).map((c) => c.id)).toEqual([
       "nixos-stdenv",
@@ -73,12 +73,10 @@ describe("chips", () => {
       "openssl-dev-output",
     ]);
     expect(chips[0]).toMatchObject({
-      ariaLabel: "nixos-stdenv を枝刈り",
       borderStyle: "solid",
       textDecoration: "none",
     });
     expect(chips[3]).toMatchObject({
-      ariaLabel: "acme-edge-server を保持",
       borderStyle: "dashed",
       textDecoration: "line-through",
     });

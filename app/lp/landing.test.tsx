@@ -43,7 +43,7 @@ describe("Landing", () => {
     expect(html).toContain(`aria-label="${t.navLabel}"`);
   });
 
-  it.each(["ja", "en"] as const)("links every call to action to /demo in %s", (lang) => {
+  it.each(["ja", "en"] as const)("links every call to action with the selected language in %s", (lang) => {
     const t = getLpDict(lang);
     const html = render(lang);
     const ctas = [...html.matchAll(/<a [^>]*?href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].filter(
@@ -51,7 +51,34 @@ describe("Landing", () => {
     );
     // header + hero (2) + closing
     expect(ctas).toHaveLength(4);
-    for (const cta of ctas) expect(cta[1]).toBe("/demo");
+    for (const cta of ctas) expect(cta[1]).toBe(lang === "en" ? "/demo?lang=en" : "/demo");
+  });
+
+  it.each(["ja", "en"] as const)("renders the translated keep and prune labels in %s", (lang) => {
+    const html = render(lang);
+    const t = getLpDict(lang);
+    expect(html).toContain(`>${t.keep}</span>   pkg-config`);
+    expect(html).toContain(`>${t.prune}  customer-8812</div>`);
+  });
+
+  it("allows the narrow header to wrap without shrinking the language controls", () => {
+    const html = render("en");
+    expect(html).toContain(".lp-head{gap:12px;flex-wrap:wrap;height:auto}");
+    expect(html).toContain(".lp-lang{flex-shrink:0}");
+  });
+
+  it("keeps subdued text readable on the landing background", () => {
+    const html = render("ja");
+    expect(html).toContain("color:#7B7B80");
+    expect(html).not.toContain("color:#5F5F64");
+    const luminance = (hex: string) => {
+      const channels = hex.match(/\w\w/g)!.map((part) => {
+        const value = parseInt(part, 16) / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+    };
+    expect((luminance("7B7B80") + 0.05) / (luminance("0B0B0C") + 0.05)).toBeGreaterThanOrEqual(4.5);
   });
 
   it("switches wording and the pressed language button", () => {
