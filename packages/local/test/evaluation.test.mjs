@@ -1,4 +1,6 @@
-import { mkdir, mkdtemp, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -84,21 +86,68 @@ describe('knowledge evaluation', () => {
     const run = async () => { entered(); await pending; return { ok: true, value: { answer: 'generic' } }; };
     const first = evaluateKnowledge(input, { storeDir, run, now, limit: 1 });
     await ready;
-    expect(await evaluateKnowledge({ ...input, packId: 'other' }, { storeDir, run, now, limit: 1 })).toEqual({ ok: false, code: 'busy', recovery: { action: 'stop_all_gbrainx_processes_then_remove_empty_lock_directory', path: join(storeDir, 'evaluation.lock') } });
+    expect(await evaluateKnowledge({ ...input, packId: 'other' }, { storeDir, run, now, limit: 1 })).toEqual({ ok: false, code: 'busy' });
+    const contender = spawnSync(process.execPath, ['-e', "const {DatabaseSync}=require('node:sqlite'); const db=new DatabaseSync(process.argv[1]); try { db.exec('PRAGMA busy_timeout=0; BEGIN IMMEDIATE'); process.exitCode=1; } catch (error) { if (error.errcode !== 5 && error.errcode !== 6) process.exitCode=2; } finally { db.close(); }", join(storeDir, 'evaluation.lock.sqlite')]);
+    expect(contender.status).toBe(0);
     release();
     expect(await first).toEqual({ ok: false, code: 'daily_limit' });
   });
 
-  it('provides manual recovery for an abandoned lock without deleting it automatically', async () => {
+  it('recovers a lock after its owner is killed', async () => {
     const storeDir = await directory();
     const lockPath = join(storeDir, 'evaluation.lock');
-    await mkdir(lockPath);
+    const child = spawn(process.execPath, ['-e', `const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(process.argv[1] + '.sqlite'); db.exec('BEGIN IMMEDIATE'); require('fs').writeFileSync(process.argv[1], JSON.stringify({pid: process.pid, createdAt: new Date().toISOString()})); process.stdout.write('ready'); setInterval(() => {}, 1000);`, lockPath]);
+    await once(child.stdout, 'data');
     let calls = 0;
     const run = async () => { calls++; return { ok: true, value: { answer: 'firstKey secondKey' } }; };
-    expect(await evaluateKnowledge(input, { storeDir, run, now })).toEqual({ ok: false, code: 'busy', recovery: { action: 'stop_all_gbrainx_processes_then_remove_empty_lock_directory', path: lockPath } });
+    expect(await evaluateKnowledge(input, { storeDir, run, now })).toEqual({ ok: false, code: 'busy' });
     expect(calls).toBe(0);
-    await rmdir(lockPath);
+    child.kill('SIGKILL');
+    await once(child, 'exit');
     expect(await evaluateKnowledge(input, { storeDir, run, now })).toMatchObject({ ok: true, tooEasy: true });
+    expect(calls).toBe(1);
+  });
+
+  it('recovers after a process is killed while reclaiming a dead owner', async () => {
+    const storeDir = await directory();
+    const lockPath = join(storeDir, 'evaluation.lock');
+    const dead = spawn(process.execPath, ['-e', 'process.exit(0)']);
+    await once(dead, 'exit');
+    await writeFile(lockPath, JSON.stringify({ pid: dead.pid, createdAt: new Date().toISOString() }));
+    const reclaimer = spawn(process.execPath, ['-e', "const {DatabaseSync}=require('node:sqlite'); const db=new DatabaseSync(process.argv[1]); db.exec('BEGIN IMMEDIATE'); process.stdout.write('ready'); setInterval(() => {}, 1000);", `${lockPath}.sqlite`]);
+    await once(reclaimer.stdout, 'data');
+    const run = async () => ({ ok: true, value: { answer: 'firstKey secondKey' } });
+    expect(await evaluateKnowledge(input, { storeDir, run, now, limit: 1 })).toEqual({ ok: false, code: 'busy' });
+    reclaimer.kill('SIGKILL');
+    await once(reclaimer, 'exit');
+    expect(await evaluateKnowledge(input, { storeDir, run, now, limit: 1 })).toMatchObject({ ok: true, tooEasy: true });
+  });
+
+  it('fails closed on incomplete legacy lock directories', async () => {
+    const storeDir = await directory();
+    await mkdir(join(storeDir, 'evaluation.lock'));
+    expect(await evaluateKnowledge(input, { storeDir, now })).toEqual({ ok: false, code: 'busy' });
+  });
+
+  it('reports unavailable SQLite without invoking Claude', async () => {
+    const storeDir = await directory();
+    let calls = 0;
+    const run = async () => { calls++; return { ok: true, value: { answer: '' } }; };
+    const loadSqlite = async () => { throw new Error('unavailable'); };
+    expect(await evaluateKnowledge(input, { storeDir, now, run, loadSqlite })).toEqual({ ok: false, code: 'sqlite_unavailable' });
+    expect(calls).toBe(0);
+  });
+
+  it('serializes concurrent recovery of a dead owner', async () => {
+    const storeDir = await directory();
+    const child = spawn(process.execPath, ['-e', 'process.exit(0)']);
+    await once(child, 'exit');
+    await writeFile(join(storeDir, 'evaluation.lock'), JSON.stringify({ pid: child.pid, createdAt: new Date().toISOString() }));
+    let calls = 0;
+    const run = async () => { calls++; await new Promise((resolve) => setTimeout(resolve, 50)); return { ok: true, value: { answer: 'firstKey secondKey' } }; };
+    const results = await Promise.all(Array.from({ length: 8 }, () => evaluateKnowledge(input, { storeDir, run, now, limit: 1 })));
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.filter((result) => !result.ok).every((result) => result.code === 'busy')).toBe(true);
     expect(calls).toBe(1);
   });
 });

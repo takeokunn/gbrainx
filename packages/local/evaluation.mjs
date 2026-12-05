@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { mkdir, open, rename, rm, rmdir, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -43,6 +43,40 @@ async function saveState(path, state) {
   finally { await rm(temp, { force: true }); }
 }
 
+async function acquireLock(path, loadSqlite) {
+  let DatabaseSync;
+  try { ({ DatabaseSync } = await loadSqlite()); }
+  catch { const error = new Error('SQLite is unavailable'); error.code = 'sqlite_unavailable'; throw error; }
+  const guard = `${path}.sqlite`;
+  try { if (!(await lstat(guard)).isFile()) throw new Error('Invalid lock'); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const db = new DatabaseSync(guard);
+  let keepOpen = false;
+  try {
+    try { db.exec('PRAGMA busy_timeout = 0; BEGIN IMMEDIATE'); }
+    catch (error) { if (error.errcode === 5 || error.errcode === 6) return null; throw error; }
+    let owner;
+    try {
+      const stat = await lstat(path);
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 1024) return null;
+      const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      try { owner = JSON.parse(await handle.readFile('utf8')); } finally { await handle.close(); }
+    } catch (error) { if (error.code !== 'ENOENT') return null; }
+    if (owner !== undefined) {
+      if (!object(owner) || !Number.isSafeInteger(owner.pid) || owner.pid <= 0 || typeof owner.createdAt !== 'string' || !Number.isFinite(Date.parse(owner.createdAt))) return false;
+      try { process.kill(owner.pid, 0); return null; }
+      catch (error) { if (error.code !== 'ESRCH') return null; }
+    }
+    const candidate = `${path}.${randomUUID()}.tmp`;
+    try {
+      await writeFile(candidate, JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() }), { flag: 'wx', mode: 0o600 });
+      await rename(candidate, path);
+    } finally { await rm(candidate, { force: true }); }
+    keepOpen = true;
+    return db;
+  } finally { if (!keepOpen) db.close(); }
+}
+
 export async function evaluateKnowledge(input, options = {}) {
   if (!object(input) || typeof input.packId !== 'string' || !input.packId || typeof input.version !== 'string' || !input.version
     || typeof input.task !== 'string' || !input.task.trim() || typeof input.markdown !== 'string' || !input.markdown.trim()
@@ -63,14 +97,11 @@ export async function evaluateKnowledge(input, options = {}) {
   const dir = options.storeDir ?? join(homedir(), '.gbrainx');
   const path = join(dir, 'evaluation.json');
   const lock = join(dir, 'evaluation.lock');
-  let locked = false;
+  let locked;
   try {
     await mkdir(dir, { recursive: true, mode: 0o700 });
-    try { await mkdir(lock, { mode: 0o700 }); locked = true; }
-    catch (error) {
-      if (error.code === 'EEXIST') return { ok: false, code: 'busy', recovery: { action: 'stop_all_gbrainx_processes_then_remove_empty_lock_directory', path: lock } };
-      throw error;
-    }
+    locked = await acquireLock(lock, options.loadSqlite ?? (() => import('node:sqlite')));
+    if (!locked) return { ok: false, code: 'busy' };
     const state = await readState(path);
     const versionKey = hash([input.packId, input.version]);
     const inputHash = hash([input.task, input.keywords, input.markdown]);
@@ -112,9 +143,9 @@ export async function evaluateKnowledge(input, options = {}) {
     state.results[versionKey] = { ...record, inputHash };
     await saveState(path, state);
     return { ok: true, ...record, cached: false };
-  } catch {
-    return { ok: false, code: 'evaluation_unavailable' };
+  } catch (error) {
+    return { ok: false, code: error?.code === 'sqlite_unavailable' ? 'sqlite_unavailable' : 'evaluation_unavailable' };
   } finally {
-    if (locked) await rmdir(lock).catch(() => {});
+    if (locked) { await unlink(lock).catch(() => {}); locked.close(); }
   }
 }

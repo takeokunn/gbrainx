@@ -11,6 +11,30 @@
 
 画面の状態は保存されないので、再読み込みか ↻ で初期値に戻る。
 
+## B モードの実機確認
+
+自分の端末で、リポジトリのルートから実行する。B モードには Node.js 22.13 以降が必要なため、以下のコマンドでは Nix 環境の Node.js を使う。Claude Code のログイン状態を確認する。
+
+```sh
+claude auth status
+```
+
+未ログインの場合は `claude auth login` でログインし、再度確認する。次に core をビルドする。
+
+```sh
+nix develop path:./nix -c node packages/local/build-core.mjs
+```
+
+カナリアを使い、秘密除去の攻撃役と出典付き蒸留を実行する。
+
+```sh
+nix develop path:./nix -c node packages/local/canary-check.mjs
+```
+
+成功時は JSON の `ok` が `true`、`canaries` が `20` であることを確認する。`attackCandidates` は攻撃役が伏せた箇所の数で、0 の場合もある。`cited` の `symptom`、`cause`、`fix`、`avoid`、`verify` がすべて `true` であることを確認する。`attackMs`、`distillMs`、`totalMs` はミリ秒単位の所要時間を示す。
+
+失敗時は `stage` と、表示されていれば `code` で失敗した処理を確認する。Claude の呼び出しに失敗した場合は `exitCode`、`result`、`stderr` も確認する。`stderr` は先頭 3 行までで、既知の診断以外は `[REDACTED]` と表示される。ログインを求める診断が出た場合は、ログイン状態を確認してから再実行する。失敗時は攻撃役の件数や蒸留の出典が出ない場合がある。
+
 ## 90 秒の操作
 
 クリックは 6 回です。時刻は発表の開始からの経過です。

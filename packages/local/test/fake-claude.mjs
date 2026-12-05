@@ -17,6 +17,16 @@ if (input === 'failure') process.exit(1);
 if (input === 'overflow') { await new Promise((resolve) => process.stdout.write('x'.repeat(1100000), resolve)); process.exit(0); }
 if (input === 'missing') { process.stdout.write('{}'); process.exit(0); }
 if (input === 'reported-error') { process.stdout.write(JSON.stringify({ is_error: true, result: 'not logged in' })); process.exit(0); }
+if (input === 'diagnostic-test') {
+  process.stderr.write('Not logged in\nexample confidential text\nnetwork error\nignored line\n');
+  process.stdout.write(JSON.stringify({ is_error: true, result: 'Not logged in · Please run /login' }));
+  process.exit(1);
+}
+if (input.startsWith('leak-test')) {
+  process.stderr.write(`${input}\nexample confidential text\n`);
+  process.stdout.write(JSON.stringify({ is_error: true, result: input }));
+  process.exit(1);
+}
 if (input === 'invalid') { process.stdout.write(JSON.stringify({ structured_output: { message: 1 } })); process.exit(0); }
 const fileArg = args.indexOf('--append-system-prompt-file');
 let prompt = '';

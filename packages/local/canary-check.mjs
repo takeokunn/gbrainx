@@ -19,7 +19,7 @@ if (filtered.remaining) {
   const attacked = await attackScrub(filtered.markdown);
   const attackMs = Math.round(performance.now() - started);
   if (!attacked.ok) {
-    console.log(JSON.stringify({ ok: false, stage: 'attack', code: attacked.code, attackMs }));
+    console.log(JSON.stringify({ ok: false, stage: 'attack', code: attacked.code, exitCode: attacked.exitCode ?? null, result: attacked.result ?? null, stderr: attacked.stderr ?? [], attackMs }));
     process.exitCode = 1;
   } else {
     const sources = attacked.markdown.split(/\n\s*\n/).filter(Boolean).map((markdown, i) => ({ id: `canary#${i + 1}`, markdown, class: 'expertise', keep: true }));
@@ -28,7 +28,7 @@ if (filtered.remaining) {
     const distilled = await distillWithClaude(sources);
     const distillMs = Math.round(performance.now() - distillStart);
     if (!distilled.ok) {
-      console.log(JSON.stringify({ ok: false, stage: 'distill', code: distilled.code, attackCandidates: attacked.changes.length, attackMs, distillMs }));
+      console.log(JSON.stringify({ ok: false, stage: 'distill', code: distilled.code, exitCode: distilled.exitCode ?? null, result: distilled.result ?? null, stderr: distilled.stderr ?? [], attackCandidates: attacked.changes.length, attackMs, distillMs }));
       process.exitCode = 1;
     } else {
       const cited = Object.fromEntries(fields.map((field) => [field, distilled.fields[field].length > 0 && distilled.fields[field].every((item) => ids.has(item.sourceId))]));

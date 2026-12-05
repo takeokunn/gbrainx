@@ -4,6 +4,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const MAX_OUTPUT_BYTES = 1024 * 1024;
+const diagnosticMessages = [
+  [/not logged in/i, 'Not logged in. Please run /login.'],
+  [/rate.?limit|too many requests/i, 'Rate limit reached.'],
+  [/authentication failed|unauthorized/i, 'Authentication failed.'],
+  [/connection refused/i, 'Connection refused.'],
+  [/network error/i, 'Network error.'],
+  [/unknown option|unrecognized option/i, 'Unrecognized command option.'],
+];
+const safeDiagnostic = (value) => diagnosticMessages.find(([pattern]) => pattern.test(value))?.[1] ?? '[REDACTED]';
+const failed = (code, exitCode = null, result = null, stderr = []) => ({ ok: false, code, exitCode, result, stderr });
 const allowedKeywords = new Set(['$schema', 'type', 'properties', 'required', 'additionalProperties', 'items', 'enum', 'minItems', 'maxItems', 'minLength', 'maxLength', 'minimum', 'maximum', 'description', 'title']);
 
 function validSchema(schema) {
@@ -56,12 +66,12 @@ function matchesSchema(value, schema) {
 
 export async function runClaude({ prompt, schema, model, systemPrompt, executable = process.env.GBRAINX_CLAUDE_EXECUTABLE || 'claude', timeoutMs = 120000 }) {
   if (typeof prompt !== 'string' || typeof executable !== 'string' || !executable || !Number.isFinite(timeoutMs) || timeoutMs <= 0 || (systemPrompt !== undefined && typeof systemPrompt !== 'string')) {
-    return { ok: false, code: 'invalid_input' };
+    return failed('invalid_input');
   }
-  if (!validSchema(schema)) return { ok: false, code: 'invalid_schema' };
+  if (!validSchema(schema)) return failed('invalid_schema');
   let schemaJson;
-  try { schemaJson = JSON.stringify(schema); } catch { return { ok: false, code: 'invalid_schema' }; }
-  if (!schemaJson || (model !== undefined && (typeof model !== 'string' || !model))) return { ok: false, code: 'invalid_input' };
+  try { schemaJson = JSON.stringify(schema); } catch { return failed('invalid_schema'); }
+  if (!schemaJson || (model !== undefined && (typeof model !== 'string' || !model))) return failed('invalid_input');
   const args = ['-p', '--output-format', 'json', '--json-schema', schemaJson, '--tools', ''];
   if (model) args.push('--model', model);
   let scratch;
@@ -73,14 +83,14 @@ export async function runClaude({ prompt, schema, model, systemPrompt, executabl
       args.push('--append-system-prompt-file', path);
     } catch {
       if (scratch) await rm(scratch, { recursive: true, force: true }).catch(() => {});
-      return { ok: false, code: 'prompt_file_failed' };
+      return failed('prompt_file_failed');
     }
   }
 
   const outcome = await new Promise((resolve) => {
     let child;
     try { child = spawn(executable, args, { stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32' }); }
-    catch { resolve({ ok: false, code: 'unavailable' }); return; }
+    catch { resolve(failed('unavailable')); return; }
     const terminate = () => {
       if (process.platform !== 'win32' && child.pid) {
         try { process.kill(-child.pid, 'SIGKILL'); return; } catch { /* Process may already have exited. */ }
@@ -88,6 +98,7 @@ export async function runClaude({ prompt, schema, model, systemPrompt, executabl
       child.kill('SIGKILL');
     };
     const stdout = [];
+    const stderr = [];
     let bytes = 0;
     let failure;
     const timer = setTimeout(() => { failure ??= 'timeout'; terminate(); }, timeoutMs);
@@ -95,6 +106,7 @@ export async function runClaude({ prompt, schema, model, systemPrompt, executabl
       bytes += chunk.length;
       if (bytes > MAX_OUTPUT_BYTES) { failure ??= 'output_too_large'; terminate(); return; }
       if (isStdout) stdout.push(chunk);
+      else stderr.push(chunk);
     };
     child.stdout.on('data', (chunk) => collect(chunk, true));
     child.stderr.on('data', (chunk) => collect(chunk, false));
@@ -102,12 +114,15 @@ export async function runClaude({ prompt, schema, model, systemPrompt, executabl
     child.on('error', () => { failure ??= 'unavailable'; });
     child.on('close', (code) => {
       clearTimeout(timer);
-      if (failure) { resolve({ ok: false, code: failure }); return; }
-      if (code !== 0) { resolve({ ok: false, code: 'process_failed' }); return; }
       let result;
-      try { result = JSON.parse(Buffer.concat(stdout).toString('utf8')); } catch { resolve({ ok: false, code: 'invalid_json' }); return; }
+      try { result = JSON.parse(Buffer.concat(stdout).toString('utf8')); } catch { /* Invalid JSON is reported below. */ }
+      const message = typeof result?.result === 'string' ? safeDiagnostic(result.result) : null;
+      const lines = Buffer.concat(stderr).toString('utf8').split(/\r?\n/).filter(Boolean).slice(0, 3).map(safeDiagnostic);
+      if (failure) { resolve(failed(failure, code !== null && code >= 0 ? code : null, message, lines)); return; }
+      if (code !== 0) { resolve(failed('process_failed', code, message, lines)); return; }
+      if (!result) { resolve(failed('invalid_json', code, message, lines)); return; }
       if (!result || typeof result !== 'object' || result.is_error === true || !Object.hasOwn(result, 'structured_output') || !matchesSchema(result.structured_output, schema)) {
-        resolve({ ok: false, code: 'invalid_output' }); return;
+        resolve(failed('invalid_output', code, message, lines)); return;
       }
       resolve({ ok: true, value: result.structured_output });
     });
@@ -115,7 +130,7 @@ export async function runClaude({ prompt, schema, model, systemPrompt, executabl
   });
   if (scratch) {
     try { await rm(scratch, { recursive: true, force: true }); }
-    catch { return { ok: false, code: 'prompt_file_failed' }; }
+    catch { return failed('prompt_file_failed'); }
   }
   return outcome;
 }
