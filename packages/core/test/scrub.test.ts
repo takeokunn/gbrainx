@@ -4,6 +4,10 @@ import { buildForbiddenDictionary, rescan, scrubDetailed } from '../src/scrub';
 import type { Page } from '../src';
 
 describe('layered scrubbing', () => {
+  it('accepts the unnumbered source label used in packed markdown', () => {
+    expect(rescan('---\nraw_source: [REDACTED_SOURCE]\n---\nbody')).toBe(0);
+    expect(rescan('---\n? raw_source\n: [REDACTED_SOURCE]\n---\nbody')).toBe(0);
+  });
   it('redacts additional source keys in ordinary, list, flow and explicit forms', () => {
     const input = '---\nsource_uri: firstvalue\n- source_url: secondvalue\nmetadata: {import_source: thirdvalue}\n? transcript_source\n: fourthvalue\n---\nbody';
     const result = scrubDetailed(input);

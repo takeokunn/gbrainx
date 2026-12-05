@@ -58,7 +58,7 @@ function scrubSourceMetadata(input: string, replace: (value: string) => string):
             value += item[3] + lines[end].replace(/(?:\r\n|\n|\r)$/, '');
             lines[end++] = '';
           }
-          if (!/^\[REDACTED_SOURCE_\d+\]$/.test(value)) lines[j + 1] = `${item[1]}${replace(value)}${item[3]}`;
+          if (!/^\[REDACTED_SOURCE(?:_\d+)?\]$/.test(value)) lines[j + 1] = `${item[1]}${replace(value)}${item[3]}`;
           j = end - 1;
           continue;
         }
@@ -97,7 +97,7 @@ function scrubSourceMetadata(input: string, replace: (value: string) => string):
         }
         continue;
       }
-      if (/^\[REDACTED_SOURCE_\d+\]$/.test(match[3])) continue;
+      if (/^\[REDACTED_SOURCE(?:_\d+)?\]$/.test(match[3])) continue;
       let value = match[3];
       let end = j + 1;
       const quote = value[0] === '"' || value[0] === "'" ? value[0] : '';
