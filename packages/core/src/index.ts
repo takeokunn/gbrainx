@@ -1,4 +1,4 @@
-import { scrubDetailed } from './scrub';
+import { buildForbiddenDictionary, rescan, scrubDetailed, type ForbiddenDictionary } from './scrub';
 import { buy } from './commerce';
 import { distill, distilledMarkdown } from './distill';
 import { resolveLink } from './links';
@@ -31,7 +31,7 @@ export type Store = {
 
 export function scrub(markdown: string): { markdown: string; scrubbed: { kind: string; count: number }[]; remaining: number } {
   const result = scrubDetailed(markdown);
-  return { markdown: result.markdown.replace(/\[REDACTED_([A-Z_]+)_\d+\]/g, '[REDACTED_$1]'), scrubbed: result.scrubbed, remaining: result.remaining };
+  return { markdown: result.markdown.replace(/\[REDACTED_([A-Z_]+)_\d+\]/g, (match, kind: string) => kind === 'NAME' ? match : `[REDACTED_${kind}]`), scrubbed: result.scrubbed, remaining: result.remaining };
 }
 
 function isPurchased(markdown: string): boolean {
@@ -71,7 +71,7 @@ export function parse(files: { name: string; markdown: string }[]): Page[] {
   });
 }
 
-export type PackInput = { title: string; version: string; domain: string; errorSignatures: string[]; eval: Pack['eval']; priceUsd?: number; author?: Pack['author']; createdAt: string; existingIds?: string[] };
+export type PackInput = { title: string; version: string; domain: string; errorSignatures: string[]; eval: Pack['eval']; priceUsd?: number; author?: Pack['author']; createdAt: string; existingIds?: string[]; forbiddenDictionary?: ForbiddenDictionary };
 export function createPack(pages: Page[], input: PackInput): Pack {
   const signatures = input.errorSignatures.map((value) => value.trim()).filter(Boolean);
   if (!signatures.length) throw new Error('At least one error signature is required');
@@ -89,8 +89,18 @@ export function createPack(pages: Page[], input: PackInput): Pack {
   if (!Number.isFinite(priceUsd) || priceUsd < 0) throw new Error('Invalid price');
   const kept = pages.filter((page) => page.keep && page.class !== 'purchased' && !isPurchased(page.markdown));
   if (!kept.length) throw new Error('At least one kept page is required');
+  const retainedIds = new Set(kept.map((page) => page.id));
+  const derivedDictionary = buildForbiddenDictionary(pages.filter((page) => !retainedIds.has(page.id)), kept.map((page) => page.markdown));
+  const dictionary: ForbiddenDictionary = {
+    terms: [...new Set([...derivedDictionary.terms, ...(input.forbiddenDictionary?.terms ?? [])])],
+    shared: [...new Set([...derivedDictionary.shared, ...(input.forbiddenDictionary?.shared ?? [])])],
+  };
+  const scrubPackText = (value: string) => {
+    const result = scrubDetailed(value, dictionary);
+    return { ...result, markdown: result.markdown.replace(/\[REDACTED_([A-Z_]+)_\d+\]/g, (match, kind: string) => kind === 'NAME' ? match : `[REDACTED_${kind}]`) };
+  };
   const metadata = [input.title, input.version, input.domain, ...input.errorSignatures, input.eval.without, input.eval.with, input.createdAt, ...kept.map((page) => page.id)];
-  if (metadata.some((value) => scrub(value).scrubbed.length > 0)) throw new Error('Sensitive data in pack metadata');
+  if (metadata.some((value) => scrub(value).scrubbed.length > 0 || rescan(value, dictionary) > 0)) throw new Error('Sensitive data in pack metadata');
   const byId = new Map(kept.map((page) => [page.id, page]));
   if (byId.size !== kept.length) throw new Error('Duplicate page id');
   const ids = [...byId.keys()];
@@ -110,16 +120,16 @@ export function createPack(pages: Page[], input: PackInput): Pack {
     }
   }
   const source = ordered.map((page) => `## [[${page.id}]]\n\n${page.markdown}`).join('\n\n');
-  const result = scrub(`${source}\n\n## Sources\n\n${ordered.map((page) => `- [[${page.id}]]`).join('\n')}`);
+  const result = scrubPackText(`${source}\n\n## Sources\n\n${ordered.map((page) => `- [[${page.id}]]`).join('\n')}`);
   if (result.remaining) throw new Error('Sensitive data remains after scrubbing');
   const safePages = ordered.map((page) => {
-    const sanitized = scrub(page.markdown);
+    const sanitized = scrubPackText(page.markdown);
     if (sanitized.remaining) throw new Error('Sensitive data remains after scrubbing');
     return { id: page.id, markdown: sanitized.markdown };
   });
   const safeDistillPages = ordered.map((page, index) => ({ ...page, markdown: safePages[index].markdown }));
   const distilled = distill(safeDistillPages);
-  const sanitizedSummary = scrub(distilledMarkdown(distilled));
+  const sanitizedSummary = scrubPackText(distilledMarkdown(distilled));
   if (sanitizedSummary.remaining) throw new Error('Sensitive data remains after scrubbing');
   const sections = sanitizedSummary.markdown.split(/(?=^## (?:symptom|cause|fix|avoid|verify)\n\n)/m).filter(Boolean);
   const summary = sections.map((value) => {
@@ -129,6 +139,9 @@ export function createPack(pages: Page[], input: PackInput): Pack {
     if (/[\uD800-\uDBFF]/.test(section[end - 1])) end--;
     return `${section.slice(0, end)}…`;
   }).join('\n\n');
+  if ([result.markdown, summary, ...safePages.map((page) => page.markdown)].some((value) => rescan(value, dictionary) > 0)) {
+    throw new Error('Sensitive data remains after scrubbing');
+  }
   return { id, title: input.title, version: input.version, domain: input.domain, errorSignatures: signatures, nodes: ordered.map((page) => page.id), markdown: result.markdown, summary, pages: safePages, scrubbed: result.scrubbed, eval: input.eval, priceUsd, author: input.author ?? 'you', createdAt: input.createdAt };
 }
 
