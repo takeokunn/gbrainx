@@ -11,27 +11,40 @@ Coding agents loop on the same error. The fix often sits in an expert's private 
 
 ## What works
 
-Level A, the presentation demo (deployed):
+The levels come from `spec/SPEC.md`: Level A is the deployed presentation demo, Level B is the server-side exchange API with its MCP server and relay, and Level F is the working prototype that runs on your own machine.
+
+Level A, the presentation demo (deployed): the presentation demo (deployed):
 
 - `/` is the landing page for people who run agents, and `/sell` is the landing page for authors.
-- `/demo` replays the three-screen story: the factory (compile and verify a pack), a Claude Code terminal session that searches, buys and loads the pack, and the author's earnings. The timings follow `spec/SPEC.md` (A-3, A-4).
-- The landing-page sign-up buttons open a Typeform popup only when the repository variables `NEXT_PUBLIC_TYPEFORM_WAITLIST_ID` and `NEXT_PUBLIC_TYPEFORM_AUTHOR_ID` are set.
+- `/demo` replays the three-screen story: the factory (compile and verify a pack), a Claude Code terminal session that searches, buys and loads the pack, and the author's earnings.
+- The landing-page sign-up buttons open a Typeform popup once the deployment has the form IDs configured.
 
 Level B, the exchange API, MCP server and relay:
 
 - `/api/*` is served by the same Worker (`app/server/api/`), and `GET /health` returns `{"ok":true}`.
-- `mcp/` is a stdio MCP server (`gbrainx-mcp`) with the tools `search`, `simulate`, `buy` and `mount`.
+- `mcp/` is the earlier stdio MCP server, which talks to the deployed exchange API. Its tools search for packs, simulate whether a pack resolves an error, buy a pack and load a purchased one. For your own machine, use the local server `@takeokunn/gbrainx-mcp` (`gbrainx.search`, `gbrainx.buy`, `gbrainx.load`), described in "Try it with your own GBrain".
 - `relay/hook.mjs` is a Claude Code hook that sends failed attempts and the solved event to the session event stream, after removing secrets. See `relay/README.md`.
-- The Playwright suites in `e2e/` run against the deployed app: `e2e/demo.e2e.ts`, `e2e/lp.e2e.ts`, `e2e/live/` and `e2e/api/`.
-- Without the `ANTHROPIC_API_KEY` secret the compile gates return mock results.
+- The Playwright suites in `e2e/` run against the deployed app.
+- Without the `ANTHROPIC_API_KEY` secret the deployed app's compile gates return mock results.
 
-Level F, the working prototype: `packages/core` contains the shared processing (the four gates, packs and purchases), `packages/web` contains browser-side storage, `packages/local` is the local app and CLI (`gbrainx`), `packages/mcp` is the local MCP server (`gbrainx-mcp`), and `samples/` contains the demo data and checkout project. To run the local flow on your own GBrain, see the next section.
+Level F, the working prototype: `packages/core` contains the shared processing (the four gates, packs and purchases), `packages/web` contains browser-side storage, `packages/local` is the local app and CLI (`gbrainx`), `packages/mcp` is the local MCP server (`gbrainx-mcp`), and `samples/` contains the demo data and checkout project. To run the local flow on your own GBrain, see "Try it with your own GBrain".
 
 ## Try it with your own GBrain
 
 This is the whole flow on your machine: export your memory, compile a pack from it, let Claude Code search, buy and load the pack, then import the pack back into a GBrain. The local app and the MCP server run on your machine and do not call the deployed app. The one exception is B mode, described below, which sends page text to the model through `claude`.
 
-You need Node.js 22 or later and, for the MCP steps, Claude Code.
+You need Node.js 22 or later, the `gbrain` command from your GBrain install (step 1), and, for the MCP steps, Claude Code.
+
+The `npx` commands below need the packages on npm; `.github/workflows/npm-publish.yml` publishes them when an `NPM_TOKEN` secret is set. Until they are there, run the same flow from a checkout, replacing each `npx` command with the `node` command shown here:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --dir packages/mcp install --frozen-lockfile
+pnpm build
+node packages/local/bin/gbrainx.mjs ./my-brain-export                       # step 2
+claude mcp add gbrainx -- node <repo>/packages/mcp/bin.js                   # step 4
+node packages/local/bin/gbrainx.mjs import <pack-id> --to ./brain           # step 5
+```
 
 1. Export a snapshot of your GBrain pages as Markdown. This only reads your GBrain: `gbrain export` writes into a new directory, refuses to overwrite anything, and never changes the brain. Export only the pages you would be willing to sell, for example with `--slug-prefix` or `--type`.
 
@@ -45,7 +58,7 @@ You need Node.js 22 or later and, for the MCP steps, Claude Code.
    npx @takeokunn/gbrainx ./my-brain-export
    ```
 
-3. Open `http://127.0.0.1:4747/app` and run the four gates: pruning (you confirm the paragraphs the app is unsure about), distillation, secret removal (you review the list of replaced values and confirm it) and effect measurement. The pack can be made only after all four pass, and the page shows the counts at each gate.
+3. Open `http://127.0.0.1:4747/app` and run the four gates: pruning (you confirm the paragraphs the app is unsure about), distillation, secret removal (you review the list of replaced values and confirm it) and effect measurement. The pack can be made only after all four pass, and the page shows the counts at each gate. Pruning decides which paragraphs stay; distillation condenses the kept pages into a short, cited summary.
 
 4. Register the MCP server in Claude Code. Keep the local app running; the server calls it on `127.0.0.1:4747` (set `GBRAINX_API_URL` to use another address).
 
@@ -53,7 +66,7 @@ You need Node.js 22 or later and, for the MCP steps, Claude Code.
    claude mcp add gbrainx -- npx -y @takeokunn/gbrainx-mcp
    ```
 
-   Then ask Claude Code something the pack covers, such as "my retry loop charges the customer twice". Claude Code calls `gbrainx.search`, and `gbrainx.buy` only when the match score is 0.5 or higher and the purchase is within the budget caps the local app enforces. `gbrainx.load` with a pack id returns the short summary, and with a page id it returns that one page. Loaded content is saved in `~/.gbrainx/cache`, so a second load needs no network call.
+   Then ask Claude Code something the pack covers, such as "my retry loop charges the customer twice". Claude Code calls `gbrainx.search`, and `gbrainx.buy` only when the match score is 0.5 or higher and the purchase is within the budget caps the local app enforces. `gbrainx.load` with a pack id returns the short summary, and with a page id it returns that one page. Purchases move a balance inside the local store; no real payment is made. Loaded content is saved in `~/.gbrainx/cache`, so a second load needs no network call.
 
 5. Import the pack into a GBrain when you want to keep it. This writes Markdown files with front matter into the target folder and keeps `[[wikilinks]]`. It stops when a file already exists unless you pass `--force`, and it never writes into GBrain itself: it prints the `gbrain import` command for you to run.
 
@@ -61,19 +74,11 @@ You need Node.js 22 or later and, for the MCP steps, Claude Code.
    npx @takeokunn/gbrainx import <pack-id> --to ./brain
    ```
 
+   The pack id is a slug of the pack title, and `gbrainx.search` returns it as `id`.
+
    Imported pages are marked as purchased, so they are left out when you compile your own packs.
 
 B mode uses the `claude` command (`claude -p`) for the model-assisted gate steps, so it needs a terminal where `claude` is already logged in; `GBRAINX_CLAUDE_EXECUTABLE` selects a different executable. The rule-based gates of A mode run in the browser and need no login.
-
-The `npx` commands need the packages on npm; `.github/workflows/npm-publish.yml` publishes them when an `NPM_TOKEN` secret is set. Until they are there, run the same flow from a checkout:
-
-```sh
-pnpm --dir packages/mcp install --frozen-lockfile
-pnpm build
-node packages/local/bin/gbrainx.mjs ./my-brain-export
-claude mcp add gbrainx -- node <repo>/packages/mcp/bin.js
-node packages/local/bin/gbrainx.mjs import <pack-id> --to ./brain
-```
 
 ## The software factory
 
@@ -95,7 +100,7 @@ spec/SPEC.md -> human approval -> plan -> build -> hidden scenarios -> deploy
 | G1 Idea | Who the user is and which problem we solve | `spec/SPEC.md` header and `product` in `factory/profile.json` |
 | G2 Publish | This public snapshot and the submitted URLs | After a secret scan, an agent runs `./ops publish push` and the Terraform apply; a human approves each in the permission prompt |
 
-Everything else is automatic: `./ops ship` scans the diff with gitleaks and builds before every push, GitHub Actions builds again before it deploys, and `./ops rollback` restores the previous Worker version after a human approves it. Humans never type commands: every command goes through `./ops`, and the irreversible ones wait for a permission prompt. Nothing freezes development: the team kept shipping until the deadline while the submission work ran.
+Everything else is automatic: `./ops ship` scans the diff with gitleaks and builds before every push, GitHub Actions builds again before it deploys, and `./ops rollback` restores the previous Worker version after a human approves it.
 
 ## Numbers
 
@@ -104,16 +109,16 @@ Everything else is automatic: `./ops ship` scans the diff with gitleaks and buil
 | Hidden scenario result per task | 0/1 on the first verify, 1/1 on the latest | `adopt` rows in the factory log: the first (`revert`, T1) and the last (`keep`, T21) |
 | Tasks kept after verify | 20 of 22 verdicts | `adopt` rows with status `keep` or `adopt`, over all `adopt` rows |
 | Push to deployed Worker | 98 s median (76–100 s, 27 pushes) | `ship ok` to `ship deployed` timestamps for the same commit in the factory log |
-| Human decisions | Recorded | D19 and D24 in `factory/DECISIONS.md` |
-| Agent stops | 1 | `Stops` rows in `factory/DECISIONS.md` |
+| Human decisions | 2 | D19 and D24 in `factory/DECISIONS.md` |
+| Agent stops (halts that wait for a human) | 1 | `Stops` rows in `factory/DECISIONS.md` |
 
-The count of 22 verdicts includes tasks that were verified more than once. A spec-to-deploy loop time is not recorded in the log, so none is claimed.
+The count of 22 verdicts includes tasks that were verified more than once. The log does not record a spec-to-deploy loop time.
 
 ## Built before the event
 
 - The factory: `ops`, `factory/`, `CLAUDE.md`, and `.claude/` (settings, hooks, agents, commands, skills).
 
-## Built today
+## Built during the event
 
 - The product: `app/`, `workers/`, `mcp/`, `relay/`, `e2e/` and `packages/`, written by the factory from `spec/SPEC.md`.
 - The hidden scenarios in `scenarios/`, written by a human.
@@ -136,7 +141,7 @@ nix develop path:./nix -c pnpm e2e
 E2E_BASE_URL=http://localhost:5173 nix develop path:./nix -c pnpm e2e
 ```
 
-Register the exchange-API MCP server (`mcp/`, which talks to the deployed app) in Claude Code with a local path; it is not published to npm. The local-first server is `packages/mcp`, described above:
+Register the earlier exchange-API server (`mcp/`, not published to npm) in Claude Code with a local path:
 
 ```sh
 claude mcp add gbrainx -- node <repo>/mcp/bin.js
