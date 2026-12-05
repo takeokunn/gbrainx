@@ -1,6 +1,7 @@
 import { AGENT, FACTORY_TIMELINE_MS, MEMORY_PAGES, PACK } from "../../demo/model";
 import { Ledger } from "../ledger";
 import { AUTO_BUY_MIN_PREDICTION, CREATOR_SHARE, PRICE_USD, type GBrainPack, type MemoryPage, type SessionEvent } from "../types";
+import { MAX_SESSION_EVENTS, readSessionEvent, validSessionId } from "./session-event";
 
 interface Job { id: string; result: Promise<GBrainPack> }
 export interface Store {
@@ -60,13 +61,17 @@ function prediction(pack: GBrainPack, signature: string): number {
 export function createApi(options: { store?: Store; gates?: GateRunner; ledger?: Ledger } = {}) {
   const store = options.store ?? new MemoryStore(), gates = options.gates ?? mockGates, ledger = options.ledger ?? new Ledger();
   const listeners = new Map<string, Set<(event: SessionEvent) => void>>();
+  const sequences = new Map<string, number>();
   const record = (sessionId: string, event: SessionEvent) => {
     const events = store.sessions.get(sessionId) ?? []; events.push(event); store.sessions.set(sessionId, events);
+    if (events.length > MAX_SESSION_EVENTS) events.splice(0, events.length - MAX_SESSION_EVENTS);
+    const seq = (sequences.get(sessionId) ?? 0) + 1; sequences.set(sessionId, seq);
     for (const listener of listeners.get(sessionId) ?? []) listener(event);
+    return seq;
   };
   return async function api(request: Request, _env?: unknown): Promise<Response> {
     const url = new URL(request.url), path = url.pathname.replace(/^\/api(?=\/|$)/, ""), method = request.method;
-    if (method === "POST" && path === "/demo/reset") { store.reset(); ledger.reset(); return Response.json({ ok: true }); }
+    if (method === "POST" && path === "/demo/reset") { store.reset(); ledger.reset(); sequences.clear(); return Response.json({ ok: true }); }
     if (method === "POST" && path === "/memory") {
       const data = await body(request);
       if (!data || (data.pages !== undefined && (!Array.isArray(data.pages) || !data.pages.every(page)))) return jsonError("invalid_request", 400);
@@ -151,6 +156,12 @@ export function createApi(options: { store?: Store; gates?: GateRunner; ledger?:
       }
     }
     match = path.match(/^\/sessions\/([^/]+)\/events$/);
+    if (method === "POST" && match) {
+      if (!validSessionId(match[1])) return jsonError("invalid_request", 400);
+      const event = await readSessionEvent(request);
+      if (!event) return jsonError("invalid_request", 400);
+      return Response.json({ ok: true, seq: record(match[1], event) });
+    }
     if (method === "GET" && match) {
       const sessionId = match[1], encoder = new TextEncoder();
       let listener: (event: SessionEvent) => void;

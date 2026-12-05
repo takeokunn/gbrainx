@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import type { SessionEvent } from "../types";
+import { createApi, MemoryStore } from "./handler";
+
+const at = "2026-01-01T00:00:00.000Z";
+const attempt: SessionEvent = { type: "attempt", n: 1, ok: false, message: "ld: cannot find -lssl", at };
+
+function client() {
+  const store = new MemoryStore();
+  const api = createApi({ store });
+  const request = (path: string, method = "GET", body?: string) => api(new Request(`https://example.test/api${path}`, {
+    method,
+    ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body }),
+  }), {});
+  const post = (event: unknown, session = "one") => request(`/sessions/${session}/events`, "POST", JSON.stringify(event));
+  return { store, request, post };
+}
+
+async function readEvent(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<SessionEvent> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const result = await Promise.race([
+      reader.read(),
+      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("SSE event did not arrive within one second")), 1000); }),
+    ]);
+    expect(result.done).toBe(false);
+    return JSON.parse(new TextDecoder().decode(result.value).trim().slice(5)) as SessionEvent;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+describe("session event ingestion", () => {
+  it("accepts every SessionEvent variant and returns its sequence", async () => {
+    const { post } = client();
+    const events: SessionEvent[] = [
+      attempt,
+      { type: "loop", at },
+      { type: "search", errorSignature: "error", candidates: ["pack"], at },
+      { type: "simulate", packId: "pack", prediction: 0.9, reason: "match", at },
+      { type: "buy", packId: "pack", transactionId: "tx", balanceUsd: 9.5, at },
+      { type: "mount", packId: "pack", tokens: 10, at },
+      { type: "solved", at },
+    ];
+    for (const [index, event] of events.entries()) {
+      const response = await post(event);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ ok: true, seq: index + 1 });
+    }
+  });
+
+  it.each([
+    ["unknown type", { type: "unknown", at }],
+    ["missing field", { type: "attempt", n: 1, ok: false, at }],
+    ["wrong boolean", { ...attempt, ok: "false" }],
+    ["wrong optional field", { ...attempt, seconds: "1" }],
+    ["wrong array member", { type: "search", errorSignature: "error", candidates: [1], at }],
+    ["wrong number", { type: "mount", packId: "pack", tokens: "10", at }],
+    ["non-object", []],
+  ])("rejects %s", async (_label, event) => {
+    const { post, store } = client();
+    expect((await post(event)).status).toBe(400);
+    expect(store.sessions.size).toBe(0);
+  });
+
+  it("rejects malformed JSON, oversized bodies, and invalid session IDs", async () => {
+    const { request, post, store } = client();
+    expect((await request("/sessions/one/events", "POST", "{" )).status).toBe(400);
+    expect((await post({ ...attempt, message: "x".repeat(1024 * 1024) })).status).toBe(400);
+    expect((await post(attempt, "%20")).status).toBe(400);
+    expect((await post(attempt, "x".repeat(1024))).status).toBe(400);
+    expect(store.sessions.size).toBe(0);
+  });
+
+  it("replays existing events before immediately delivering a new event", async () => {
+    const { request, post } = client();
+    const loop: SessionEvent = { type: "loop", at };
+    const solved: SessionEvent = { type: "solved", at };
+    expect((await post(attempt)).status).toBe(200);
+    expect((await post(loop)).status).toBe(200);
+    const response = await request("/sessions/one/events");
+    expect(response.headers.get("content-type")).toContain("text/event-stream");
+    const reader = response.body!.getReader();
+    try {
+      expect(await readEvent(reader)).toEqual(attempt);
+      expect(await readEvent(reader)).toEqual(loop);
+      const pending = readEvent(reader);
+      expect((await post(solved)).status).toBe(200);
+      expect(await pending).toEqual(solved);
+    } finally { await reader.cancel(); }
+  });
+
+  it("retains only the latest 1000 events without resetting the sequence", async () => {
+    const { post, store, request } = client();
+    for (let n = 1; n <= 1001; n++) {
+      const response = await post({ ...attempt, n });
+      expect(response.status).toBe(200);
+      if (n === 1001) expect(await response.json()).toEqual({ ok: true, seq: 1001 });
+    }
+    expect(store.sessions.get("one")).toHaveLength(1000);
+    const reader = (await request("/sessions/one/events")).body!.getReader();
+    try { expect(await readEvent(reader)).toEqual({ ...attempt, n: 2 }); } finally { await reader.cancel(); }
+  });
+
+  it("clears previously posted events on reset", async () => {
+    const { request, post } = client();
+    expect((await post(attempt)).status).toBe(200);
+    expect((await request("/demo/reset", "POST", "{}")).status).toBe(200);
+    const solved: SessionEvent = { type: "solved", at };
+    expect((await post(solved)).status).toBe(200);
+    const reader = (await request("/sessions/one/events")).body!.getReader();
+    try { expect(await readEvent(reader)).toEqual(solved); } finally { await reader.cancel(); }
+  });
+});
