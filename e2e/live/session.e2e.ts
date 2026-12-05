@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { demoDict, fixtures } from "../dict";
+import { demoDict, fixtures, fmt } from "../dict";
 
 const t = demoDict("ja");
 
@@ -12,7 +12,7 @@ test("mock demo makes no API requests through the presentation flow", async ({ p
 	await page.goto("/demo");
 	await expect(page.locator('[data-mode="mock"]')).toBeVisible();
 	await page.getByRole("button", { name: t.upload }).click();
-	await expect(page.getByRole("button", { name: fixtures.memoryPages[0].id, exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: fmt(t.prune, { id: fixtures.memoryPages[0].id }), exact: true })).toBeVisible();
 	await page.getByRole("button", { name: t.compile }).click();
 	await expect(page.getByRole("button", { name: t.publish })).toBeVisible();
 	await page.getByRole("button", { name: t.publish }).click();

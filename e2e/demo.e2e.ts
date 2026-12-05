@@ -162,7 +162,7 @@ test.describe("live agent screen", () => {
 		await expect(page.getByText(agent.budgetBefore, { exact: true })).toBeVisible();
 		await expect(page.getByText(agent.royaltyBefore, { exact: true })).toBeVisible();
 		await expect(page.getByText(agent.symptom)).toHaveCount(2);
-		await expect(page.getByText(t.loop, { exact: true })).toBeVisible();
+		await expect(page.getByText(t.loop)).toBeVisible();
 		await expect(page.getByText(t.notMounted, { exact: true })).toBeVisible();
 		await expect(page.getByText(pack.confidence, { exact: true }).first()).toBeVisible();
 		await expect.poll(() => progress(page, t.progressLabel)).toEqual({ current: 2, green: 2 });
