@@ -1,102 +1,170 @@
-import { useMemo, useReducer, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { parse, previewPackRedactions, scrub, type DistilledField, type PackRedaction } from "../../packages/core/src/index";
-import { buildFactoryPackInput, createFactoryPack, factoryReducer, initialFactoryState, isPending, reviewCounts, type ReviewScope } from "./factory-state";
-import { EvaluationFeedback } from "./evaluation-feedback";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { parse, StaticEvaluationError, type DistilledField, type Pack, type Page } from "../../packages/core/src/index";
+import { createFactoryPack, factoryReducer, initialFactoryState, isKept, LIST_PRICE_USD, recommendedKeep, type FactoryState } from "./factory-state";
+import { firstBlocker, issueMessage } from "./blockers";
+import { FIELDS, refreshAfterEdit, stageDecide, stageDistill, stageEvaluate, stageScrub } from "./pipeline";
 import { readImportEntries, readImportFiles, type ImportProgress } from "../../packages/web/src/import-input";
-import { ScrollList } from "./scroll-list";
 import { getDict } from "../demo/i18n";
 import { palette } from "../demo/palette";
+import { FACTORY_TIMELINE_MS, initialState, PACK, type DemoState, type DemoView, type FactoryPhase } from "../demo/model";
+import { chipViews, gateViews, resultView } from "../demo/factory/compute";
+import {
+  AskButtons, ChipLegend, ChipList, FactoryView, ParagraphCard, ParagraphSection, UploadGlyph, uploadBoxStyle,
+  type FactoryData, type FactorySlots,
+} from "../demo/factory-view";
 import { fill, getT, type Lang } from "./i18n";
-import { Brain, factoryPanelStyle, FactoryResults, GateIcon } from "../demo/factory-view";
 
 const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
-const card = { ...factoryPanelStyle, padding: 20, minWidth: 0, overflowY: "auto" } as const;
-const button = { background: palette.navy, color: palette.white, border: 0, borderRadius: 999, padding: "12px 20px", cursor: "pointer" } as const;
 
 const sample = Object.entries(import.meta.glob<string>("../../samples/brain/**/*.md", { eager: true, query: "?raw", import: "default" }))
   .map(([name, markdown]) => ({ name, markdown }));
 
 type SourceFile = { name: string; markdown: string };
+type Gate = 0 | 1 | 2 | 3 | 4 | 5;
 
+// A gate lasts as long as the same gate does in /demo; a re-run after the author changes something only has to be visible.
+const GATE_MS = FACTORY_TIMELINE_MS.slice(1).map((at, index) => at - FACTORY_TIMELINE_MS[index]);
+const RERUN_GATE_MS = 120;
+const EDIT_DEBOUNCE_MS = 300;
+const STAGES = [stageDecide, stageDistill, stageScrub, stageEvaluate] as const;
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function useFactory(setMessage: (message: string) => void, lang: Lang = "en", existingIds: string[] = []) {
   const t = getT(lang);
-  const [state, dispatch] = useReducer(factoryReducer, initialFactoryState);
+  const [state, setState] = useState<FactoryState>(initialFactoryState);
+  const [gate, setGate] = useState<Gate>(0);
+  const [loadError, setLoadError] = useState("");
   const [packError, setPackError] = useState("");
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const [importing, setImporting] = useState(false);
-  const importGeneration = useRef(0);
+  // Handlers read the latest state here so that a stage that finishes later never works from a stale copy.
+  const latest = useRef(state);
+  const gateRef = useRef<Gate>(0);
+  const runId = useRef(0);
+  const importId = useRef(0);
+  const editTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const editsPending = useRef(false);
+
+  function commit(next: FactoryState) { latest.current = next; setState(next); }
+  function moveTo(next: Gate) { gateRef.current = next; setGate(next); }
+  useEffect(() => () => clearTimeout(editTimer.current), []);
+
+  async function run(base: FactoryState, from: 1 | 2, paced: boolean) {
+    const mine = ++runId.current;
+    let current = base;
+    for (let n = from; n <= 4; n++) {
+      if (mine !== runId.current) return;
+      moveTo(n as Gate);
+      // Let the spinner paint before the synchronous stage blocks the thread.
+      await pause(16);
+      const started = performance.now();
+      current = STAGES[n - 1](current);
+      commit(current);
+      await pause(Math.max(0, (paced ? GATE_MS[n - 1] : RERUN_GATE_MS) - (performance.now() - started) - 16));
+    }
+    if (mine === runId.current) moveTo(5);
+  }
+
   function reset() {
-    importGeneration.current++;
+    runId.current++;
+    importId.current++;
+    clearTimeout(editTimer.current);
+    editsPending.current = false;
     setImporting(false);
     setImportProgress(null);
-    dispatch({ type: "reset" });
+    setLoadError("");
     setPackError("");
+    moveTo(0);
+    commit(initialFactoryState);
   }
   function load(source: SourceFile[]) {
     const pages = parse(source);
     if (!pages.length) throw new Error(t.noMarkdown);
-    dispatch({ type: "load", pages });
+    clearTimeout(editTimer.current);
+    editsPending.current = false;
+    setLoadError("");
+    setPackError("");
+    const base = factoryReducer(initialFactoryState, { type: "load", pages });
+    commit(base);
     setMessage(fill(t.loaded, { n: pages.length }));
+    void run(base, 1, true);
   }
   async function loadImport(read: (onProgress: (progress: ImportProgress) => void) => ReturnType<typeof readImportFiles>) {
-    const generation = ++importGeneration.current;
+    const mine = ++importId.current;
     setImporting(true);
+    setLoadError("");
     try {
-      const result = await read((progress) => { if (generation === importGeneration.current) setImportProgress(progress); });
-      if (generation !== importGeneration.current) return;
+      const result = await read((progress) => { if (mine === importId.current) setImportProgress(progress); });
+      if (mine !== importId.current) return;
       setImportProgress(result.progress);
       load(result.files);
-    } catch (error) { if (generation === importGeneration.current) setMessage(error instanceof Error ? error.message : t.loadFailed); }
-    finally { if (generation === importGeneration.current) setImporting(false); }
+    } catch (error) { if (mine === importId.current) setLoadError(error instanceof Error ? error.message : t.loadFailed); }
+    finally { if (mine === importId.current) setImporting(false); }
   }
   async function loadSelected(files: File[]) {
     await loadImport((onProgress) => readImportFiles(files, onProgress));
   }
-  async function drop(event: DragEvent<HTMLDivElement>) {
+  async function drop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
-    try {
-      const items = Array.from(event.dataTransfer.items);
-      const entries = items.map((item) => typeof item.webkitGetAsEntry === "function" ? item.webkitGetAsEntry() : null).filter((entry): entry is FileSystemEntry => entry !== null);
-      const files = Array.from(event.dataTransfer.files);
-      await loadImport((onProgress) => entries.length ? readImportEntries(entries, onProgress) : readImportFiles(files, onProgress));
-    } catch (error) { setMessage(error instanceof Error ? error.message : t.loadFailed); }
+    const items = Array.from(event.dataTransfer.items);
+    const entries = items.map((item) => typeof item.webkitGetAsEntry === "function" ? item.webkitGetAsEntry() : null).filter((entry): entry is FileSystemEntry => entry !== null);
+    const files = Array.from(event.dataTransfer.files);
+    await loadImport((onProgress) => entries.length ? readImportEntries(entries, onProgress) : readImportFiles(files, onProgress));
   }
-  function runClassify() {
-    dispatch({ type: "classify" });
+
+  // Keep or drop paragraphs; gates 2 to 4 run again on their own.
+  function choose(ids: string[], keep: boolean) {
+    if (gateRef.current !== 5 || !ids.length) return;
+    flushEdits();
+    const next = factoryReducer(latest.current, { type: "choose", ids, keep });
+    commit(next);
+    void run(next, 2, false);
   }
-  const kept = useMemo(() => state.pages.filter((page) => page.keep), [state.pages]);
-  const { scrubCount, remaining } = useMemo(() => {
-    const results = kept.map((page) => scrub(page.markdown));
-    return { scrubCount: results.flatMap((result) => result.scrubbed).reduce((sum, item) => sum + item.count, 0), remaining: results.reduce((sum, result) => sum + result.remaining, 0) };
-  }, [kept]);
-  function makePack() {
+  function flushEdits() {
+    clearTimeout(editTimer.current);
+    if (!editsPending.current) return;
+    editsPending.current = false;
+    commit(refreshAfterEdit(latest.current));
+  }
+  function scheduleEdit() {
+    editsPending.current = true;
+    clearTimeout(editTimer.current);
+    editTimer.current = setTimeout(flushEdits, EDIT_DEBOUNCE_MS);
+  }
+  function editField(field: DistilledField, text: string) {
+    const current = latest.current;
+    const sourceId = current.edits.fields[field]?.sourceId ?? current.distilled?.fields[field][0]?.sourceId ?? current.distilled?.sourceIds[0] ?? "";
+    commit(factoryReducer(current, { type: "edit-field", field, text, sourceId }));
+    scheduleEdit();
+  }
+  function editSignatures(text: string) {
+    commit(factoryReducer(latest.current, { type: "edit-signatures", text }));
+    scheduleEdit();
+  }
+
+  // The human final check: confirm the redactions, then make the pack, which still refuses anything that holds a secret.
+  function confirm(): { draft: Pack; pages: Page[] } | null {
+    flushEdits();
     setPackError("");
+    let next = factoryReducer(latest.current, { type: "confirm-scrub" });
+    if (!next.scrub?.confirmed) { setPackError(t.blockedScrub); return null; }
     try {
-      const draft = createFactoryPack(state, new Date().toISOString(), existingIds);
-      dispatch({ type: "draft", draft });
-      setMessage("");
+      const draft = createFactoryPack(next, new Date().toISOString(), existingIds);
+      next = factoryReducer(next, { type: "draft", draft });
+      if (!next.draft) { setPackError(t.packFailed); return null; }
+      commit(next);
+      return { draft: next.draft, pages: next.pages };
     } catch (error) {
-      const message = error instanceof Error ? error.message : t.packFailed;
-      if (message === "Static evaluation failed" || message === "Static evaluation input is required" || message === "Compilation is required") {
-        const messages = {
-          "Static evaluation failed": { ja: "静的検査に合格しませんでした。出典と評価入力を確認してください。", en: "Static evaluation failed. Check the sources and evaluation inputs." },
-          "Static evaluation input is required": { ja: "静的検査の入力が必要です。テスト名またはテストコードを入力してください。", en: "Static evaluation inputs are required. Enter a test name or test code." },
-          "Compilation is required": { ja: "コンパイルが必要です。", en: "Compile before creating a pack." },
-        };
-        setMessage("");
-        setPackError(messages[message][lang]);
-      } else setMessage(message);
+      setPackError(error instanceof StaticEvaluationError ? (error.issues.map((issue) => issueMessage(issue, lang)).find(Boolean) ?? t.packFailed) : error instanceof Error ? error.message : t.packFailed);
+      return null;
     }
   }
-  function updateField(field: "title" | "domain" | "signature", value: string) {
-    dispatch({ type: "field", field, value });
-  }
-  return { state, lang, reset, load, loadSelected, drop, runClassify, kept, scrubCount, remaining, makePack, updateField, dispatch, packError, importProgress, importing };
+
+  const blocker = useMemo(() => firstBlocker(state, t, lang), [state, t, lang]);
+  return { state, lang, gate, blocker, loadError, packError, importProgress, importing, reset, load, loadSelected, drop, choose, editField, editSignatures, confirm };
 }
 
 type Factory = ReturnType<typeof useFactory>;
-
 
 function PickButton({ label, disabled, directory, onFiles }: { label: string; disabled: boolean; directory?: boolean; onFiles: (files: File[]) => void }) {
   return <label className="app-pick" data-disabled={disabled || undefined}>
@@ -113,177 +181,192 @@ function PickButton({ label, disabled, directory, onFiles }: { label: string; di
   </label>;
 }
 
-function InputGate({ factory }: { factory: Factory }) {
+// Step 1: the whole panel is the drop area, and it holds the three ways to load.
+function UploadBox({ factory }: { factory: Factory }) {
   const t = getT(factory.lang);
-  // Once something is loaded the drop area collapses to a compact row; the pickers stay so a folder can be chosen again.
-  const loaded = factory.state.pages.length > 0;
-  const sampleButton = loaded
-    ? <button type="button" className="app-tag" disabled={factory.importing} onClick={() => factory.load(sample)}><span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 999, background: palette.green }} />{t.trySample}</button>
-    : <button type="button" disabled={factory.importing} style={{ ...button, fontWeight: 600, fontSize: 14 }} onClick={() => factory.load(sample)}>{t.trySample}</button>;
-  return <>
-    <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{t.memTitle}</h2>
-    <div className={loaded ? "app-drop-loaded" : "app-drop"} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { if (!factory.importing) void factory.drop(event); else event.preventDefault(); }}>
-      {!loaded && <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 16V4" /><path d="M7 9l5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></svg>}
-      <div className="app-pick-row">
-        {loaded && sampleButton}
-        <PickButton label={t.selectFolder} directory disabled={factory.importing} onFiles={(files) => { void factory.loadSelected(files); }} />
-        <PickButton label={t.selectFiles} disabled={factory.importing} onFiles={(files) => { void factory.loadSelected(files); }} />
-      </div>
-      {!loaded && <p style={{ margin: 0, fontSize: 13, color: palette.muted, textAlign: "center" }}>{t.dropHint}</p>}
+  const dt = getDict(factory.lang);
+  return <div
+    className="fv-chip"
+    data-testid="upload-box"
+    onDragOver={(event) => event.preventDefault()}
+    onDrop={(event) => { if (!factory.importing) void factory.drop(event); else event.preventDefault(); }}
+    style={{ ...uploadBoxStyle, cursor: "default", padding: 16, textAlign: "center" }}
+  >
+    <UploadGlyph />
+    {dt.upload}
+    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8 }}>
+      <PickButton label={t.selectFolder} directory disabled={factory.importing} onFiles={(files) => { void factory.loadSelected(files); }} />
+      <PickButton label={t.selectFiles} disabled={factory.importing} onFiles={(files) => { void factory.loadSelected(files); }} />
+      <button type="button" className="fv-btn app-solid" disabled={factory.importing} onClick={() => factory.load(sample)}>{t.trySample}</button>
     </div>
-    {!loaded && sampleButton}
-    {factory.importProgress && <div aria-live="polite">
-      <p role="status" style={{ margin: 0, fontWeight: 600, color: factory.importing ? palette.muted : palette.greenText }}>{factory.importing ? t.importing : t.importDone}</p>
-      <p data-testid="upload-progress">{fill(t.scanProgress, { scanned: factory.importProgress.scanned, loaded: factory.importProgress.loaded })}</p>
-      {!factory.importing && <div data-testid="upload-summary"><p>{t.uploadLoaded} <span data-testid="upload-loaded">{factory.importProgress.loaded}</span>{t.countUnit}</p><p>{t.excludedLead} {t.exExt} <span data-testid="upload-excluded-extension">{factory.importProgress.excludedExtension}</span>{t.countUnit}{t.listSep}{t.exPath} <span data-testid="upload-excluded-path">{factory.importProgress.excludedPath}</span>{t.countUnit}{t.listSep}{t.exLarge} <span data-testid="upload-too-large">{factory.importProgress.tooLarge}</span>{t.countUnit}{t.listSep}{t.exUnreadable} <span data-testid="upload-unreadable">{factory.importProgress.unreadable}</span>{t.countUnit}{t.listSep}{t.exDup} <span data-testid="upload-duplicate">{factory.importProgress.duplicate}</span>{t.countUnit}{t.listSep}{t.exLimit} <span data-testid="upload-over-limit">{factory.importProgress.overLimit}</span>{t.countUnit}</p></div>}
-    </div>}
-    {factory.state.stage >= 1 && <div><h3>{t.loadStep}</h3><p>{fill(t.pageCount, { n: factory.state.pages.length })}</p><ScrollList lang={factory.lang} label={t.classList} items={factory.state.pages} render={(page) => <div key={page.id} style={{ borderBottom: `1px solid ${palette.border}`, padding: "6px 10px" }}>{page.title} ({page.class})</div>} /><p><button type="button" style={button} onClick={factory.runClassify}>{t.classify}</button></p></div>}
-  </>;
-}
-
-function ClassifyGate({ factory }: { factory: Factory }) {
-  if (factory.state.stage < 2) return null;
-  const t = getT(factory.lang);
-  return <ReviewPanel factory={factory} t={t} />;
-}
-
-const smallButton = { background: palette.white, color: palette.navy, border: `1.5px solid ${palette.navy}`, borderRadius: 999, padding: "6px 14px", cursor: "pointer", fontSize: 13, fontWeight: 600 } as const;
-// Beyond this many undecided paragraphs the one-by-one list is folded so the bulk actions come first.
-const FOLD_AT = 20;
-
-function ReviewPanel({ factory, t }: { factory: Factory; t: ReturnType<typeof getT> }) {
-  const { state, dispatch } = factory;
-  const counts = useMemo(() => reviewCounts(state.paragraphs), [state.paragraphs]);
-  const groups = useMemo(() => {
-    const pages = new Map<string, number>();
-    const reasons = new Map<string, number>();
-    for (const paragraph of state.paragraphs) {
-      if (!isPending(paragraph)) continue;
-      pages.set(paragraph.pageId, (pages.get(paragraph.pageId) ?? 0) + 1);
-      reasons.set(paragraph.reason, (reasons.get(paragraph.reason) ?? 0) + 1);
-    }
-    return { pages: [...pages], reasons: [...reasons] };
-  }, [state.paragraphs]);
-  // Undecided paragraphs first so the current one is always at the top of the scroll area.
-  const ordered = useMemo(() => [...state.paragraphs.filter(isPending), ...state.paragraphs.filter((paragraph) => !isPending(paragraph))], [state.paragraphs]);
-  const folded = counts.pending > FOLD_AT;
-  const bulk = (scope: ReviewScope, keep: boolean) => dispatch({ type: "bulk-review", scope, keep });
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const target = event.target as HTMLElement;
-    if (event.ctrlKey || event.metaKey || event.altKey || target.closest("input, textarea, select, [contenteditable]")) return;
-    const key = event.key.toLowerCase();
-    if (key !== "k" && key !== "d") return;
-    const current = state.paragraphs.find(isPending);
-    if (!current) return;
-    event.preventDefault();
-    dispatch({ type: "review", id: current.id, keep: key === "k" });
-  }
-  const groupRow = (label: string, n: number, scope: ReviewScope) => <div key={label} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, borderBottom: `1px solid ${palette.border}`, padding: "6px 10px" }}><span style={{ flex: "1 1 120px", minWidth: 0 }}>{label} · {fill(t.pendingIn, { n })}</span><button type="button" style={smallButton} onClick={() => bulk(scope, true)}>{t.keep}</button><button type="button" style={smallButton} onClick={() => bulk(scope, false)}>{t.drop}</button></div>;
-  return <div data-testid="review-panel" onKeyDown={onKeyDown}>
-    <h3>{t.paraTitle}</h3>
-    <div style={{ border: `1px solid ${palette.border}`, borderRadius: 12, background: palette.background, padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
-      <strong style={{ fontSize: 13 }}>{t.bulkTitle}</strong>
-      <p data-testid="review-counts" role="status" style={{ margin: 0 }}>{fill(t.reviewCounts, { pending: counts.pending, kept: counts.kept, dropped: counts.dropped })}</p>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        <button type="button" data-testid="keep-all" style={{ ...button, padding: "8px 16px", fontSize: 13 }} disabled={!counts.pending} onClick={() => bulk({ by: "all" }, true)}>{t.keepAll}</button>
-        <button type="button" data-testid="drop-all" style={{ ...smallButton, padding: "8px 16px" }} disabled={!counts.pending} onClick={() => bulk({ by: "all" }, false)}>{t.dropAll}</button>
-        {state.undoParagraphs && <button type="button" data-testid="undo-bulk" style={{ ...smallButton, padding: "8px 16px" }} onClick={() => dispatch({ type: "undo-bulk" })}>{t.undoBulk}</button>}
-      </div>
-      <small style={{ color: palette.muted }}>{t.bulkExcludeNote} {t.bulkScrubNote}</small>
-      {counts.pending > 0 && <>
-        <details data-testid="review-by-page"><summary style={{ cursor: "pointer", fontWeight: 600 }}>{t.byPage}</summary><ScrollList lang={factory.lang} label={t.byPage} items={groups.pages} render={([pageId, n]) => groupRow(pageId, n, { by: "page", pageId })} /></details>
-        <details data-testid="review-by-reason"><summary style={{ cursor: "pointer", fontWeight: 600 }}>{t.byReason}</summary><ScrollList lang={factory.lang} label={t.byReason} items={groups.reasons} render={([reason, n]) => groupRow(reason, n, { by: "reason", reason })} /></details>
-      </>}
-    </div>
-    <details open={!folded} style={{ marginTop: 10 }} data-testid="review-each">
-      <summary style={{ cursor: "pointer", fontWeight: 600 }}>{fill(t.reviewEach, { n: counts.pending })}</summary>
-      <small style={{ color: palette.muted }}>{counts.pending ? t.reviewKeys : t.reviewDone}</small>
-      <ScrollList lang={factory.lang} label={t.paraTitle} items={ordered} render={(paragraph) => { const pending = isPending(paragraph); const current = pending && paragraph.id === state.paragraphs.find(isPending)?.id; return <div key={paragraph.id} data-testid={`paragraph-${paragraph.id}`} data-current={current || undefined} style={{ border: `${current ? 2 : 1}px solid ${current ? palette.blue : palette.border}`, borderRadius: 10, padding: 10, marginTop: 8 }}><div data-testid={pending ? "paragraph-review-pending" : undefined}><code>{paragraph.id}</code> · {paragraph.reason}{current && <> · <strong>{t.reviewCurrent}</strong></>}<p>{paragraph.markdown}</p><button type="button" aria-pressed={paragraph.keep} onClick={() => dispatch({ type: "review", id: paragraph.id, keep: true })}>{t.keep}</button> <button type="button" aria-pressed={!paragraph.keep} onClick={() => dispatch({ type: "review", id: paragraph.id, keep: false })}>{t.drop}</button></div></div>; }} />
-    </details>
-    <p>{fill(t.keptCount, { n: state.paragraphs.filter((p) => p.keep).length })}</p>
-    <button type="button" style={button} disabled={!state.pruningPassed || !state.paragraphs.some((p) => p.keep)} onClick={() => dispatch({ type: "compile" })}>{t.compile}</button>
-    {(counts.pending > 0 || !state.paragraphs.some((p) => p.keep)) && <small data-testid="compile-blocker" style={{ display: "block", marginTop: 6, color: palette.muted }}>{counts.pending > 0 ? fill(t.compilePending, { n: counts.pending }) : t.compileNoneKept}</small>}
+    <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 400, color: palette.muted }}>{t.dropHint}</span>
+    {factory.importing && factory.importProgress && <span role="status" data-testid="upload-progress" style={{ fontSize: 12, fontWeight: 400, color: palette.muted }}>{t.importing} {fill(t.scanProgress, { scanned: factory.importProgress.scanned, loaded: factory.importProgress.loaded })}</span>}
+    {factory.loadError && <span role="alert" data-testid="load-error" style={{ fontSize: 13, color: palette.redText }}>{factory.loadError}</span>}
   </div>;
 }
 
-function ScrubGate({ factory }: { factory: Factory }) {
-  if (factory.state.stage < 3) return null;
-  const scrub = factory.state.scrub;
-  if (!scrub) return null;
-  let redactions: PackRedaction[] | null = null;
-  try {
-    const { pages, input } = buildFactoryPackInput(factory.state, new Date().toISOString());
-    redactions = previewPackRedactions(pages, input);
-  } catch { /* The preview is unavailable until pack validation succeeds. */ }
-  const ja = factory.lang === "ja";
-  return <><h3>{ja ? "秘密情報の除去" : "Redaction review"}</h3>{redactions ? <><p>{ja ? `出品物の伏せ字 ${redactions.length} 件` : `${redactions.length} redactions in the pack`}</p><ScrollList lang={factory.lang} label={getT(factory.lang).redactionList} items={redactions} render={(item, index) => <div key={index}>{item.location === "summary" ? (ja ? "要約" : "Summary") : `${ja ? "ページ" : "Page"} ${item.location.pageId}`} · <code>{item.symbol}</code> · {item.kind} · {item.origin === "ambiguous" ? (ja ? "既存か生成か判別できません" : "Cannot determine whether existing or generated") : item.origin === "existing" ? (ja ? "既存" : "Existing") : (ja ? "生成" : "Generated")}</div>} /></> : <p role="status">{ja ? "パックの入力と検査を完了すると伏せ字を確認できます。現在は確認できません。" : "Complete pack inputs and checks to review redactions. Review is currently unavailable."}</p>}<button type="button" disabled={redactions === null || scrub.result.remaining !== 0 || scrub.confirmed} onClick={() => factory.dispatch({ type: "confirm-scrub" })}>{ja ? "確認した" : "Confirm"}</button>{redactions === null && <small data-testid="confirm-blocker" style={{ marginLeft: 10 }}>{getT(factory.lang).blockedRedactions}</small>}</>;
+const CHIP_CAP = 40;
+const CARD_STEP = 20;
+
+function ImportSummary({ progress, t }: { progress: ImportProgress; t: ReturnType<typeof getT> }) {
+  return <div data-testid="upload-summary" style={{ borderTop: `1px solid ${palette.border}`, paddingTop: 12, fontSize: 11.5, color: palette.muted, lineHeight: 1.6 }}>
+    <div>{t.uploadLoaded} <span data-testid="upload-loaded">{progress.loaded}</span>{t.countUnit} · {fill(t.scanProgress, { scanned: progress.scanned, loaded: progress.loaded })}</div>
+    <div>{t.excludedLead} {t.exExt} <span data-testid="upload-excluded-extension">{progress.excludedExtension}</span>{t.countUnit}{t.listSep}{t.exPath} <span data-testid="upload-excluded-path">{progress.excludedPath}</span>{t.countUnit}{t.listSep}{t.exLarge} <span data-testid="upload-too-large">{progress.tooLarge}</span>{t.countUnit}{t.listSep}{t.exUnreadable} <span data-testid="upload-unreadable">{progress.unreadable}</span>{t.countUnit}{t.listSep}{t.exDup} <span data-testid="upload-duplicate">{progress.duplicate}</span>{t.countUnit}{t.listSep}{t.exLimit} <span data-testid="upload-over-limit">{progress.overLimit}</span>{t.countUnit}</div>
+  </div>;
 }
 
-function PackGate({ factory, ready, publish }: { factory: Factory; ready: boolean; publish: () => void }) {
-  const { state } = factory;
-  if (state.stage < 3) return null;
+function MemoryBody({ factory, chips }: { factory: Factory; chips: ReturnType<typeof chipViews> }) {
+  const { state, gate } = factory;
   const t = getT(factory.lang);
-  const { evaluation } = state;
-  const blockers: string[] = [];
-  if (!state.pruningPassed) blockers.push(t.blockedPruning);
-  const isolated = state.distillationCheck?.isolatedPageIds ?? [];
-  const emptyFields = state.distilled ? (Object.keys(t.fields) as DistilledField[]).filter((field) => !state.distilled!.fields[field].some((entry) => entry.text.trim())) : [];
-  if (isolated.length) blockers.push(fill(t.blockedIsolated, { list: isolated.join(t.listSep) }));
-  else if (!state.distillationCheck?.passed) blockers.push(t.blockedDistill);
-  // An explicit empty representation lets the Distill check pass, but the effect check still needs the five fields.
-  if (emptyFields.length) blockers.push(fill(t.blockedFields, { list: emptyFields.map((field) => t.fields[field]).join(t.listSep) }));
-  if (!evaluation.problem.trim()) blockers.push(t.blockedProblem);
-  const hasTests = [...evaluation.testNames, ...evaluation.testCode].some((value) => value.trim());
-  if (!hasTests) blockers.push(t.blockedTests);
-  else if (!evaluation.static?.passed && !isolated.length && !emptyFields.length) blockers.push(t.blockedStatic);
-  if (evaluation.keywords.length < 2 || evaluation.keywords.length > 3) blockers.push(t.blockedKeywordCount);
-  else if (evaluation.keyword && !evaluation.keyword.passed) blockers.push(fill(t.blockedKeywordMissing, { list: evaluation.keyword.missing.join(t.listSep) }));
-  if (!state.scrub?.confirmed) blockers.push(t.blockedConfirm);
+  const dt = getDict(factory.lang);
+  const [cardLimit, setCardLimit] = useState(CARD_STEP);
+  const busy = gate !== 5;
+  const asks = useMemo(() => state.paragraphs.filter((paragraph) => paragraph.confidence < 0.7), [state.paragraphs]);
+  const droppedAuto = useMemo(() => state.paragraphs.filter((paragraph) => !paragraph.keep && paragraph.confidence >= 0.7).length, [state.paragraphs]);
+  const pageParagraphs = (pageId: string) => state.paragraphs.filter((paragraph) => paragraph.pageId === pageId && paragraph.class === "expertise").map((paragraph) => paragraph.id);
   return <>
-    <h3>{t.packTitle}</h3>
-    {factory.packError && <p role="alert">{factory.packError}</p>}
-    <label>{t.packName} <input value={state.title} onChange={(event) => factory.updateField("title", event.target.value)} /></label>
-    <label>{t.domain} <input value={state.domain} onChange={(event) => factory.updateField("domain", event.target.value)} /></label>
-    <label>{t.signature} <input value={state.signature} onChange={(event) => factory.updateField("signature", event.target.value)} /></label>
-    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
-      <button type="button" style={button} disabled={blockers.length > 0} onClick={factory.makePack}>{t.makePack}</button>
-      {blockers.length > 0 && <ul data-testid="create-pack-blockers" style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: palette.muted }}>{blockers.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
-    </div>
-    <EvaluationFeedback state={state} lang={factory.lang} dispatch={factory.dispatch} />
-    {state.stage >= 4 && state.draft && <div><p>{fill(t.packPages, { title: state.draft.title, n: state.draft.nodes.length })}</p><button type="button" style={button} onClick={publish} disabled={!ready}>{t.publish}</button></div>}
+    <ChipList chips={chips.slice(0, CHIP_CAP)} busy={busy} label={(chip) => fill(chip.keep ? dt.prune : dt.keepIt, { id: chip.id })} onToggle={(id) => factory.choose(pageParagraphs(id), !chips.find((chip) => chip.id === id)!.keep)} />
+    {chips.length > CHIP_CAP && <span style={{ fontFamily: MONO, fontSize: 12, color: palette.muted }}>{fill(t.moreChips, { n: chips.length - CHIP_CAP })}</span>}
+    <ChipLegend t={dt} />
+    {state.paragraphs.length > 0 && <ParagraphSection title={dt.paraTitle} status={fill(t.toReview, { n: asks.length })} statusColor={asks.length ? "#B45309" : palette.greenText}>
+      {droppedAuto > 0 && <span style={{ fontSize: 12, color: palette.muted, lineHeight: 1.5 }}>{fill(t.autoDropped, { n: droppedAuto })}</span>}
+      {asks.slice(0, cardLimit).map((paragraph) => {
+        const wanted = isKept(paragraph, state.choices);
+        const excerpt = paragraph.markdown.replace(/^#{1,6}\s+/gm, "").replace(/\s+/g, " ").slice(0, 120);
+        return <div key={paragraph.id} data-testid={`paragraph-${paragraph.id}`}>
+          <ParagraphCard
+            id={paragraph.id}
+            tag={dt.tagAsk}
+            kind="ask"
+            reason={<>{recommendedKeep(paragraph) ? t.recKeep : t.recDrop} · {t.askReason}<br />“{excerpt}”{wanted && !paragraph.keep && gate === 5 && <><br />{t.isolatedNote}</>}</>}
+            controls={<AskButtons t={dt} disabled={busy} selected={wanted ? "keep" : "drop"} onKeep={() => factory.choose([paragraph.id], true)} onDrop={() => factory.choose([paragraph.id], false)} />}
+          />
+        </div>;
+      })}
+      {asks.length > cardLimit && <button type="button" className="fv-chip" onClick={() => setCardLimit((limit) => limit + CARD_STEP)} style={{ minHeight: 34, border: `1px solid ${palette.border}`, background: palette.white, color: palette.navy, borderRadius: 999, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{fill(t.showMoreCards, { n: Math.min(CARD_STEP, asks.length - cardLimit) })}</button>}
+    </ParagraphSection>}
+    {factory.importProgress && !factory.importing && <ImportSummary progress={factory.importProgress} t={t} />}
+    <button type="button" className="fv-chip" data-testid="start-over" onClick={factory.reset} style={{ alignSelf: "flex-start", minHeight: 34, padding: "0 14px", border: `1px solid ${palette.border}`, background: palette.white, color: palette.navy, borderRadius: 999, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{t.startOver}</button>
   </>;
 }
 
-export function FactoryScreen({ factory, ready, publish }: { factory: Factory; ready: boolean; publish: () => void }) {
-  const { state, dispatch } = factory;
-  const fields: DistilledField[] = ["symptom", "cause", "fix", "avoid", "verify"];
+const textarea = { display: "block", width: "100%", boxSizing: "border-box", minHeight: 52, fieldSizing: "content", padding: "8px 10px", border: `1px solid ${palette.borderStrong}`, borderRadius: 10, background: palette.white, color: palette.navy, font: "inherit", fontSize: 13, fontWeight: 400, resize: "vertical" } as const;
+
+function DistillBody({ factory }: { factory: Factory }) {
+  const { state, gate } = factory;
   const t = getT(factory.lang);
-  const fieldLabels: Record<DistilledField, string> = t.fields;
-  const evaluation = state.evaluation;
-  function updateEvaluation(patch: Partial<typeof evaluation>) {
-    const next = { ...evaluation, ...patch };
-    dispatch({ type: "evaluation-input", problem: next.problem, testNames: next.testNames, testCode: next.testCode, keywords: next.keywords });
+  const dt = getDict(factory.lang);
+  const distilled = state.distilled!;
+  const readOnly = gate !== 5;
+  const label = { display: "flex", flexDirection: "column", gap: 4, fontSize: 12.5, fontWeight: 600 } as const;
+  return <>
+    <span style={{ fontSize: 12, color: palette.muted }}>{t.editHint}</span>
+    {FIELDS.map((field) => {
+      const entries = distilled.fields[field];
+      return <label key={field} style={label}>
+        {t.fields[field]}
+        <textarea data-testid={`distill-${field}`} readOnly={readOnly} placeholder={dt.distillEmpty} value={state.edits.fields[field]?.text ?? entries.map((entry) => entry.text).join("\n")} onChange={(event) => factory.editField(field, event.target.value)} style={textarea} />
+        <code style={{ fontSize: 11.5, fontWeight: 600, color: "#1E5AA8" }}>{[...new Set(entries.map((entry) => entry.sourceId))].join(", ") || "—"}</code>
+      </label>;
+    })}
+    <label style={label}>
+      {t.searchTerms}
+      <textarea data-testid="distill-search-terms" readOnly={readOnly} value={state.edits.signatures ?? distilled.errorSignatures.join("\n")} onChange={(event) => factory.editSignatures(event.target.value)} style={textarea} />
+    </label>
+  </>;
+}
+
+const maskSecret = (kind: string, value: string) => kind !== "NAME" && value.length > 12 ? `${value.slice(0, 12)}…` : value;
+const ROWS_SHOWN = 8;
+
+function ScrubBody({ state, lang }: { state: FactoryState; lang: Lang }) {
+  const t = getT(lang);
+  const dt = getDict(lang);
+  const rows = state.preview?.rows ?? [];
+  const total = state.preview?.rowTotal ?? 0;
+  const layers = [dt.scrubLayers[0], ...(state.scrub!.dictionary.terms.length || rows.some((row) => row.kind === "NAME") ? [dt.scrubLayers[1]] : []), `${dt.scrubLayers[3]} · ${t.atPublish}`];
+  return <>
+    {rows.length === 0 && <div>{t.scrubNone}</div>}
+    {rows.slice(0, ROWS_SHOWN).map((row) => <div key={`${row.after}-${row.before}`}><span style={{ color: palette.redText, textDecoration: "line-through" }}>{maskSecret(row.kind, row.before)}</span>{" → "}<span>{row.after}</span></div>)}
+    {total > ROWS_SHOWN && <div style={{ color: palette.muted }}>{fill(t.moreChips, { n: total - ROWS_SHOWN })}</div>}
+    <div>{layers.map((layer) => <span key={layer} style={{ display: "inline-block", padding: 4, background: palette.bluePale, borderRadius: 6, marginRight: 4 }}>{layer}</span>)}</div>
+  </>;
+}
+
+function EvalBody({ state, lang }: { state: FactoryState; lang: Lang }) {
+  const t = getT(lang);
+  const dt = getDict(lang);
+  const result = state.evaluation.static;
+  const failed = result ? (Object.keys(t.evalFlags) as (keyof typeof t.evalFlags)[]).filter((flag) => !result[flag]).map((flag) => t.evalFlags[flag]) : [];
+  const keywords = state.evaluation.keyword;
+  return <>
+    <div data-testid="evaluation-stage-0" data-status={result?.passed ? "passed" : "pending"}><strong>{result?.passed ? "✓ " : ""}{dt.evalStages[0][0]}</strong> · {result?.passed ? dt.evalStages[0][1] : fill(t.evalStaticFail, { list: failed.join(t.listSep) })}</div>
+    <div data-testid="evaluation-stage-1" data-status={keywords?.passed ? "passed" : "pending"}><strong>{keywords?.passed ? "✓ " : ""}{dt.evalStages[1][0]}</strong> · {state.evaluation.keywords.join(" · ")}</div>
+  </>;
+}
+
+export function FactoryScreen({ factory, ready, publish }: { factory: Factory; ready: boolean; publish: (draft: Pack, pages: Page[]) => void }) {
+  const { state, gate, blocker } = factory;
+  const t = getT(factory.lang);
+  const dt = getDict(factory.lang);
+  const loaded = state.pages.length > 0;
+  const finished = gate === 5;
+  const chips = useMemo(() => {
+    const kept = new Set(state.paragraphs.filter((paragraph) => paragraph.keep).map((paragraph) => paragraph.pageId));
+    const pages = state.pages.map((page) => ({ id: page.id, expertise: kept.has(page.id) }));
+    return chipViews({ ...initialState(factory.lang), keep: Object.fromEntries(pages.map((page) => [page.id, page.expertise])) }, pages);
+  }, [state.pages, state.paragraphs, factory.lang]);
+  const keptPages = chips.filter((chip) => chip.keep).length;
+  const shell: DemoState = { ...initialState(factory.lang), loaded, review: "keep", fPhase: gate as FactoryPhase };
+  const noop = () => {};
+  const view: DemoView = { state: shell, t: dt, actions: { setLang: noop, setView: noop, restart: noop, upload: noop, reviewParagraph: noop, toggleKeep: noop, compile: noop, publish: noop, play: noop, importPack: noop, resetAgent: noop } };
+
+  const idle = gateViews({ ...shell, fPhase: 0 }, dt);
+  const redacted = state.preview?.redactions?.length ?? state.preview?.rowTotal ?? 0;
+  const stats = [fill(dt.stats[0], { n: keptPages }), dt.stats[1], fill(t.removedN, { n: redacted }), dt.stats[3]];
+  const gates = gateViews(shell, dt).map((item, index) => {
+    if (finished && blocker && blocker.gate <= item.index) {
+      return blocker.gate === item.index ? { ...idle[index], stat: t.gateFailed, statColor: palette.redText } : idle[index];
+    }
+    return item.status === "passed" ? { ...item, stat: stats[index] } : item;
+  });
+  const data: FactoryData = {
+    pack: PACK, chips, gates, keptLabel: fill(t.keptOf, { n: keptPages, m: chips.length }),
+    packLift: "", packScrub: "", scrubMeta: dt.scrubMeta, distilled: dt.dist, evalStages: dt.evalStages, scrubLayers: dt.scrubLayers,
+    results: resultView(gate as FactoryPhase),
+  };
+
+  const slots: FactorySlots = {};
+  slots.button = !loaded
+    ? { label: t.hintUpload, disabled: true, opacity: 0.6 }
+    : finished ? { label: blocker ? t.gateFailed : t.doneLabel, disabled: true, opacity: 1 }
+      : { label: fill(t.runningN, { n: gate }), disabled: true, opacity: 0.6 };
+  if (!loaded) slots.leftBody = <UploadBox factory={factory} />;
+  else slots.leftBody = <MemoryBody factory={factory} chips={chips} />;
+  if (loaded && finished) {
+    const kept = state.pages.filter((page) => page.keep);
+    const cited = state.distilled ? FIELDS.reduce((sum, field) => sum + state.distilled!.fields[field].filter((entry) => entry.text.trim()).length, 0) : 0;
+    slots.pack = {
+      title: state.title,
+      lines: [fill(t.packPagesLine, { n: kept.length, m: cited }), fill(t.packRedactLine, { n: redacted }), fill(t.packLeftOut, { n: state.paragraphs.filter((paragraph) => !paragraph.keep).length })],
+      price: `$${LIST_PRICE_USD.toFixed(2)}`,
+      unit: dt.perMount,
+      buttonLabel: t.confirmPublish,
+      disabled: !ready || !!blocker,
+      onClick: () => { const made = factory.confirm(); if (made) publish(made.draft, made.pages); },
+      note: <small data-testid="pack-note" role={factory.packError ? "alert" : undefined} style={{ fontSize: 12, lineHeight: 1.5, color: palette.textOnNavy }}>{factory.packError || (blocker ? fill(t.whyBlocked, { reason: blocker.text }) : t.finalCheck)}</small>,
+    };
   }
-  // The best suggestion for each field that is still empty, preferring one no other field has taken.
-  const suggestions: [DistilledField, { text: string; sourceId: string }][] = [];
-  if (state.distilled) for (const field of fields) {
-    if (state.distilled.fields[field].some((entry) => entry.text.trim())) continue;
-    const own = (state.distilled.fallbackCandidates ?? []).filter((candidate) => (candidate.field ?? "symptom") === field);
-    const pick = own.find((candidate) => !suggestions.some(([, taken]) => taken.text === candidate.text)) ?? own[0];
-    if (pick) suggestions.push([field, pick]);
-  }
-  const passed = [state.pruningPassed, state.distillationCheck?.passed, state.scrub?.confirmed, state.evaluation.static?.passed && state.evaluation.keyword?.passed].map(Boolean);
-  const css = `.app-factory{font-size:14px;line-height:1.5;font-family:"Inter","Noto Sans JP",sans-serif}.app-factory h3{margin:0 0 10px;font-size:14px;font-weight:600}.app-factory-top{display:flex;flex-wrap:wrap;gap:20px;align-items:stretch}.app-vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}.app-drop{flex:1 1 auto;min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;border:2px dashed ${palette.borderStrong};border-radius:16px;background:${palette.background};color:${palette.navy}}.app-drop-loaded .app-pick{min-height:36px;padding:0 14px}.app-tag{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:7px 11px;border:1px solid ${palette.greenBorder};border-radius:999px;background:${palette.greenPale};color:${palette.greenText};font:12px ${MONO};cursor:pointer}.app-tag:disabled{opacity:.5;cursor:default}.app-pick-row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.app-drop-loaded .app-pick-row{justify-content:flex-start}.app-factory .app-pick{margin:0;position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 18px;border:1.5px solid ${palette.navy};border-radius:999px;background:${palette.white};color:${palette.navy};font-size:13px;font-weight:700;cursor:pointer}.app-pick:hover:not([data-disabled]){background:${palette.bluePale}}.app-pick:focus-within{outline:2px solid ${palette.blue};outline-offset:2px}.app-pick[data-disabled]{opacity:.5;cursor:default}.app-factory button:focus-visible{outline:2px solid ${palette.blue};outline-offset:2px}.app-gline{flex:1 1 auto;height:1px;margin-top:32px}.app-left>*{flex-shrink:0}.app-factory label{display:block;margin:0 0 12px;font-weight:600;font-size:13px}.app-factory textarea,.app-factory input:not([type]){display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:8px 10px;border:1px solid ${palette.borderStrong};border-radius:10px;background:${palette.white};color:${palette.navy};font:inherit;font-weight:400}.app-factory textarea{min-height:64px;resize:vertical}.app-factory textarea:focus-visible,.app-factory input:not([type]):focus-visible{outline:2px solid ${palette.blue};outline-offset:1px}@media(min-width:1000px) and (min-height:600px){.app-factory{flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding-top:16px!important;padding-bottom:20px!important}.app-factory-top{flex:1 1 0;min-height:0;flex-wrap:nowrap}.app-factory-results{flex:0 0 clamp(150px,24dvh,240px);min-height:0;margin-top:16px!important}.app-factory-results[data-open]{flex-basis:clamp(280px,38dvh,440px)}.app-factory-results .fv-results{height:100%;grid-template-rows:minmax(0,1fr)}}@media(max-width:640px){.app-factory{padding-left:14px!important;padding-right:14px!important}.app-gcell{width:66px!important}.app-gcirc{width:46px!important;height:46px!important}.app-gline{margin-top:22px}.app-glabel{font-size:11.5px!important}}`;
-  return <section className="app-factory" aria-labelledby="factory" style={{ color: palette.navy, padding: "28px 24px 48px", background: palette.background, minWidth: 0, overflowWrap: "anywhere" }}><style>{css}</style><h2 id="factory" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}>{t.factoryTitle}</h2>
-    <div className="app-factory-top">
-      <div className="app-left" style={{ ...card, flex: "1 1 320px", maxWidth: 360, display: "flex", flexDirection: "column", gap: 14 }} data-testid="gate-prune" data-status={state.pruningPassed ? "passed" : "pending"}><InputGate factory={factory} /><ClassifyGate factory={factory} /></div>
-      <div style={{ ...card, flex: "999 1 520px", padding: "28px 24px", display: "flex", flexDirection: "column", justifyContent: "safe center" }}><h3 style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}>{t.gatesTitle}</h3><div style={{ display: "flex", alignItems: "flex-start", marginBottom: 20 }}>{t.gates.map((label, index) => <div key={label} style={{ display: "flex", alignItems: "flex-start", flex: index > 0 ? "1 1 0" : "0 0 auto" }}>{index > 0 && <div className="app-gline" style={{ background: passed[index] || passed[index - 1] ? palette.green : palette.border }} />}<div className="app-gcell" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, width: 104 }}><div className="app-gcirc" style={{ width: 64, height: 64, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", background: passed[index] ? palette.green : palette.white, color: passed[index] ? palette.white : palette.mutedLight, border: `1px solid ${passed[index] ? palette.green : palette.border}` }}><GateIcon index={(index + 1) as 1 | 2 | 3 | 4} /></div><span className="app-glabel" style={{ fontSize: 13, fontWeight: 600, textAlign: "center" }}>{label}</span><span style={{ fontFamily: MONO, fontSize: 12, color: passed[index] ? palette.green : palette.muted }}>{passed[index] ? "✓" : "—"}</span></div></div>)}</div><PackGate factory={factory} ready={ready} publish={publish} /></div>
-      <div style={{ flex: "1 1 280px", maxWidth: 320, display: "flex" }}>{factory.state.draft ? <div style={{ ...card, flex: "1 1 auto", background: palette.navy, color: palette.white, borderColor: palette.navy, padding: 22, display: "flex", flexDirection: "column", gap: 14 }}><span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, color: palette.mint }}><Brain color={palette.mint} />{t.expertBrain}</span><strong style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.35 }}>{factory.state.draft.title}</strong><span>{fill(t.pageCount, { n: factory.state.draft.nodes.length })}</span></div> : <div style={{ flex: "1 1 auto", border: `1px dashed ${palette.borderStrong}`, borderRadius: 12, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, color: palette.mutedLight, minHeight: 240, padding: 16, textAlign: "center" }}><Brain /><span style={{ fontSize: 13, color: palette.muted }}>{t.expertBrain}</span><span style={{ fontSize: 12, color: palette.muted }}>{t.packPlaceholder}</span></div>}</div>
-    </div>
-    <div className="app-factory-results" data-open={state.distilled ? "true" : undefined} style={{ marginTop: 20 }}><FactoryResults>
-      <div style={{ ...card, opacity: state.distilled ? 1 : 0.35 }} data-testid="gate-distill" data-status={state.distillationCheck?.passed ? "passed" : "pending"}><h3>{t.distillTitle}</h3>{state.distilled ? <>{!!state.distilled.fallbackCandidates?.length && <p>{t.fallbackNote}</p>}{suggestions.length > 0 && <p><button type="button" data-testid="use-all-suggestions" style={smallButton} onClick={() => suggestions.forEach(([field, candidate]) => dispatch({ type: "distill-field", field, entries: [{ text: candidate.text, sourceId: candidate.sourceId }] }))}>{t.useAllSuggestions}</button></p>}{fields.map((field) => { const entries = state.distilled!.fields[field]; const candidates = state.distilled!.fallbackCandidates?.filter(candidate => (candidate.field ?? "symptom") === field) ?? []; return <div key={field}><label style={{ display: "block" }}>{fieldLabels[field]}<textarea data-testid={`distill-${field}`} placeholder={getDict(factory.lang).distillEmpty} value={entries.map(entry => entry.text).join("\n")} onChange={(event) => dispatch({ type: "distill-field", field, entries: [{ text: event.target.value, sourceId: entries[0]?.sourceId ?? state.distilled!.sourceIds[0] ?? "" }] })} /><small>{entries.map(entry => entry.sourceId).join(", ")}</small></label>{candidates.length > 0 && <details data-testid={field === "symptom" ? "distill-fallback-candidates" : `distill-fallback-${field}`} open={field === "symptom"}><summary>{fill(t.suggestions, { n: candidates.length })}</summary><ul>{candidates.map((candidate, index) => <li key={`${candidate.sourceId}-${index}`}><p>{candidate.text}</p><small>{t.source} {candidate.sourceId} · {t.confidence} {candidate.confidence}</small><br /><button type="button" onClick={() => dispatch({ type: "distill-field", field, entries: [{ text: candidate.text, sourceId: candidate.sourceId }] })}>{fill(t.useAs, { field: fieldLabels[field] })}</button></li>)}</ul></details>}</div>; })}<label>{t.searchTerms}<textarea value={state.distilled.errorSignatures.join("\n")} onChange={(event) => dispatch({ type: "signatures", values: event.target.value.split("\n").filter(Boolean) })} /></label></> : <p>{t.afterCompile}</p>}</div>
-      <div style={{ ...card, opacity: state.scrub ? 1 : 0.35 }} data-testid="gate-scrub" data-status={state.scrub?.confirmed && state.scrub.result.remaining === 0 ? "passed" : "pending"}><ScrubGate factory={factory} />{!state.scrub && <><h3>{t.scrubTitle}</h3><p>{t.afterCompile}</p></>}</div>
-      <div style={{ ...card, opacity: state.distilled ? 1 : 0.35 }} data-testid="gate-evaluation" data-status={evaluation.static?.passed && evaluation.keyword?.passed ? "passed" : "pending"}><h3>{t.evalTitle}</h3>{state.distilled && <><label>{t.problem}<textarea data-testid="evaluation-problem" value={evaluation.problem} onChange={(event) => updateEvaluation({ problem: event.target.value })} /></label><label>{t.testNames}<textarea value={evaluation.testNames.join("\n")} onChange={(event) => updateEvaluation({ testNames: event.target.value.split("\n") })} /></label><label>{t.testCode}<textarea value={evaluation.testCode.join("\n")} onChange={(event) => updateEvaluation({ testCode: event.target.value.split("\n") })} /></label><label>{t.keywords}<input data-testid="evaluation-keywords" value={evaluation.keywords.join(", ")} onChange={(event) => updateEvaluation({ keywords: event.target.value.split(",").map(v => v.trim()).filter(Boolean) })} /></label>{(state.distilled.errorSignatures.length < 3 || state.distilled.errorSignatures.length > 5) && <p data-testid="evaluation-search-terms-hint" role="note">{fill(t.searchTermsNeed, { n: state.distilled.errorSignatures.length })}</p>}<p data-testid="evaluation-stage-0" data-status={evaluation.static?.passed ? "passed" : "pending"}>{t.staticCheck} {evaluation.static?.passed ? "✓" : t.pending}</p><p data-testid="evaluation-stage-1" data-status={evaluation.keyword?.passed ? "passed" : "pending"}>{t.keywordCheck} {evaluation.keyword?.passed ? "✓" : t.pending}</p></>}</div>
-    </FactoryResults></div>
+  slots.results = {};
+  if (state.distilled) slots.results.distill = { meta: fill(t.distMetaReal, { n: FIELDS.filter((field) => state.distilled!.fields[field].some((entry) => entry.text.trim())).length, m: state.distilled.errorSignatures.length }), children: <DistillBody factory={factory} /> };
+  if (state.scrub && state.preview) slots.results.scrub = { meta: fill(t.scrubMetaReal, { n: state.scrub.result.remaining }), metaColor: state.scrub.result.remaining === 0 ? palette.greenText : palette.redText, children: <ScrubBody state={state} lang={factory.lang} /> };
+  if (state.evaluation.static && state.preview) slots.results.eval = { meta: state.evaluation.static.passed && state.evaluation.keyword?.passed ? dt.evalMetaDone : "—", children: <EvalBody state={state} lang={factory.lang} /> };
+
+  const css = `.app-vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}.app-pick{margin:0;position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 14px;border:1.5px solid ${palette.navy};border-radius:999px;background:${palette.white};color:${palette.navy};font-size:12px;font-weight:700;cursor:pointer}.app-pick:hover:not([data-disabled]){border-color:${palette.blue}}.app-pick:focus-within{outline:2px solid ${palette.navy};outline-offset:2px}.app-pick[data-disabled]{opacity:.5;cursor:default}.app-solid{min-height:34px;padding:0 14px;border:0;border-radius:999px;background:${palette.navy};color:${palette.white};font:inherit;font-size:12px;font-weight:700;cursor:pointer}.app-solid:disabled{opacity:.5;cursor:default}.app-factory textarea:focus-visible{outline:2px solid ${palette.navy};outline-offset:1px}`;
+  return <section className="app-factory" aria-labelledby="factory" data-testid={loaded ? "review-screen" : undefined} data-phase={loaded ? (finished ? "ready" : "running") : undefined}>
+    <style>{css}</style>
+    <h2 id="factory" className="app-vh">{t.factoryTitle}</h2>
+    {loaded && <p role="status" className="app-vh" data-testid="factory-status">{finished ? (blocker ? fill(t.whyBlocked, { reason: blocker.text }) : t.doneLabel) : fill(t.factorySr, { n: gate, label: dt.gates[Math.max(gate - 1, 0)] })}</p>}
+    <FactoryView view={view} data={data} slots={slots} />
   </section>;
 }

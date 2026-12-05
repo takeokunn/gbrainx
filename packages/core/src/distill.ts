@@ -91,9 +91,24 @@ export function distill(pages: Page[], paragraphs: Paragraph[] = classifyParagra
     .map((text) => text.trim()).filter((text) => text && rescan(text, forbidden) === 0)
     .map((text) => ({ text, sourceId: paragraph.id, confidence: 0.5 })));
   result.fallbackCandidates = fields.filter((field) => result.fields[field].length === 0)
-    .flatMap((field) => candidates.slice(0, 5).map((candidate) => ({ field, ...candidate })));
+    .flatMap((field) => rankByField(candidates, field).slice(0, 5).map((candidate) => ({ field, ...candidate })));
   result.errorSignatures = keywordPhrases(retained, pages, forbidden);
   return result;
+}
+
+// Cues that make a sentence read like the field it would fill; a link-only sentence is the weakest candidate.
+const fieldCues: Record<DistilledField, RegExp> = {
+  symptom: /\b(duplicate|twice|double|error|errors|fail|fails|failed|failure|exception|timeout|stuck|broken|repeated|crash|bug|can create|can cause)\b|症状|エラー|失敗|重複|二重/i,
+  cause: /\b(because|cause|causes|due to|since|reason|derived|treated as|lacks?|missing)\b|原因|ため/i,
+  fix: /^(use|import|pass|set|add|retry|apply|replace|run|call|change|configure|record)\b|\b(should|fix|solution)\b|修正|直し方|使う/i,
+  avoid: /\b(do not|don't|never|avoid|not use|must not|should not|generating a new)\b|避け|しない|禁止/i,
+  verify: /\b(check|verify|confirm|test|ensure|detect|assert|validate)\b|確認|検証|テスト/i,
+};
+
+function rankByField<T extends { text: string }>(candidates: T[], field: DistilledField): T[] {
+  const score = (text: string) => (fieldCues[field].test(text) ? 2 : 0) - (text.includes('[[') ? 3 : 0);
+  return candidates.map((candidate, index) => ({ candidate, index, score: score(candidate.text) }))
+    .sort((a, b) => b.score - a.score || a.index - b.index).map(({ candidate }) => candidate);
 }
 
 const stopWords = new Set(['about', 'after', 'also', 'and', 'any', 'are', 'because', 'been', 'before', 'being', 'both', 'can', 'could', 'does', 'each', 'even', 'every', 'for', 'from', 'have', 'into', 'its', 'may', 'more', 'most', 'must', 'not', 'only', 'other', 'over', 'same', 'should', 'some', 'such', 'than', 'that', 'the', 'their', 'then', 'there', 'these', 'they', 'this', 'those', 'use', 'used', 'using', 'was', 'were', 'when', 'where', 'which', 'while', 'who', 'will', 'with', 'would', 'you', 'your']);

@@ -23,7 +23,7 @@ describe("factory state", () => {
       { name: "orphan.md", markdown: "# Orphan\n\nUnconnected note." },
     ]);
     let state = factoryReducer(factoryReducer(initialFactoryState, { type: "load", pages: inputs }), { type: "classify" });
-    state = { ...state, paragraphs: state.paragraphs.map((p) => ({ ...p, class: "expertise", keep: true, confirmed: true })), unconfirmed: false, pruningPassed: true };
+    state = { ...state, paragraphs: state.paragraphs.map((p) => ({ ...p, class: "expertise", keep: true, confirmed: true })), pruningPassed: true };
     state = factoryReducer(state, { type: "compile" });
     expect(state.distillationCheck?.isolatedPageIds).toEqual(["orphan"]);
     state = factoryReducer(state, { type: "select-connected" });
@@ -36,17 +36,17 @@ describe("factory state", () => {
 
   it("blocks compilation until low-confidence paragraphs are decided and excluded classes cannot be retained", () => {
     let state = classified();
-    expect(state.unconfirmed).toBe(true);
+    expect(state.pruningPassed).toBe(false);
     expect(factoryReducer(state, { type: "compile" }).distilled).toBeNull();
     for (const paragraph of state.paragraphs.filter((item) => item.confidence < 0.7)) {
-      state = factoryReducer(state, { type: "review", id: paragraph.id, keep: false });
+      state = factoryReducer(state, { type: "choose", ids: [paragraph.id], keep: false });
     }
-    expect(state.unconfirmed).toBe(false);
     expect(state.pruningPassed).toBe(true);
     const customerPages = parse([{ name: "customer-case.md", markdown: "Customer note." }]);
     let unsafe = factoryReducer(factoryReducer(initialFactoryState, { type: "load", pages: customerPages }), { type: "classify" });
-    unsafe = factoryReducer(unsafe, { type: "review", id: unsafe.paragraphs[0].id, keep: true });
-    expect(unsafe.pruningPassed).toBe(false);
+    // A customer paragraph stays out even when the author chooses to keep it.
+    unsafe = factoryReducer(unsafe, { type: "choose", ids: [unsafe.paragraphs[0].id], keep: true });
+    expect(unsafe.paragraphs[0].keep).toBe(false);
     expect(factoryReducer(unsafe, { type: "compile" }).distilled).toBeNull();
     state = factoryReducer(state, { type: "compile" });
     expect(state.distilled?.sourceIds.length).toBeGreaterThan(0);
@@ -55,7 +55,7 @@ describe("factory state", () => {
 
   it("does not confirm redactions before the pack can be previewed", () => {
     let state = classified();
-    for (const paragraph of state.paragraphs.filter((item) => item.confidence < 0.7)) state = factoryReducer(state, { type: "review", id: paragraph.id, keep: false });
+    for (const paragraph of state.paragraphs.filter((item) => item.confidence < 0.7)) state = factoryReducer(state, { type: "choose", ids: [paragraph.id], keep: false });
     state = factoryReducer(state, { type: "compile" });
     const sourceId = state.distilled!.sourceIds[0];
     state = factoryReducer(state, { type: "distill-field", field: "fix", entries: [{ text: "Review the orderKey.", sourceId }] });
@@ -73,9 +73,9 @@ describe("factory state", () => {
     const input = pages.map((page) => page.id === "a" ? { ...page, markdown: `${page.markdown}\n\nReview retained context.\n\nOmitted unique detail.` } : page);
     let state = factoryReducer(factoryReducer(initialFactoryState, { type: "load", pages: input }), { type: "classify" });
     const omitted = state.paragraphs.find((paragraph) => paragraph.markdown === "Omitted unique detail.")!;
-    state = factoryReducer(state, { type: "review", id: omitted.id, keep: false });
-    for (const paragraph of state.paragraphs.filter((item) => item.confidence < 0.7)) state = factoryReducer(state, { type: "review", id: paragraph.id, keep: false });
-    state = factoryReducer(state, { type: "compile" });
+    state = factoryReducer(state, { type: "choose", ids: [omitted.id], keep: false });
+    for (const paragraph of state.paragraphs.filter((item) => item.confidence < 0.7)) state = factoryReducer(state, { type: "choose", ids: [paragraph.id], keep: false });
+    state = factoryReducer(factoryReducer(state, { type: "compile" }), { type: "identity", title: "Stripe Double-Charge Prevention", domain: "payments" });
     const placeholder = createInitialStore().packs[0];
     expect(factoryReducer(state, { type: "draft", draft: placeholder }).draft).toBeNull();
     state = factoryReducer(state, { type: "evaluation-input", problem: "A failing test output", testNames: [], testCode: [], keywords: ["orderKey", "event.id"] });
@@ -124,6 +124,6 @@ describe("factory state", () => {
     expect(edited.evaluation.keyword?.passed).toBe(false);
     const reset = factoryReducer(edited, { type: "reset" });
     expect(reset.pages).toEqual([]);
-    expect(reset.stage).toBe(0);
+    expect(reset).toEqual(initialFactoryState);
   });
 });

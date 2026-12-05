@@ -34,13 +34,14 @@ export function useStore(lang: Lang = "en") {
     saveStore(window.localStorage, next, store.rev);
     setStore(next);
   }
-  function publish(draft: Pack | null, pages: Page[]) {
-    if (!draft) return;
-    if (store.packs.some((pack) => pack.id === draft.id)) { setMessage(t.msgDuplicateId); return; }
+  function publish(draft: Pack | null, pages: Page[]): boolean {
+    if (!draft) return false;
+    if (store.packs.some((pack) => pack.id === draft.id)) { setMessage(t.msgDuplicateId); return false; }
     try {
       persist({ ...store, rev: store.rev + 1, brain: { pages }, packs: [...store.packs, draft] });
       setMessage(t.msgPublished);
-    } catch { setMessage(t.msgSaveFailed); }
+      return true;
+    } catch { setMessage(t.msgSaveFailed); return false; }
   }
   function buy(result: SearchResult) {
     const decision = decideBuy(store, result.id, sessionId, result.score);

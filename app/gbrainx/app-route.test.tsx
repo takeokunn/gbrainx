@@ -2,12 +2,12 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import Gbrainx from "../routes/gbrainx";
 
 const CJK = /[぀-ヿ一-鿿]/;
 
-afterEach(() => { document.body.innerHTML = ""; window.localStorage.clear(); });
+afterEach(() => { document.body.innerHTML = ""; window.localStorage.clear(); vi.useRealTimers(); });
 
 async function render(url: string) {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -25,13 +25,14 @@ function visibleText(container: HTMLElement) {
 }
 
 it("renders no Japanese text in English across the tabs, including the sample flow", async () => {
+  vi.useFakeTimers();
   const { container, root } = await render("/app");
   const click = async (label: string) => act(async () => { Array.from(container.querySelectorAll("button")).find((element) => element.textContent?.includes(label))!.click(); });
   expect(CJK.test(visibleText(container))).toBe(false);
   await click("Try with the sample GBrain");
   expect(CJK.test(visibleText(container))).toBe(false);
-  await click("Classify");
-  expect(container.textContent).toContain("Paragraph review");
+  await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+  expect(container.querySelector('[data-testid="review-screen"]')).not.toBeNull();
   expect(CJK.test(visibleText(container))).toBe(false);
   await click("Claude Code");
   await click("Search");
@@ -43,15 +44,14 @@ it("renders no Japanese text in English across the tabs, including the sample fl
 
 it("switches to Japanese with the JA button", async () => {
   const { container, root } = await render("/app");
-  expect(container.textContent).not.toContain("4ゲート");
+  expect(container.textContent).not.toContain("フォルダを選ぶ");
   await act(async () => { Array.from(container.querySelectorAll("button")).find((element) => element.textContent === "JA")!.click(); });
-  expect(container.textContent).toContain("4ゲート");
+  expect(container.textContent).toContain("フォルダを選ぶ");
   await act(async () => root.unmount());
 });
 
 it("renders Japanese with ?lang=ja", async () => {
   const { container, root } = await render("/app?lang=ja");
-  expect(container.textContent).toContain("4ゲート");
   expect(container.textContent).toContain("フォルダを選ぶ");
   await act(async () => root.unmount());
 });

@@ -1,8 +1,8 @@
 import {
   buildForbiddenDictionary, checkDistillation, classify, classifyParagraphs, createPack, distill, distilledMarkdown, parse,
-  evaluateKeywords, evaluateStatic, hasUnconfirmedParagraphs, passesPruning, previewPackRedactions, scrubDetailed,
+  evaluateKeywords, evaluateStatic, passesPruning, previewPackRedactions, scrubDetailed,
   type CitedText, type DistilledField, type DistilledPack, type ForbiddenDictionary,
-  type Pack, type PackInput, type Page, type Paragraph, type ScrubResult, type StaticEvaluation,
+  type Pack, type PackInput, type PackRedaction, type Page, type Paragraph, type ScrubResult, type StaticEvaluation, type StaticEvaluationIssue,
 } from "../../packages/core/src/index";
 
 export type FactoryEvaluation = {
@@ -14,72 +14,73 @@ export type FactoryEvaluation = {
   keyword: ReturnType<typeof evaluateKeywords> | null;
 };
 export type FactoryScrub = { dictionary: ForbiddenDictionary; result: ScrubResult; before: string; confirmed: boolean; adversarialReview: "not-applicable" };
+export type ScrubRow = { kind: string; before: string; after: string };
+// What the pack would contain, worked out once per pipeline run so rendering never has to scrub.
+export type PackPreview = {
+  rows: ScrubRow[];
+  rowTotal: number;
+  redactions: PackRedaction[] | null;
+  issues: StaticEvaluationIssue[];
+  error: string | null;
+};
+// What the author typed; it survives a pipeline re-run.
+export type FactoryEdits = { fields: Partial<Record<DistilledField, CitedText>>; signatures: string | null };
 export type FactoryState = {
   pages: Page[];
-  stage: 0 | 1 | 2 | 3 | 4;
   draft: Pack | null;
   title: string;
-  signature: string;
   domain: string;
   paragraphs: Paragraph[];
-  // Paragraphs as they were before the last bulk review; only the next action can use it.
-  undoParagraphs: Paragraph[] | null;
-  unconfirmed: boolean;
+  // Paragraph id to the author's Keep (true) or Drop (false); anything absent follows the recommendation.
+  choices: Record<string, boolean>;
+  edits: FactoryEdits;
   removedIsolatedCount: number;
   pruningPassed: boolean;
   distilled: DistilledPack | null;
   distillationCheck: ReturnType<typeof checkDistillation> | null;
   scrub: FactoryScrub | null;
+  preview: PackPreview | null;
   evaluation: FactoryEvaluation;
 };
 
 const emptyEvaluation = (): FactoryEvaluation => ({ problem: "", testNames: [], testCode: [], keywords: [], static: null, keyword: null });
+const emptyEdits = (): FactoryEdits => ({ fields: {}, signatures: null });
 export const initialFactoryState: FactoryState = {
-  pages: [], stage: 0, draft: null,
-  title: "Stripe Double-Charge Prevention", signature: "duplicate charge", domain: "payments",
-  paragraphs: [], undoParagraphs: null, unconfirmed: false, removedIsolatedCount: 0, pruningPassed: false,
-  distilled: null, distillationCheck: null, scrub: null, evaluation: emptyEvaluation(),
+  pages: [], draft: null, title: "", domain: "",
+  paragraphs: [], choices: {}, edits: emptyEdits(), removedIsolatedCount: 0, pruningPassed: false,
+  distilled: null, distillationCheck: null, scrub: null, preview: null, evaluation: emptyEvaluation(),
 };
 
-export type ReviewScope = { by: "all" } | { by: "page"; pageId: string } | { by: "reason"; reason: string };
+// The classifier recommends keeping expertise only. The author may also keep a personal paragraph, but
+// secret, customer and purchased paragraphs stay out whatever was chosen.
+export const recommendedKeep = (paragraph: Paragraph) => paragraph.class === "expertise";
+export const isKept = (paragraph: Paragraph, choices: Record<string, boolean>) =>
+  (paragraph.class === "expertise" || paragraph.class === "personal") && (choices[paragraph.id] ?? recommendedKeep(paragraph));
 
-// Yellow paragraphs (confidence below 0.7) need a person; confident ones are decided by the classifier.
-export const isPending = (paragraph: Paragraph) => paragraph.confidence < 0.7 && !paragraph.confirmed;
-
-export type ReviewCounts = { pending: number; kept: number; dropped: number };
-export function reviewCounts(paragraphs: readonly Paragraph[]): ReviewCounts {
-  const counts = { pending: 0, kept: 0, dropped: 0 };
-  for (const paragraph of paragraphs) {
-    if (isPending(paragraph)) counts.pending++;
-    else if (paragraph.keep) counts.kept++;
-    else counts.dropped++;
-  }
-  return counts;
-}
-
-export function scopeMatches(scope: ReviewScope, paragraph: Paragraph): boolean {
-  return scope.by === "all" || (scope.by === "page" ? paragraph.pageId === scope.pageId : paragraph.reason === scope.reason);
-}
+// The listed price of every pack made here, in USD.
+export const LIST_PRICE_USD = 0.5;
 
 export type FactoryAction =
   | { type: "load"; pages: Page[] }
   | { type: "classify" }
-  | { type: "review"; id: string; keep: boolean }
-  | { type: "bulk-review"; scope: ReviewScope; keep: boolean }
-  | { type: "undo-bulk" }
+  | { type: "decide" }
+  | { type: "choose"; ids: string[]; keep: boolean }
   | { type: "compile"; emptyFieldText?: string }
   | { type: "select-connected" }
   | { type: "distill-field"; field: DistilledField; entries: CitedText[] }
+  | { type: "distill-all"; fields: DistilledPack["fields"]; signatures: string[] }
+  | { type: "edit-field"; field: DistilledField; text: string; sourceId: string }
+  | { type: "edit-signatures"; text: string }
   | { type: "signatures"; values: string[] }
   | { type: "evaluation-input"; problem: string; testNames: string[]; testCode: string[]; keywords: string[] }
+  | { type: "preview"; preview: PackPreview }
+  | { type: "identity"; title: string; domain: string }
   | { type: "confirm-scrub" }
-  | { type: "scrub" }
-  | { type: "field"; field: "title" | "domain" | "signature"; value: string }
   | { type: "draft"; draft: Pack }
   | { type: "reset" };
 
 function clearWork(state: FactoryState): FactoryState {
-  return { ...state, draft: null, distilled: null, distillationCheck: null, scrub: null,
+  return { ...state, draft: null, distilled: null, distillationCheck: null, scrub: null, preview: null,
     evaluation: { ...state.evaluation, static: null, keyword: null } };
 }
 
@@ -97,7 +98,7 @@ export function buildFactoryPackInput(state: FactoryState, createdAt: string, ex
     entries.map((entry) => ({ ...entry, sourceId: sourceIds.get(entry.sourceId) ?? "" }))])) as DistilledPack["fields"];
   const distilled = { ...state.distilled, fields };
   const input: PackInput = {
-    title: state.title, domain: state.domain, version: "v1", errorSignatures: distilled.errorSignatures, existingIds,
+    title: state.title, domain: state.domain, version: "v1", priceUsd: LIST_PRICE_USD, errorSignatures: distilled.errorSignatures, existingIds,
     eval: { without: "Previously recorded result", with: "Previously recorded result", recorded: true }, createdAt,
     forbiddenDictionary: state.scrub.dictionary,
     staticEvaluation: { distilled, testNames: state.evaluation.testNames, testCode: [...state.evaluation.testCode, ...state.evaluation.problem.split(/\r?\n/)], keywords: state.evaluation.keywords },
@@ -121,7 +122,7 @@ function recompute(state: FactoryState, distilled: DistilledPack): FactoryState 
   const sanitized = { ...distilled, fields, errorSignatures: distilled.errorSignatures.map((signature) => scrubDetailed(signature, dictionary).markdown) };
   const staticResult = evaluateStatic({ pack: sanitized, testNames: state.evaluation.testNames, testCode: [...state.evaluation.testCode, ...state.evaluation.problem.split(/\r?\n/)], dictionary });
   const hasCopyTargets = [...state.evaluation.testNames, ...state.evaluation.testCode].some((value) => value.trim());
-  return { ...state, draft: null, distilled, distillationCheck: checkDistillation(distilled),
+  return { ...state, draft: null, preview: null, distilled, distillationCheck: checkDistillation(distilled),
     scrub: { dictionary, result, before, confirmed: false, adversarialReview: "not-applicable" },
     evaluation: { ...state.evaluation,
       static: hasCopyTargets ? staticResult : { ...staticResult, copying: false, passed: false },
@@ -129,33 +130,21 @@ function recompute(state: FactoryState, distilled: DistilledPack): FactoryState 
 }
 
 export function factoryReducer(state: FactoryState, action: FactoryAction): FactoryState {
-  const next = reduce(state, action);
-  return next.undoParagraphs && action.type !== "bulk-review" && action.type !== "undo-bulk" ? { ...next, undoParagraphs: null } : next;
-}
-
-function reduce(state: FactoryState, action: FactoryAction): FactoryState {
   switch (action.type) {
-    case "load": return { ...clearWork(state), pages: action.pages, paragraphs: [], unconfirmed: false, removedIsolatedCount: 0, pruningPassed: false, evaluation: emptyEvaluation(), stage: 1 };
+    case "load": return { ...initialFactoryState, pages: action.pages };
     case "classify": {
       const pages = state.pages.map((page) => { const category = classify(page); return { ...page, class: category, keep: category === "expertise" }; });
-      const paragraphs = classifyParagraphs(pages);
-      return { ...clearWork(state), pages, paragraphs, unconfirmed: hasUnconfirmedParagraphs(paragraphs), removedIsolatedCount: 0, pruningPassed: passesPruning(paragraphs), stage: 2 };
+      return { ...clearWork(state), pages, paragraphs: classifyParagraphs(pages), removedIsolatedCount: 0, pruningPassed: false };
     }
-    case "review": {
-      if (!state.paragraphs.some((paragraph) => paragraph.id === action.id)) return state;
-      const paragraphs = state.paragraphs.map((paragraph) => paragraph.id === action.id ? { ...paragraph, keep: action.keep, confirmed: true } : paragraph);
-      return { ...clearWork(state), paragraphs, unconfirmed: hasUnconfirmedParagraphs(paragraphs), removedIsolatedCount: 0, pruningPassed: passesPruning(paragraphs), stage: 2 };
+    case "decide": {
+      // The recommendation counts as the decision; the final human check is the publish confirmation.
+      const paragraphs = state.paragraphs.map((paragraph) => ({ ...paragraph, keep: isKept(paragraph, state.choices), confirmed: true }));
+      return { ...clearWork(state), paragraphs, removedIsolatedCount: 0, pruningPassed: passesPruning(paragraphs) };
     }
-    case "bulk-review": {
-      if (!state.paragraphs.some((paragraph) => isPending(paragraph) && scopeMatches(action.scope, paragraph))) return state;
-      // Keeping never overrides the classifier: only expertise paragraphs are kept, so the secret, customer and purchased rules still hold.
-      const paragraphs = state.paragraphs.map((paragraph) => isPending(paragraph) && scopeMatches(action.scope, paragraph) ? { ...paragraph, keep: action.keep && paragraph.class === "expertise", confirmed: true } : paragraph);
-      return { ...clearWork(state), paragraphs, undoParagraphs: state.paragraphs, unconfirmed: hasUnconfirmedParagraphs(paragraphs), removedIsolatedCount: 0, pruningPassed: passesPruning(paragraphs), stage: 2 };
-    }
-    case "undo-bulk": {
-      if (!state.undoParagraphs) return state;
-      const paragraphs = state.undoParagraphs;
-      return { ...clearWork(state), paragraphs, undoParagraphs: null, unconfirmed: hasUnconfirmedParagraphs(paragraphs), removedIsolatedCount: 0, pruningPassed: passesPruning(paragraphs), stage: 2 };
+    case "choose": {
+      const choices = { ...state.choices };
+      for (const id of action.ids) choices[id] = action.keep;
+      return factoryReducer({ ...state, choices }, { type: "decide" });
     }
     case "compile": {
       if (!passesPruning(state.paragraphs) || !state.paragraphs.some((paragraph) => paragraph.keep)) return state;
@@ -165,24 +154,30 @@ function reduce(state: FactoryState, action: FactoryAction): FactoryState {
         return { ...page, keep: retained.has(page.id), links: parse([{ name: `${page.id}.md`, markdown }])[0].links };
       });
       const dictionary = buildForbiddenDictionary(state.pages.filter((page) => !retained.has(page.id)), state.paragraphs.filter((paragraph) => paragraph.keep).map((paragraph) => paragraph.markdown));
-      return recompute({ ...state, pages, stage: 3 }, { ...distill(pages, state.paragraphs, dictionary), emptyFieldText: action.emptyFieldText });
+      return recompute({ ...state, pages }, { ...distill(pages, state.paragraphs, dictionary), emptyFieldText: action.emptyFieldText });
     }
     case "select-connected": {
       if (!state.distilled) return state;
       const isolated = new Set(state.distillationCheck?.isolatedPageIds ?? []);
       if (!isolated.size) return state;
       const paragraphs = state.paragraphs.map((paragraph) => isolated.has(paragraph.pageId) ? { ...paragraph, keep: false, confirmed: true } : paragraph);
-      const next = { ...state, paragraphs, removedIsolatedCount: isolated.size, unconfirmed: hasUnconfirmedParagraphs(paragraphs), pruningPassed: passesPruning(paragraphs) };
-      if (!paragraphs.some((paragraph) => paragraph.keep)) return { ...clearWork(next), pages: state.pages.map((page) => isolated.has(page.id) ? { ...page, keep: false } : page), stage: 2 };
+      const next = { ...state, paragraphs, removedIsolatedCount: state.removedIsolatedCount + isolated.size, pruningPassed: passesPruning(paragraphs) };
+      if (!paragraphs.some((paragraph) => paragraph.keep)) return { ...clearWork(next), pages: state.pages.map((page) => isolated.has(page.id) ? { ...page, keep: false } : page) };
       return factoryReducer(next, { type: "compile", emptyFieldText: state.distilled.emptyFieldText });
     }
     case "distill-field":
       return state.distilled ? recompute(state, { ...state.distilled, fields: { ...state.distilled.fields, [action.field]: action.entries } }) : state;
+    case "distill-all":
+      return state.distilled ? recompute(state, { ...state.distilled, fields: action.fields, errorSignatures: action.signatures }) : state;
+    case "edit-field": return { ...state, edits: { ...state.edits, fields: { ...state.edits.fields, [action.field]: { text: action.text, sourceId: action.sourceId } } } };
+    case "edit-signatures": return { ...state, edits: { ...state.edits, signatures: action.text } };
     case "signatures": return state.distilled ? recompute(state, { ...state.distilled, errorSignatures: action.values }) : state;
     case "evaluation-input": {
       const next = { ...state, evaluation: { ...state.evaluation, problem: action.problem, testNames: action.testNames, testCode: action.testCode, keywords: action.keywords } };
       return next.distilled ? recompute(next, next.distilled) : next;
     }
+    case "preview": return { ...state, preview: action.preview };
+    case "identity": return { ...state, title: action.title, domain: action.domain };
     case "confirm-scrub": {
       if (!state.scrub || state.scrub.result.remaining !== 0) return state;
       try {
@@ -191,12 +186,10 @@ function reduce(state: FactoryState, action: FactoryAction): FactoryState {
         return { ...state, scrub: { ...state.scrub, confirmed: true } };
       } catch { return state; }
     }
-    case "scrub": return { ...state, stage: 3 };
-    case "field": return { ...state, [action.field]: action.value, draft: null, stage: 3, scrub: state.scrub && { ...state.scrub, confirmed: false } };
     case "draft": {
       if (!state.pruningPassed || !state.distillationCheck?.passed || !state.scrub?.confirmed || state.scrub.result.remaining !== 0 || !state.evaluation.problem.trim() || !state.evaluation.static?.passed || state.evaluation.keywords.length < 2 || state.evaluation.keywords.length > 3 || !state.evaluation.keyword?.passed) return state;
-      return { ...state, draft: action.draft, stage: 4 };
+      return { ...state, draft: action.draft };
     }
-    case "reset": return { ...initialFactoryState, title: state.title, signature: state.signature, domain: state.domain };
+    case "reset": return initialFactoryState;
   }
 }

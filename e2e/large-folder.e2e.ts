@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, open, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-test("imports a large folder without reading excluded files and keeps long lists usable", async ({ page }, testInfo) => {
+test("imports a large folder without reading excluded files and reaches a publishable review screen without bulk controls", async ({ page }, testInfo) => {
   const directory = await mkdtemp(join(tmpdir(), "gbrainx-folder-e2e-"));
   try {
     const content = join(directory, "content");
@@ -53,36 +53,11 @@ test("imports a large folder without reading excluded files and keeps long lists
     expect(reads).toHaveLength(107);
     expect(reads.every((name) => /^note-\d{3}\.md$/.test(name))).toBe(true);
 
-    async function checkScrollable(label: string) {
-      const region = page.getByRole("region", { name: label });
-      await expect(region).toHaveAttribute("tabindex", "0");
-      const dimensions = await region.evaluate((element) => ({ height: element.clientHeight, scrollHeight: element.scrollHeight }));
-      expect(dimensions.scrollHeight).toBeGreaterThan(dimensions.height);
-      await region.focus();
-      await region.press("End");
-      await expect.poll(() => region.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-    }
-
-    await checkScrollable("分類結果");
-    await page.getByRole("button", { name: "分類する" }).click();
-    await checkScrollable("段落の判定");
-    const pending = page.getByTestId("paragraph-review-pending");
-    await expect(pending).toHaveCount(0);
-    await page.getByRole("button", { name: "コンパイル＆検証" }).click();
-    await expect(page.getByTestId("gate-prune")).toHaveAttribute("data-status", "passed");
-    await expect(page.getByTestId("gate-distill")).toHaveAttribute("data-status", "passed");
-    await page.getByLabel("検索語（改行区切り）").fill("repeat request\nrequest failure\nretry behavior");
-    await page.getByTestId("evaluation-problem").fill("An example check fails on retry.");
-    await page.getByLabel("テスト名（改行区切り）").fill("prevents duplicate work");
-    await page.getByTestId("evaluation-keywords").fill("request key, client retries");
-    await expect(page.getByTestId("evaluation-stage-0")).toHaveAttribute("data-status", "passed");
-    await expect(page.getByTestId("evaluation-stage-1")).toHaveAttribute("data-status", "passed");
-    await page.getByLabel("パック名").fill("Synthetic request guide");
-    await expect(page.getByTestId("gate-scrub")).toContainText(/出品物の伏せ字\s+\d+\s+件/);
-    await page.getByRole("button", { name: "確認した" }).click();
-    await expect(page.getByTestId("gate-scrub")).toHaveAttribute("data-status", "passed");
-    await page.getByRole("button", { name: "パックを作る" }).click();
-    await page.getByRole("button", { name: "出品する" }).click();
+    // The 107 pages are chips; the list is capped and the rest is a count, so the screen stays short.
+    await expect(page.getByTestId("review-screen")).toBeVisible();
+    await expect(page.locator('[data-testid="review-screen"][data-phase="ready"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "確認して出品する" })).toBeEnabled();
+    await page.getByRole("button", { name: "確認して出品する" }).click();
     await expect(page.getByRole("status").filter({ hasText: "出品" })).toContainText("出品");
     const widths = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth }));
     expect(widths.scrollWidth).toBeLessThanOrEqual(widths.width);

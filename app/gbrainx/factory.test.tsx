@@ -1,136 +1,106 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { previewPackRedactions } from "../../packages/core/src/index";
-import { createFactoryPack } from "./factory-state";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Pack } from "../../packages/core/src/index";
 import { FactoryScreen, useFactory } from "./factory";
+import type { Lang } from "./i18n";
 
-vi.mock("./factory-state", async (importOriginal) => ({
-  ...await importOriginal<typeof import("./factory-state")>(),
-  createFactoryPack: vi.fn(),
-}));
-vi.mock("../../packages/core/src/index", async (importOriginal) => ({
-  ...await importOriginal<typeof import("../../packages/core/src/index")>(),
-  previewPackRedactions: vi.fn(),
-}));
+let root: Root | undefined;
+let container: HTMLElement;
+beforeEach(() => { vi.useFakeTimers(); (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; });
+afterEach(async () => { await act(async () => root?.unmount()); root = undefined; document.body.innerHTML = ""; vi.useRealTimers(); });
 
-afterEach(() => { document.body.innerHTML = ""; vi.resetAllMocks(); });
-
-describe("pack creation errors", () => {
-  for (const [lang, error, expected] of [
-    ["ja", "Static evaluation failed", "静的検査に合格しませんでした。出典と評価入力を確認してください。"],
-    ["en", "Static evaluation failed", "Static evaluation failed. Check the sources and evaluation inputs."],
-    ["ja", "Static evaluation input is required", "静的検査の入力が必要です。テスト名またはテストコードを入力してください。"],
-    ["en", "Static evaluation input is required", "Static evaluation inputs are required. Enter a test name or test code."],
-  ] as const) {
-    it(`shows ${error} in ${lang}`, async () => {
-      (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-      vi.mocked(createFactoryPack).mockImplementation(() => { throw new Error(error); });
-      const setMessage = vi.fn();
-      function Harness() {
-        const factory = useFactory(setMessage, lang);
-        return <><button onClick={factory.makePack}>Create</button><p role="alert">{factory.packError}</p></>;
-      }
-      const container = document.createElement("div");
-      document.body.appendChild(container);
-      const root = createRoot(container);
-      await act(async () => root.render(<Harness />));
-      await act(async () => container.querySelector("button")!.click());
-      expect(container.querySelector('[role="alert"]')?.textContent).toBe(expected);
-      expect(setMessage).toHaveBeenCalledWith("");
-      await act(async () => root.unmount());
-    });
-  }
-
-  it("preserves an unrelated error", async () => {
-    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-    vi.mocked(createFactoryPack).mockImplementation(() => { throw new Error("unexpected failure"); });
-    const setMessage = vi.fn();
-    function Harness() { const factory = useFactory(setMessage); return <button onClick={factory.makePack}>Create</button>; }
-    const container = document.createElement("div");
-    document.body.appendChild(container);
-    const root = createRoot(container);
-    await act(async () => root.render(<Harness />));
-    await act(async () => container.querySelector("button")!.click());
-    expect(setMessage).toHaveBeenCalledWith("unexpected failure");
-    await act(async () => root.unmount());
-  });
-});
-
-it("shows low-confidence candidates with sources and lets the author select one", async () => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  const dispatch = vi.fn();
+type Published = { draft: Pack; pages: unknown[] };
+async function mount(lang: Lang, published: Published[] = []) {
+  let factory!: ReturnType<typeof useFactory>;
   function Harness() {
-    const factory = useFactory(vi.fn());
-    return <FactoryScreen factory={{ ...factory, dispatch, state: { ...factory.state, distilled: {
-      fields: { symptom: [], cause: [], fix: [], avoid: [], verify: [] },
-      errorSignatures: [], sourceIds: ["notes#1", "notes#2"], nodes: [],
-      fallbackCandidates: [{ text: "A retry can charge twice", sourceId: "notes#2", confidence: 0.5 }],
-    } } }} ready={false} publish={() => {}} />;
+    factory = useFactory(vi.fn(), lang);
+    return <FactoryScreen factory={factory} ready publish={(draft, pages) => published.push({ draft, pages })} />;
   }
-  const container = document.createElement("div");
+  container = document.createElement("div");
   document.body.appendChild(container);
-  const root = createRoot(container);
-  await act(async () => root.render(<Harness />));
-  const candidates = container.querySelector('[data-testid="distill-fallback-candidates"]')!;
-  expect(candidates.textContent).toContain("A retry can charge twice");
-  expect(candidates.textContent).toContain("notes#2");
-  expect(candidates.textContent).toContain("0.5");
-  expect(container.querySelector<HTMLTextAreaElement>('[data-testid="distill-symptom"]')?.value).toBe("");
-  await act(async () => candidates.querySelector("button")!.click());
-  expect(dispatch).toHaveBeenCalledWith({ type: "distill-field", field: "symptom", entries: [{ text: "A retry can charge twice", sourceId: "notes#2" }] });
-  await act(async () => root.unmount());
-});
+  root = createRoot(container);
+  await act(async () => root!.render(<Harness />));
+  return { factory: () => factory };
+}
+const button = (label: string) => Array.from(container.querySelectorAll("button")).find((element) => element.textContent?.includes(label))!;
+const runSeconds = (seconds: number) => act(async () => { await vi.advanceTimersByTimeAsync(seconds * 1000); });
 
-it.each([ ["ja", "要約", "ページ", "既存か生成か判別できません"], ["en", "Summary", "Page", "Cannot determine whether existing or generated"] ] as const)("shows pack redactions in %s", async (lang, summary, page, ambiguous) => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  vi.mocked(previewPackRedactions).mockReturnValue([
-    { location: "summary", symbol: "[REDACTED_EMAIL]", kind: "EMAIL", origin: "generated" },
-    { location: { pageId: "notes" }, symbol: "[REDACTED_NAME_1]", kind: "NAME", origin: "ambiguous" },
-  ]);
-  function Harness() {
-    const factory = useFactory(vi.fn(), lang);
-    return <FactoryScreen factory={{ ...factory, state: { ...factory.state, stage: 3, distilled: {
-      fields: { symptom: [], cause: [], fix: [], avoid: [], verify: [] }, errorSignatures: [], sourceIds: [], nodes: [],
-    }, scrub: { dictionary: { terms: [], shared: [] }, result: { markdown: "", scrubbed: [], changes: [], remaining: 0 }, before: "", confirmed: false, adversarialReview: "not-applicable" } } }} ready={false} publish={() => {}} />;
-  }
-  const container = document.createElement("div");
-  document.body.appendChild(container);
-  const root = createRoot(container);
-  await act(async () => root.render(<Harness />));
-  const gate = container.querySelector('[data-testid="gate-scrub"]')!;
-  expect(gate.textContent).toContain(summary);
-  expect(gate.textContent).toContain(`${page} notes`);
-  expect(gate.textContent).toContain("[REDACTED_EMAIL]");
-  expect(gate.textContent).toContain("EMAIL");
-  expect(gate.textContent).toContain("[REDACTED_NAME_1]");
-  expect(gate.textContent).toContain(ambiguous);
-  await act(async () => root.unmount());
-});
-
-describe("file picker", () => {
-  it("hides native inputs with a visually-hidden class and labels them with buttons", async () => {
-    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-    function Harness() {
-      const factory = useFactory(vi.fn(), "en");
-      return <FactoryScreen factory={factory} ready={false} publish={vi.fn()} />;
-    }
-    const container = document.createElement("div");
-    document.body.appendChild(container);
-    await act(async () => createRoot(container).render(<Harness />));
-    const inputs = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="file"]'));
+describe("step 1", () => {
+  it("is one drop area with the two pickers and the sample, and nothing else in the memory panel", async () => {
+    await mount("en");
+    const box = container.querySelector('[data-testid="upload-box"]')!;
+    const inputs = Array.from(box.querySelectorAll<HTMLInputElement>('input[type="file"]'));
     expect(inputs).toHaveLength(2);
     for (const input of inputs) {
       expect(input.className).toContain("app-vh");
-      expect(input.hidden).toBe(false);
       expect(input.closest("label.app-pick")).not.toBeNull();
     }
-    expect(inputs[0]!.hasAttribute("webkitdirectory")).toBe(true);
-    expect(inputs[1]!.hasAttribute("webkitdirectory")).toBe(false);
-    expect(inputs[0]!.closest("label")!.textContent).toBe("Choose a folder");
-    expect(inputs[1]!.closest("label")!.textContent).toBe("Choose Markdown files");
-    expect(container.textContent).toContain("Drop a folder or Markdown files here");
-    expect(container.textContent).toContain("Try with the sample GBrain");
+    expect(inputs[0].hasAttribute("webkitdirectory")).toBe(true);
+    expect(inputs[1].hasAttribute("webkitdirectory")).toBe(false);
+    expect(inputs[0].closest("label")!.textContent).toBe("Choose a folder");
+    expect(inputs[1].closest("label")!.textContent).toBe("Choose Markdown files");
+    expect(box.textContent).toContain("Try with the sample GBrain");
+    expect(box.closest("section")!.querySelectorAll("button, input, label")).toHaveLength(box.querySelectorAll("button, input, label").length);
+    expect(container.querySelector('[data-testid="review-screen"]')).toBeNull();
+    const center = Array.from(container.querySelectorAll("button")).find((element) => element.textContent?.includes("Load your GBrain to start"))!;
+    expect(center.disabled).toBe(true);
   });
+
+  it("shows a visible message and stays on step 1 when no Markdown is found", async () => {
+    const { factory } = await mount("en");
+    await act(async () => { await factory().loadSelected([new File(["x"], "photo.png")]); });
+    expect(container.querySelector('[data-testid="load-error"]')?.textContent).toBe("No Markdown files found.");
+    expect(container.querySelector('[data-testid="upload-box"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="review-screen"]')).toBeNull();
+  });
+});
+
+describe.each([["en", "Confirm and publish", "Verified"], ["ja", "確認して出品する", "検証済み"]] as const)("sample run in %s", (lang, confirm, done) => {
+  it("runs the four gates by itself, then publishes a secret-free pack on one click", async () => {
+    const published: Published[] = [];
+    await mount(lang, published);
+    await act(async () => button(lang === "en" ? "Try with the sample GBrain" : "サンプルの GBrain で試す").click());
+    const screen = () => container.querySelector('[data-testid="review-screen"]')!;
+    expect(screen().getAttribute("data-phase")).toBe("running");
+    expect(Array.from(container.querySelectorAll("[data-gate]")).map((gate) => gate.getAttribute("data-status"))[0]).toBe("running");
+    await runSeconds(2.5);
+    expect(screen().getAttribute("data-phase")).toBe("running");
+    await runSeconds(2.5);
+    expect(screen().getAttribute("data-phase")).toBe("ready");
+    expect(Array.from(container.querySelectorAll("[data-gate]")).map((gate) => gate.getAttribute("data-status"))).toEqual(["passed", "passed", "passed", "passed"]);
+    expect(container.textContent).toContain(done);
+    // No manual pipeline buttons remain.
+    const labels = Array.from(container.querySelectorAll("button")).map((element) => element.textContent);
+    for (const gone of ["Classify", "Keep all remaining", "Compile & verify", "Create pack", "分類する", "パックを作る"]) expect(labels.some((label) => label?.includes(gone))).toBe(false);
+    const publish = button(confirm);
+    expect(publish.disabled).toBe(false);
+    await act(async () => publish.click());
+    expect(published).toHaveLength(1);
+    const text = JSON.stringify(published[0].draft);
+    for (const secret of ["sk_live_EXAMPLE0", "internal.corp.local", "reader@example.test"]) expect(text).not.toContain(secret);
+  });
+});
+
+it("re-runs gates 2 to 4 when a paragraph is toggled and keeps what the author typed", async () => {
+  await mount("en");
+  await act(async () => button("Try with the sample GBrain").click());
+  await runSeconds(6);
+  const symptom = () => container.querySelector<HTMLTextAreaElement>('[data-testid="distill-symptom"]')!;
+  const type = async (value: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(symptom(), value);
+    symptom().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await type("A retry charges the customer twice.");
+  await runSeconds(1);
+  expect(symptom().value).toBe("A retry charges the customer twice.");
+  const card = container.querySelector('[data-testid="paragraph-oncall-rotation#1"]')!;
+  await act(async () => Array.from(card.querySelectorAll("button")).find((element) => element.textContent === "Keep")!.click());
+  expect(container.querySelector('[data-testid="review-screen"]')!.getAttribute("data-phase")).toBe("running");
+  await runSeconds(2);
+  expect(container.querySelector('[data-testid="review-screen"]')!.getAttribute("data-phase")).toBe("ready");
+  expect(symptom().value).toBe("A retry charges the customer twice.");
+  expect(Array.from(card.querySelectorAll("button")).find((element) => element.textContent === "Keep")!.getAttribute("aria-pressed")).toBe("true");
+  expect(button("Confirm and publish").disabled).toBe(false);
 });
