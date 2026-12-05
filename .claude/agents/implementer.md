@@ -14,7 +14,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 
 - 割り当てられたパスの外を編集する。
 - `scenarios/` を読む、一覧する、検索する。シナリオの入力だけに合わせた分岐を書く。
-- push、デプロイ、`factory/run.sh` や `publish/push.sh` の実行、`gh` の呼び出し。
+- push（`jj git push`、`git push`、`factory/ship.sh`）、デプロイ、`factory/run.sh` や `publish/push.sh` の実行、`gh` の呼び出し。push は lead が `ship.sh` で行う。
 - `factory/state.json`、`factory/DECISIONS.md` の `Decided`、`spec/SPEC.md` の編集。
 - 質問して待つ。迷ったら安全な方を選び、`assumptions` に書く。
 
@@ -23,7 +23,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 1. workspace の中で、編集してよいパスだけを変える。
 2. `npm --prefix <workspace>/app test` を実行し、通るまで直す。3 回直しても通らなければ止める。
 3. `bash factory/adopt.sh <workspace>/app <id>` を 1 回だけ実行し、出力の JSON をそのまま `adopt` に入れる。
-4. `jj commit -m "<id>: <要約>" <変更したパス>` で、変更したパスだけをコミットする。
+4. 自分の workspace で `jj commit -m "<id>: <要約>" <変更したパス>` を実行し、変更したパスだけをコミットする。コミットまでが仕事で、push はしない。
 
 ## 返すもの
 

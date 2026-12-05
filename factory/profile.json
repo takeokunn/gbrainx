@@ -46,6 +46,7 @@
   },
   "deploy": {
     "doc": "app/DEPLOY.md",
-    "command": "cd app && CLOUDFLARE_ENV=dev npm run build && CLOUDFLARE_ENV=dev npm run deploy"
+    "command": "cd app && CLOUDFLARE_ENV=dev npm run build && CLOUDFLARE_ENV=dev npm run deploy",
+    "dev_url": "unset"
   }
 }

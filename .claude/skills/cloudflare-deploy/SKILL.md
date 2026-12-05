@@ -1,6 +1,6 @@
 ---
 name: cloudflare-deploy
-description: Cloudflare Workers で動くアプリの形、使う製品とその理由、無料枠の上限、wrangler の使い方、preview、当日の落とし穴、操作者が事前に手作業ですること。app/ を実装する agent、デプロイを申請する lead、/publish が読む
+description: Cloudflare Workers で動くアプリの形、使う製品とその理由、無料枠の上限、wrangler の使い方、preview、当日の落とし穴、操作者が事前に手作業ですること。app/ を実装する agent、ship とデプロイを担う lead、/publish が読む
 ---
 
 # cloudflare-deploy
@@ -13,7 +13,7 @@ description: Cloudflare Workers で動くアプリの形、使う製品とその
 
 - `app/` は React Router のアプリで、Cloudflare Workers で動く。設定は `app/wrangler.json` にあり、環境 `dev` は Worker `c0mpiled15-dev`、環境 `submission` は Worker `c0mpiled15-submission` にデプロイする [確認済: `app/DEPLOY.md`]。
 - 環境はビルドのときの `CLOUDFLARE_ENV` で決まる。環境を変えたら必ずビルドし直す [確認済: `app/DEPLOY.md`]。
-- `npm --prefix app run typecheck` と `CLOUDFLARE_ENV=dev npm --prefix app run build` が通る状態を保つ。GitHub Actions のデプロイも `npm ci` のあとに同じ 2 つを実行するので [確認済: `.github/workflows/deploy.yml`]、通らない変更は `factory-core` の正しさゲート 7 で落とす。ローカル起動は `npm --prefix app run dev` [確認済: `app/package.json`]。
+- `npm --prefix app run typecheck` と `CLOUDFLARE_ENV=dev npm --prefix app run build` が通る状態を保つ。GitHub Actions のデプロイも `npm ci` のあとに同じ 2 つを実行するので [確認済: `.github/workflows/deploy.yml`]、通らない変更は `factory-core` の正しさゲート 2 で落とす。ローカル起動は `npm --prefix app run dev` [確認済: `app/package.json`]。
 - `app/package.json` に `test` のスクリプトはまだない [確認済]。`factory/verify.sh` は `npm test` が失敗すると単体テストの失敗として数えるので、工場の最初の周で builder が足す。
 - `compatibility_date` は 2025-10-08 で、`nodejs_compat` を指定している [確認済: `app/wrangler.json`]。指定を外さない。
 - 1 回の要求の CPU 時間は無料枠で 10 ms まで。重い計算（大きな PDF の解析、全件の走査）は要求の中でしない。
@@ -50,10 +50,11 @@ description: Cloudflare Workers で動くアプリの形、使う製品とその
 
 | コマンド | 用途 | 承認 |
 | --- | --- | --- |
-| `npx wrangler whoami` | ログインの状態を見る | 要らない |
-| `npx wrangler deploy` | 本番に出す。`--dry-run` で中身だけ確かめる | G5 |
-| `npx wrangler versions upload --preview-alias <alias>` | 本番に出さずに版を作り、preview の URL を得る | G5（URL は誰でも開ける） |
-| `npx wrangler d1 migrations apply <DB> --local` または `--remote` | D1 の移行。`--local` か `--remote` を必ず書く | `--remote` は G5 |
+| `npx wrangler whoami`、`npx wrangler deployments list`、`npx wrangler versions list` | ログインの状態、デプロイと版の一覧を見る | 要らない（`settings.json` の `allow`） |
+| `npx wrangler deploy` | 本番に出す。`--dry-run` で中身だけ確かめる。通常のデプロイは `ship.sh` で `main` に push し、GitHub Actions に任せる | `ask`（`settings.json`） |
+| `npx wrangler versions upload --preview-alias <alias>` | 本番に出さずに版を作り、preview の URL を得る | `ask`（URL は誰でも開ける） |
+| `npx wrangler d1 migrations apply <DB> --local` または `--remote` | D1 の移行。`--local` か `--remote` を必ず書く | `--remote` は `ask` |
+| `bash factory/rollback.sh <dev\|submission>` | 中で `wrangler rollback [<VERSION_ID>] --name <worker> --message <msg>` を実行し、直前の版に戻す。`--message` を付けると対話の確認が出ない。`VERSION_ID` を省くと、最新の 1 つ前にアップロードした版に戻る。すぐ反映される [確認済: https://developers.cloudflare.com/workers/wrangler/commands/workers/ , 2026-12-05] | `dev` は要らない。`submission` は `ask` で、人が確かめる |
 | `npx wrangler login`、`npx wrangler secret …` | ログインと秘密の値 | agent は使わない（`settings.json` で拒否）。人が行う |
 
 - 認証の優先順は環境変数 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_API_KEY` と `CLOUDFLARE_EMAIL` の組、`wrangler login` の OAuth の順。環境変数があると OAuth のログインより優先される。

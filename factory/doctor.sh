@@ -10,7 +10,8 @@ ng() {
 }
 warn() { echo "warn $*"; }
 
-for c in claude jq node npm jj; do
+# gitleaks is required because factory/ship.sh refuses to push without a secret scan.
+for c in claude jq node npm jj gitleaks; do
   if command -v "$c" >/dev/null 2>&1; then ok "$c found"; else ng "$c not found"; fi
 done
 
@@ -37,6 +38,7 @@ if [ "$count" -lt 10 ]; then warn "fewer than 10 hidden scenarios ($count)"; fi
 
 if [ -f "$root/app/DEPLOY.md" ]; then ok "app/DEPLOY.md exists"; else warn "app/DEPLOY.md not written yet (the app session owns it)"; fi
 if [ "$(jq -r '.deploy.command' "$root/factory/profile.json" 2>/dev/null)" = unset ]; then warn "deploy.command in factory/profile.json is unset"; fi
+if [ "$(jq -r '.deploy.dev_url' "$root/factory/profile.json" 2>/dev/null)" = unset ]; then warn "deploy.dev_url in factory/profile.json is unset; ship.sh cannot smoke-test"; fi
 if [ -f "$root/publish/config.json" ]; then
   if jq empty "$root/publish/config.json" 2>/dev/null; then ok "publish/config.json parses"; else ng "publish/config.json does not parse"; fi
   if [ ! -f "$root/publish/denylist.local" ]; then warn "publish/denylist.local missing; publish/scan.sh will fail until it exists"; fi

@@ -43,17 +43,28 @@
       "Bash(jj squash --from *)",
       "Bash(jj describe *)",
       "Bash(npx wrangler dev*)",
-      "Bash(npx wrangler whoami*)"
+      "Bash(npx wrangler whoami*)",
+      "Bash(bash factory/ship.sh)",
+      "Bash(bash factory/ship.sh *)",
+      "Bash(bash factory/run.sh)",
+      "Bash(bash factory/run.sh *)",
+      "Bash(bash factory/rollback.sh dev*)",
+      "Bash(gh run list *)",
+      "Bash(gh run view *)",
+      "Bash(gh run watch *)",
+      "Bash(npx wrangler deployments list*)",
+      "Bash(npx wrangler versions list*)",
+      "Bash(jj git fetch *)",
+      "Bash(jj rebase *)"
     ],
     "ask": [
-      "Bash(jj git push *)",
-      "Bash(git push *)",
       "Bash(gh repo edit *)",
       "Bash(npx wrangler deploy*)",
       "Bash(npx wrangler versions upload*)",
       "Bash(npx wrangler versions deploy*)",
       "Bash(npx wrangler d1 * --remote*)",
-      "Bash(gh workflow *)"
+      "Bash(gh workflow *)",
+      "Bash(bash factory/rollback.sh submission*)"
     ],
     "deny": [
       "Read(./scenarios/**)",
@@ -61,18 +72,17 @@
       "Write(./scenarios/**)",
       "Read(./.env)",
       "Read(./.env.*)",
-      "Bash(jj git push *--force*)",
-      "Bash(git push *--force*)",
       "Bash(gh repo delete *)",
       "Bash(gh pr merge *)",
       "Bash(rm -rf *)",
-      "Bash(bash factory/run.sh*)",
       "Bash(bash publish/push.sh*)",
       "Bash(npx wrangler login*)",
       "Bash(npx wrangler logout*)",
       "Bash(gh secret set*)",
       "Bash(gh secret delete*)",
-      "Bash(npx wrangler secret*)"
+      "Bash(npx wrangler secret*)",
+      "Bash(jj git push*)",
+      "Bash(git push*)"
     ]
   },
   "hooks": {

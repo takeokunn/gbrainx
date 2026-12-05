@@ -23,12 +23,10 @@ spec/SPEC.md -> human approval -> plan -> build -> hidden scenarios -> review ->
 
 | Gate | Decided by a human | Enforced by |
 | --- | --- | --- |
-| G1 Requirement | Who the user is and which problem we solve | `spec/SPEC.md` header |
-| G2 Spec change | Whether a spec diff goes into the factory | `factory/run.sh` waits for `y` |
-| G3 Acceptance | What the hidden scenarios check | `.claude/settings.json` deny rules and `guard.sh` |
-| G4 Demo freeze | What the video shows; no new features after the freeze | `guard.sh` blocks edits under `app/` after the freeze time |
-| G5 Release | Deploys and pushes | Claude Code permission prompts, or a second `y` in `factory/run.sh` |
-| G6 Publish | This public snapshot and the submitted URLs | A human runs the publish step after a secret scan |
+| G1 Idea | Who the user is and which problem we solve | `spec/SPEC.md` header and `product` in `factory/profile.json` |
+| G2 Publish | This public snapshot and the submitted URLs | A human runs `bash publish/push.sh` after a secret scan |
+
+Everything else is automatic: `factory/ship.sh` scans the diff with gitleaks and builds before every push, GitHub Actions builds again before it deploys, `factory/rollback.sh` restores the previous Worker version, and `guard.sh` freezes `app/` at 18:30.
 
 ## Numbers
 

@@ -19,7 +19,7 @@ argument-hint: "[候補の題材や制約。省略可]"
    | J1〜J5 の弱い点 | `hackathon-brief` の評価の観点で最も弱いもの |
 
 3. 推奨を 1 つ選び、理由を 2 文で書く。
-4. `factory/DECISIONS.md` の `Pending` に G1 の行を足す。選択肢は候補、既定値は推奨、期限は 12:30。
-5. 止まる。`spec/SPEC.md` と `factory/profile.json` は人が書く。
+4. `factory/DECISIONS.md` の `Pending` に G1 の行を足す。選択肢は候補、既定値は推奨、期限は書かない（G1 は既定値で進めない）。
+5. 止まる。`spec/SPEC.md` の先頭と `factory/profile.json` の `product` は人が書く（G1）。
 
 報告は表と、`doctor.sh` の FAIL と warn の行だけにする。

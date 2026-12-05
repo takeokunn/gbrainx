@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gate G6: a human publishes the scanned snapshot to the public submission repo. Agents cannot run
+# Gate G2: a human publishes the scanned snapshot to the public submission repo. Agents cannot run
 # this script (.claude/hooks/guard.sh). Each run adds one snapshot commit on top of the public main,
 # so private history, research notes and drafts never reach the public repo.
 # Usage: bash publish/push.sh

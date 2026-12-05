@@ -59,7 +59,7 @@ fi
 
 dangling="$(grep -rnIE 'docs/|hackathon-brief|demo-and-submit|publish-submission|judge\.md|(^|[ `(])/(kickoff|pitch|retro|publish)([^a-z/]|$)' "$tree" --exclude=README.md | cut -d: -f1,2 | sed "s|^$tree/||")"
 if [ -n "$dangling" ]; then
-  warn "references to files that stay private (a human decides at G6):"
+  warn "references to files that stay private (a human decides at G2):"
   while IFS= read -r l; do echo "     $l"; done <<<"$dangling"
 fi
 

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Minimal software factory loop: spec -> human approval -> plan -> build -> verify (hidden scenarios) -> review -> deploy.
-# A human runs it in a terminal; agents are blocked from starting it (.claude/hooks/guard.sh, gate G2).
+# Factory loop without human stops: spec -> plan -> build -> verify (hidden scenarios) -> ship.
 # Each stage is a headless Claude Code run; every stage appends one JSON line to factory/log.jsonl
 # so the demo can show the factory working without anyone typing.
 set -euo pipefail
@@ -28,26 +27,7 @@ agent() { # mode prompt
     --max-budget-usd "$BUDGET_USD" --output-format json) | jq -r '.result'
 }
 
-# The only human decision in the loop: approve the spec change before any code is generated.
-# APPROVE=0 skips the prompt for unattended rehearsal runs.
-approve_spec() {
-  if [ -d "$ROOT/.jj" ]; then
-    (cd "$ROOT" && jj diff --no-pager --git spec/SPEC.md)
-  else
-    cat "$SPEC"
-  fi
-  read -r -p "Approve this spec for the factory run? [y/N] " answer
-  [ "$answer" = y ]
-}
-
 log spec start "$(head -c 400 "$SPEC")"
-if [ "${APPROVE:-1}" = 1 ]; then
-  if ! approve_spec; then
-    log spec rejected "human did not approve the spec"
-    exit 1
-  fi
-  log spec approved "human approved the spec"
-fi
 plan="$(agent plan "Read this spec and write a short implementation plan with a test list. Spec:
 $(cat "$SPEC")")"
 printf '%s\n' "$plan" >"$ROOT/factory/PLAN.md"
@@ -76,27 +56,10 @@ $feedback}" >/dev/null
   fi
 done
 
-review="$(agent plan "Review app/ for security issues and spec violations. List findings by severity; say NONE if there are none.")"
-log review ok "$review"
-
-# Gate G5: the second human y. The command comes from app/DEPLOY.md via factory/profile.json; once
-# production deploys come from the public submission repo, the private repo stops deploying.
-deploy_cmd="$(jq -r '.deploy.command' "$ROOT/factory/profile.json")"
-source_repo="$(jq -r '.submission.deploy_source // "unset"' "$ROOT/publish/config.json" 2>/dev/null || echo unset)"
-if [ "$source_repo" = public ]; then
-  log deploy skipped "production deploys come from the public submission repo"
-elif [ "$deploy_cmd" = unset ]; then
-  log deploy skipped "deploy.command in factory/profile.json is unset (see app/DEPLOY.md)"
+# Ship only what passed: commit app/ and spec/, then the same checks and push as a human ship.
+if out="$(cd "$ROOT" && bash factory/ship.sh -m "feat: factory run $(date +%H%M)" app spec 2>&1)"; then
+  log deploy ok "$(printf '%s\n' "$out" | tail -n 3)"
 else
-  read -r -p "Deploy with '$deploy_cmd'? [y/N] " answer
-  if [ "$answer" = y ]; then
-    if out="$(cd "$ROOT" && bash -c "$deploy_cmd" 2>&1)"; then
-      log deploy ok "$(printf '%s\n' "$out" | tail -n 5)"
-    else
-      log deploy fail "$(printf '%s\n' "$out" | tail -n 5)"
-      exit 1
-    fi
-  else
-    log deploy rejected "human did not approve the deploy"
-  fi
+  log deploy fail "$(printf '%s\n' "$out" | tail -n 3)"
+  exit 1
 fi

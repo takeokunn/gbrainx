@@ -52,12 +52,12 @@
 
 手順は `.claude/skills/publish-submission/SKILL.md`。`/publish p1` のように段ごとに進める。
 
-- [ ] 18:45 P1: `bash publish/export.sh main` と `bash publish/scan.sh` が通ったら、端末で `bash publish/push.sh` を実行して `y` を入力する（G6）
+- [ ] 18:45 P1: `bash publish/export.sh main` と `bash publish/scan.sh` が通ったら、端末で `bash publish/push.sh` を実行して `y` を入力する（G2）
 - [ ] 18:50 P2: public repo に secret `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID` と変数 `CLOUDFLARE_ENV=submission` を登録する（操作者の手作業）
-- [ ] 19:00 P3: public repo の Actions で「Deploy Worker」を手動実行する（G5）
+- [ ] 19:00 P3: public repo の Actions で「Deploy Worker」を手動実行する（G2 の人の作業）
 - [ ] 19:05 P4: `bash publish/smoke.sh <URL>` が通り、ブラウザでデモの流れを 1 回通す
-- [ ] 19:10 P5: private repo の変数 `CLOUDFLARE_ENV` を削除し、`publish/config.json` の `deploy_source` を `public` にする（G5）
-- [ ] 19:15 P6: 提出する repo、アプリ、動画の URL を決め、`factory/DECISIONS.md` に G6 の行を書く
+- [ ] 19:10 P5: private repo の変数 `CLOUDFLARE_ENV` を削除し、`publish/config.json` の `deploy_source` を `public` にする（G2 の人の作業）
+- [ ] 19:15 P6: 提出する repo、アプリ、動画の URL を決め、`factory/DECISIONS.md` に G2 の行を書く
 - [ ] 20:00 までに P4 が通らなければ、private repo からデプロイした URL で提出する
 
 ## 19:30 提出

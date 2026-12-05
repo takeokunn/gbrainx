@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# One command from a local change to the dev URL. Works in the main checkout and in jj workspaces.
+#   1. commit the given paths (optional), rebase onto origin/main
+#   2. refuse the push if gitleaks finds a secret in the diff
+#   3. typecheck and build app/ when app/ changed
+#   4. push main; GitHub Actions builds again and deploys the dev Worker
+#   5. wait for that run and smoke-test the dev URL (SHIP_WAIT=0 skips)
+# Usage: bash factory/ship.sh                       ship @- (already committed)
+#        bash factory/ship.sh -m "<msg>" <paths>    commit the paths from @, then ship
+set -euo pipefail
+here="$(jj root)"
+cd "$here"
+event() { bash "$here/factory/event.sh" ship "$1" "$2" >/dev/null 2>&1 || true; }
+fail() { echo "ship: $1" >&2; event fail "$1"; exit 1; }
+
+if [ "${1:-}" = -m ]; then
+  [ $# -ge 3 ] || fail "usage: bash factory/ship.sh -m <msg> <paths>"
+  msg="$2"; shift 2
+  jj --quiet commit --no-pager -m "$msg" "$@"
+fi
+
+rebase_onto_main() {
+  jj --quiet git fetch --remote origin --branch main
+  jj --quiet rebase --no-pager -b @ -o main@origin
+  if [ -n "$(jj log --no-pager --no-graph -r 'conflicts() & (main@origin..@)' -T 'change_id.short() ++ "\n"')" ]; then
+    fail "rebase onto origin/main conflicts; another change touched the same lines. Rebuild this change on top of main."
+  fi
+}
+rebase_onto_main
+if [ -z "$(jj log --no-pager --no-graph -r 'main@origin..@-' -T 'commit_id')" ]; then
+  echo "ship: nothing to ship; @- is already on origin/main"
+  exit 0
+fi
+
+if ! command -v gitleaks >/dev/null; then fail "gitleaks is not installed; refusing to push unscanned changes"; fi
+if ! jj diff --no-pager --git --from main@origin --to @- | gitleaks stdin --no-banner --redact >/dev/null 2>&1; then
+  fail "gitleaks found a secret in the diff. Remove it from the commit (the value stays out of history only if it was never pushed)."
+fi
+
+if [ -n "$(jj diff --no-pager --name-only --from main@origin --to @- 'app')" ]; then
+  [ -d app/node_modules ] || (cd app && npm ci --no-audit --no-fund >/dev/null)
+  (cd app && npm run typecheck >/dev/null && CLOUDFLARE_ENV=dev npm run build >/dev/null) ||
+    fail "typecheck or build failed; nothing was pushed. Run them in app/ to see the error."
+  app_changed=1
+else
+  app_changed=0
+fi
+
+jj --quiet bookmark set main -r @- --allow-backwards
+if ! jj git push --remote origin -b main >/dev/null 2>&1; then
+  # Someone pushed in between: rebase once more and retry.
+  rebase_onto_main
+  jj --quiet bookmark set main -r @- --allow-backwards
+  jj git push --remote origin -b main >/dev/null 2>&1 || fail "push rejected twice; run ship.sh again"
+fi
+sha="$(jj log --no-pager --no-graph -r @- -T 'commit_id')"
+event ok "$sha"
+echo "ship: pushed $sha to main"
+
+if [ "$app_changed" = 0 ] || [ "${SHIP_WAIT:-1}" = 0 ]; then exit 0; fi
+repo="$(jq -r '.private_repo' publish/config.json)"
+run_id=""
+for _ in $(seq 1 30); do
+  run_id="$(gh run list -R "$repo" --workflow deploy.yml --commit "$sha" --json databaseId -q '.[0].databaseId' 2>/dev/null || true)"
+  [ -n "$run_id" ] && break
+  sleep 2
+done
+[ -n "$run_id" ] || fail "no Deploy Worker run appeared for $sha; check the Actions tab"
+gh run watch -R "$repo" "$run_id" --exit-status >/dev/null 2>&1 ||
+  fail "Deploy Worker run $run_id failed; the previous version is still live. See: gh run view -R $repo $run_id --log-failed"
+conclusion="$(gh run view -R "$repo" "$run_id" --json conclusion -q .conclusion)"
+[ "$conclusion" = success ] || fail "Deploy Worker run $run_id ended with '$conclusion' (skipped means the CLOUDFLARE_ENV variable is unset)"
+url="$(jq -r '.deploy.dev_url' factory/profile.json)"
+if [ "$url" = unset ]; then
+  echo "ship: deployed; set deploy.dev_url in factory/profile.json to enable the smoke test"
+  exit 0
+fi
+bash publish/smoke.sh "$url" || fail "smoke test failed on $url (reason above). If the app is broken, restore the previous version: bash factory/rollback.sh dev"
+event deployed "$sha"
+echo "ship: $url is serving $sha"

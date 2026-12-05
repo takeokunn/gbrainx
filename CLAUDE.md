@@ -6,6 +6,8 @@
 
 `spec/SPEC.md` を、`app/` にある検証済みで Cloudflare Workers にデプロイされたアプリに変える工場と、そのアプリ。完成は `scenarios/` の隠しシナリオで決める。シナリオは人が書き、agent は中身を見ない。
 
+品質より速度を優先する。基準はアイデアから公開 URL までの 1 周をどれだけ短く何度も回せるか。時刻ごとの進め方は `docs/11-day-schedule.md` にある。
+
 ## 置き場所
 
 | パス | 中身 |
@@ -15,39 +17,41 @@
 | `scenarios/` | 隠しシナリオ。人だけが書く |
 | `factory/` | スクリプト、時刻と状態（`profile.json`、`state.json`）、決定の記録（`DECISIONS.md`）、計画（`plan.md`） |
 | `publish/` | 提出時の清書の仕組み。公開しない |
-| `docs/` | イベントの調査資料。公開しない |
+| `docs/` | イベントの調査資料と当日の進め方。公開しない |
 | `.claude/` | 権限、hooks、コマンド、agent、skill |
 
 ## 誰が何を決めるか
 
-人が決めるのは G1〜G6 の 6 地点だけで、ほかはすべてあなたが決める。各ゲートの意味は `.claude/skills/factory-core/SKILL.md` の「人が決める地点」にある。承認の形は次のとおり。
+人が決めるのは 2 地点だけで、ほかはすべてあなたが決める。
 
-| ゲート | 承認の形 |
-| --- | --- |
-| G1 要件 | 人が `spec/SPEC.md` の先頭に書く |
-| G2 仕様の変更 | 人が端末で `bash factory/run.sh` を実行し `y` を入力する |
-| G3 受け入れ | 人がエディタで `scenarios/*.sh` を書く |
-| G4 デモの凍結 | `factory/DECISIONS.md` の G4 の行。18:30 以降は `app/` を変えない |
-| G5 デプロイと push | 確認ダイアログか、`run.sh` の 2 回目の `y` |
-| G6 清書と URL の確定 | 人が端末で `bash publish/push.sh` を実行し `y` を入力する |
+| ゲート | 時刻 | 承認の形 |
+| --- | --- | --- |
+| G1 アイデアの確定 | 12:30 | 人が `spec/SPEC.md` の先頭（利用者と課題）と `factory/profile.json` の `product` を書く |
+| G2 公開 | 18:45〜19:15 | 人が端末で `bash publish/push.sh` を実行し `y` を入力する。public repo からのデプロイと提出する URL の確定も人が行う（`publish-submission`） |
 
-`app/` の中の設計、コード、テスト、修正に承認は要らない。品質はシナリオの合格数で測る。
+仕様の変更、設計、コード、`main` への push、dev 環境へのデプロイに承認は要らない。品質はシナリオの合格数で測る。
+
+## 1 周の回し方
+
+- 変更は `bash factory/ship.sh -m "<msg>" <paths>` で `main` に直接 push する。PR は使わない。`ship.sh` は fetch と rebase、gitleaks、`app/` が変わったときの typecheck と build を通したものだけを push し、GitHub Actions が dev の Worker にデプロイするのを待って URL を確かめる。
+- `jj git push` と `git push` を直接使わない（`guard.sh` が止める）。
+- 隠しシナリオは push の後に並行で回す（`bash factory/adopt.sh <app-dir> <label>`）。合格数が減ったら、直す変更か `jj revert` を次の ship で出す。
+- dev の URL が壊れたら、まず `bash factory/rollback.sh dev` で直前のバージョンに戻し、それから直す。
+- 18:30 以降は `guard.sh` が `app/` の編集を止める（デモの凍結）。人が `FREEZE_OVERRIDE=1` で起動したセッションだけが、デモが動かない不具合を直せる。
 
 ## 迷ったとき
 
 - チャットで質問しない。`factory/DECISIONS.md` の `Pending` に、推奨の選択肢を既定値として 1 行書き、その既定値で続ける。選択肢には `A: …`、`B: …` と記号を付ける。
-- G2、G5、G6 の行は既定値で進めない。
-- 止まって待つのは G1〜G6 に着いたとき、hook に止められたとき、`factory/verify.sh` が 3 周続けて通らなかったときだけ。止まったことはすべて `factory/DECISIONS.md` の `Stops` に書く。
+- G1 と G2 の行は既定値で進めない。
+- 止まって待つのは、G1 か G2 に着いたとき、hook に止められたとき、同じ原因で `ship.sh` か `factory/verify.sh` が 3 回続けて失敗したときだけ。止まったことはすべて `factory/DECISIONS.md` の `Stops` に書く。
 - hook に止められたら、そこが境界。同じ操作を別の書き方で試さず、計画を変える。
 
 ## 作業の規則
 
 - セッションの最初に `bash factory/doctor.sh` を実行する。
-- 完了とは `bash factory/verify.sh app scenarios` が通ること。合格数を報告する。採否は `bash factory/adopt.sh <app-dir> <label>` の判定で決める。
 - `scenarios/` を読まない、一覧しない、検索しない、編集しない。触れてよいのは `factory/verify.sh` と `factory/adopt.sh` の実行だけ。
-- `FACTORY_ROLE=builder` のときは `app/` の下のファイルだけを編集する。
-- 並列の agent には別の jj workspace（`.work/<id>`）と重ならないパスを割り当てる。lead の 1 セッションが統合する。
-- 検証は別の agent（`.claude/agents/verifier.md`）が行う。verifier は diff を読み、何も編集しない。
+- `FACTORY_ROLE=builder` のときは `app/` の下のファイルだけを編集する。push、デプロイ、`gh` は使わない。
+- 並列の agent には別の jj workspace（`.work/<id>`）と重ならないパスを割り当てる。各 workspace から `ship.sh` で push する。
 - VCS の書き込みは jj で行い、コミットはパスを明示する。
 - 秘密の値はコード、設定、コミットに入れない。値は人が登録し、agent は名前だけを扱う。
 - Cloudflare と GitHub の認証、課金、repo の設定は人が行う（`cloudflare-deploy` の「操作者が事前に手作業ですること」）。
@@ -59,7 +63,7 @@
 | --- | --- |
 | `factory-core` | 常に最初に |
 | `factory-loop` | 主のループ（`/build`） |
-| `cloudflare-deploy` | `app/` の実装とデプロイ |
+| `cloudflare-deploy` | `app/` の実装、デプロイ、戻し |
 | `hackathon-brief` | 題材の選択、台本、講評（`/kickoff`、`/pitch`、`judge`） |
 | `demo-and-submit` | 17:30 以降と提出前（`/pitch`、`/submit-check`） |
 | `publish-submission` | 清書、デプロイの切り替え、URL の確定（`/publish`） |
