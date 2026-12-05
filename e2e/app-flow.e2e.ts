@@ -212,3 +212,41 @@ test("default search terms are short keyword phrases that find the pack and allo
   await expect(result.getByRole("button", { name: /Export skill/ })).toBeVisible();
   await page.screenshot({ path: process.env.E2E_SHOT_DIR ? `${process.env.E2E_SHOT_DIR}/default-terms-purchase.png` : undefined });
 });
+
+test("a disabled Create pack names the inputs that are still missing", async ({ page }) => {
+  await page.goto("/app?lang=en");
+  await expect(page.getByRole("button", { name: "Reset to initial state" })).toBeEnabled();
+  await page.getByRole("button", { name: "Try with the sample GBrain" }).click();
+  await page.getByRole("button", { name: "Classify" }).click();
+  const pending = page.getByTestId("paragraph-review-pending");
+  for (let remaining = await pending.count(); remaining > 0; remaining--) {
+    await pending.first().getByRole("button", { name: "Drop" }).click();
+  }
+  for (const id of ["acme-checkout#1", "acme-checkout#2", "aws-prod-account#1"]) {
+    await page.getByTestId(`paragraph-${id}`).getByRole("button", { name: "Drop" }).click();
+  }
+  await page.getByRole("button", { name: "Compile & verify" }).click();
+  const blockers = page.getByTestId("create-pack-blockers");
+  const create = page.getByRole("button", { name: "Create pack" });
+  await expect(create).toBeDisabled();
+  await expect(blockers).toContainText("Enter the problem in the Effect check card.");
+  await expect(blockers).toContainText("Press Confirm in the redaction review.");
+  await expect(page.getByTestId("confirm-blocker")).toHaveText("Complete the pack inputs and checks first.");
+
+  for (const [field, text] of [
+    ["symptom", "Retrying an order causes a duplicate charge."],
+    ["cause", "A retry is treated as a separate request."],
+    ["fix", "Use orderKey(order) for idempotency."],
+    ["avoid", "Check event.id before processing a webhook."],
+    ["verify", "Two requests for one order produce one charge."],
+  ]) await page.getByTestId(`distill-${field}`).fill(text);
+  await page.getByTestId("evaluation-problem").fill("Expected a single charge after an order retry.");
+  await page.getByLabel("Test names (one per line)").fill("prevents duplicate order charges");
+  await page.getByTestId("evaluation-keywords").fill("orderKey, nokeywordhere");
+  await expect(blockers).toContainText("Keywords not in the pack text yet: nokeywordhere");
+  await expect(blockers).not.toContainText("orderKey,");
+  await page.getByTestId("evaluation-keywords").fill("orderKey, event.id");
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(create).toBeEnabled();
+  await expect(blockers).toHaveCount(0);
+});

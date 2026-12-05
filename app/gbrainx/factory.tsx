@@ -209,20 +209,32 @@ function ScrubGate({ factory }: { factory: Factory }) {
     redactions = previewPackRedactions(pages, input);
   } catch { /* The preview is unavailable until pack validation succeeds. */ }
   const ja = factory.lang === "ja";
-  return <><h3>{ja ? "秘密情報の除去" : "Redaction review"}</h3>{redactions ? <><p>{ja ? `出品物の伏せ字 ${redactions.length} 件` : `${redactions.length} redactions in the pack`}</p><ScrollList lang={factory.lang} label={getT(factory.lang).redactionList} items={redactions} render={(item, index) => <div key={index}>{item.location === "summary" ? (ja ? "要約" : "Summary") : `${ja ? "ページ" : "Page"} ${item.location.pageId}`} · <code>{item.symbol}</code> · {item.kind} · {item.origin === "ambiguous" ? (ja ? "既存か生成か判別できません" : "Cannot determine whether existing or generated") : item.origin === "existing" ? (ja ? "既存" : "Existing") : (ja ? "生成" : "Generated")}</div>} /></> : <p role="status">{ja ? "パックの入力と検査を完了すると伏せ字を確認できます。現在は確認できません。" : "Complete pack inputs and checks to review redactions. Review is currently unavailable."}</p>}<button type="button" disabled={redactions === null || scrub.result.remaining !== 0 || scrub.confirmed} onClick={() => factory.dispatch({ type: "confirm-scrub" })}>{ja ? "確認した" : "Confirm"}</button></>;
+  return <><h3>{ja ? "秘密情報の除去" : "Redaction review"}</h3>{redactions ? <><p>{ja ? `出品物の伏せ字 ${redactions.length} 件` : `${redactions.length} redactions in the pack`}</p><ScrollList lang={factory.lang} label={getT(factory.lang).redactionList} items={redactions} render={(item, index) => <div key={index}>{item.location === "summary" ? (ja ? "要約" : "Summary") : `${ja ? "ページ" : "Page"} ${item.location.pageId}`} · <code>{item.symbol}</code> · {item.kind} · {item.origin === "ambiguous" ? (ja ? "既存か生成か判別できません" : "Cannot determine whether existing or generated") : item.origin === "existing" ? (ja ? "既存" : "Existing") : (ja ? "生成" : "Generated")}</div>} /></> : <p role="status">{ja ? "パックの入力と検査を完了すると伏せ字を確認できます。現在は確認できません。" : "Complete pack inputs and checks to review redactions. Review is currently unavailable."}</p>}<button type="button" disabled={redactions === null || scrub.result.remaining !== 0 || scrub.confirmed} onClick={() => factory.dispatch({ type: "confirm-scrub" })}>{ja ? "確認した" : "Confirm"}</button>{redactions === null && <small data-testid="confirm-blocker" style={{ marginLeft: 10 }}>{getT(factory.lang).blockedRedactions}</small>}</>;
 }
 
 function PackGate({ factory, ready, publish }: { factory: Factory; ready: boolean; publish: () => void }) {
   const { state } = factory;
   if (state.stage < 3) return null;
   const t = getT(factory.lang);
+  const { evaluation } = state;
+  const blockers: string[] = [];
+  if (!state.pruningPassed) blockers.push(t.blockedPruning);
+  if (!state.distillationCheck?.passed) blockers.push(t.blockedDistill);
+  if (!evaluation.problem.trim()) blockers.push(t.blockedProblem);
+  if (!evaluation.static?.passed) blockers.push(t.blockedTests);
+  if (evaluation.keywords.length < 2 || evaluation.keywords.length > 3) blockers.push(t.blockedKeywordCount);
+  else if (evaluation.keyword && !evaluation.keyword.passed) blockers.push(fill(t.blockedKeywordMissing, { list: evaluation.keyword.missing.join(t.listSep) }));
+  if (!state.scrub?.confirmed) blockers.push(t.blockedConfirm);
   return <>
     <h3>{t.packTitle}</h3>
     {factory.packError && <p role="alert">{factory.packError}</p>}
     <label>{t.packName} <input value={state.title} onChange={(event) => factory.updateField("title", event.target.value)} /></label>
     <label>{t.domain} <input value={state.domain} onChange={(event) => factory.updateField("domain", event.target.value)} /></label>
     <label>{t.signature} <input value={state.signature} onChange={(event) => factory.updateField("signature", event.target.value)} /></label>
-    <button type="button" style={button} disabled={!state.pruningPassed || !state.distillationCheck?.passed || !state.scrub?.confirmed || !state.evaluation.static?.passed || !state.evaluation.keyword?.passed || !state.evaluation.problem.trim()} onClick={factory.makePack}>{t.makePack}</button>
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
+      <button type="button" style={button} disabled={blockers.length > 0} onClick={factory.makePack}>{t.makePack}</button>
+      {blockers.length > 0 && <ul data-testid="create-pack-blockers" style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: palette.muted }}>{blockers.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
+    </div>
     <EvaluationFeedback state={state} lang={factory.lang} dispatch={factory.dispatch} />
     {state.stage >= 4 && state.draft && <div><p>{fill(t.packPages, { title: state.draft.title, n: state.draft.nodes.length })}</p><button type="button" style={button} onClick={publish} disabled={!ready}>{t.publish}</button></div>}
   </>;
