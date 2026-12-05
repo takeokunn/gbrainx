@@ -58,19 +58,31 @@ test('stdio tools enforce matching and budget and use one session', async (t) =>
   }
   async function tool(name, args) { return (await rpc('tools/call', { name: `gbrainx.${name}`, arguments: args })).result; }
   const body = (value) => JSON.parse(value.content[0].text);
-  const serverInfo = (await rpc('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '1' } })).result.serverInfo;
-  assert.deepEqual(serverInfo, { name: 'gbrainx-mcp', version: '0.1.2' });
+  const initialized = (await rpc('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '1' } })).result;
+  assert.deepEqual(initialized.serverInfo, { name: 'gbrainx-mcp', version: '0.1.3' });
+  assert.match(initialized.instructions, /payment|webhook|migration/i);
+  assert.match(initialized.instructions, /1.?2/);
+  assert.match(initialized.instructions, /search[\s\S]*buy[\s\S]*load/i);
+  assert.match(initialized.instructions, /needsApproval/);
   const listed = (await rpc('tools/list')).result.tools;
   assert.deepEqual(listed.map((item) => item.name), ['gbrainx.search', 'gbrainx.buy', 'gbrainx.load']);
+  assert.match(listed[0].description, /symptom/i);
+  assert.match(listed[0].description, /0\.5/);
   assert.match(listed[1].description, /0\.5/);
   assert.match(listed[1].description, /needsApproval/);
+  assert.match(listed[2].description, /summary/i);
+  assert.match(listed[2].description, /page/i);
   assert.deepEqual(body(await tool('buy', { packId: 'pack' })), { bought: false, needsApproval: true, reason: 'low_score', nextStep: 'Search again using words that describe the error symptoms.' });
   assert.equal((await tool('load', { packId: 'pack' })).isError, true);
-  assert.equal(body(await tool('search', { query: 'failure' }))[0].score, 0.4);
+  const lowHit = body(await tool('search', { query: 'failure' }))[0];
+  assert.equal(lowHit.score, 0.4);
+  assert.match(lowHit.hint, /search.*short.*symptom/i);
   assert.equal(body(await tool('buy', { packId: 'pack' })).needsApproval, true);
   assert.equal(calls.filter((call) => call.path === '/api/buy').length, 2);
   score = 0.5;
-  await tool('search', { query: 'failure' });
+  const eligibleHit = body(await tool('search', { query: 'failure' }))[0];
+  assert.equal(eligibleHit.score, 0.5);
+  assert.equal(Object.hasOwn(eligibleHit, 'hint'), false);
   for (const [code, nextStep] of [
     ['over_purchase_cap', 'Ask the user for approval before exceeding the per-purchase limit.'],
     ['over_session_cap', 'Ask the user for approval before exceeding the session limit.'],
