@@ -19,8 +19,8 @@ T1 と T2 の範囲は重ならない（`app/routes/home.tsx` と `app/routes/he
 
 | 時刻 | id | ship の commit | verdict | 合格数 | 備考 |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-05T02:29Z | T1 | 83827689 | revert | 0/1 | lane 1。単体テスト fail と 01-example.sh の cd 失敗（`./ops verify .work/lane-1 T1` を 2 回）。未 revert |
-| 2026-12-05T02:29Z | T2 | 60a36860 | 未実行 |  | lane 2。verify は未実行 |
+| 2026-12-05T02:29Z | T1 | 83827689 | adopt | 1/1 | lane 1。`./ops verify .work/lane-1 T1` の 1 回目と 2 回目は `ops` の相対パスの不具合による無効な実行（`revert` と記録したが取り消し）。修正後の 1 回目で adopt、単体テスト pass |
+| 2026-12-05T02:29Z | T2 | 60a36860 | 上の T1 の行と同じ verify（T1 と T2 を含む main に対する 1 回） | | lane 2。T2 単独の verify は行っていない |
 
 ## Held
 
