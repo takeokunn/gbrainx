@@ -1,3 +1,3 @@
 export function loader() {
-	return new Response(null, { status: 204 });
+	return Response.json({ ok: true });
 }
