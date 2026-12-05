@@ -5,7 +5,7 @@ import { getDict } from "./i18n";
 import { demoEarningsData } from "./display-data";
 import { PACK, initialState, type DemoView, type Lang } from "./model";
 
-function render(lang: Lang, tPhase: 0 | 3 | 6, published = false, custom = false) {
+function render(lang: Lang, tPhase: 0 | 3 | 6, published = false, custom = false, showTestData = true, direct = false) {
   const noop = vi.fn();
   const view: DemoView = {
     state: { ...initialState(lang), view: "earnings", tPhase, published },
@@ -19,11 +19,24 @@ function render(lang: Lang, tPhase: 0 | 3 | 6, published = false, custom = false
     data.activity = [{ description: "custom activity", pages: ["custom-page"] }];
     data.packs = [];
   }
-  return renderToStaticMarkup(<EarningsView view={view} data={data} />);
+  return renderToStaticMarkup(direct
+    ? <EarningsView t={view.t} onGoFactory={noop} data={data} showTestData={showTestData} />
+    : <EarningsView view={view} data={data} showTestData={showTestData} />);
 }
 
 describe.each(["ja", "en"] as const)("earnings (%s)", (lang) => {
   const t = getDict(lang);
+  it("omits the demo label for real earnings", () => {
+    const html = render(lang, 0, true, true, false);
+    expect(html).not.toContain(t.testData);
+    expect(html).toContain(t.period);
+    expect(html).toContain("$99.00");
+  });
+  it("accepts real earnings without demo state", () => {
+    const html = render(lang, 0, true, true, false, true);
+    expect(html).toContain(t.earnTitle);
+    expect(html).not.toContain(t.testData);
+  });
   it("renders supplied earnings rather than the seed", () => {
     const html = render(lang, 0, true, true);
     expect(html).toContain("$99.00");

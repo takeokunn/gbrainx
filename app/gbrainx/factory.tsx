@@ -1,6 +1,10 @@
 import { useReducer, type DragEvent } from "react";
 import { createPack, parse, scrub } from "../../packages/core/src/index";
 import { factoryReducer, initialFactoryState } from "./factory-state";
+import { palette } from "../demo/palette";
+
+const card = { background: palette.white, border: `1px solid ${palette.border}`, borderRadius: 20, padding: 20 } as const;
+const button = { background: palette.navy, color: palette.white, border: 0, borderRadius: 999, padding: "12px 20px", cursor: "pointer" } as const;
 
 const sample = Object.entries(import.meta.glob<string>("../../samples/brain/**/*.md", { eager: true, query: "?raw", import: "default" }))
   .map(([name, markdown]) => ({ name, markdown }));
@@ -72,18 +76,18 @@ type Factory = ReturnType<typeof useFactory>;
 
 function InputGate({ factory }: { factory: Factory }) {
   return <>
-    <div onDragOver={(event) => event.preventDefault()} onDrop={(event) => { void factory.drop(event); }} style={{ border: "1px dashed", padding: "1rem" }}>
+    <div onDragOver={(event) => event.preventDefault()} onDrop={(event) => { void factory.drop(event); }} style={{ border: `2px dashed ${palette.borderStrong}`, borderRadius: 16, padding: "2rem", background: palette.background }}>
       <label>GBrain フォルダを選択 <input ref={(element) => { element?.setAttribute("webkitdirectory", ""); }} type="file" multiple onChange={(event) => { void factory.loadSelected(Array.from(event.currentTarget.files ?? [])); }} /></label>
       <p>ここにフォルダまたは Markdown ファイルをドロップ</p>
-      <button type="button" onClick={() => factory.load(sample)}>サンプルの GBrain で試す</button>
+      <button type="button" style={button} onClick={() => factory.load(sample)}>サンプルの GBrain で試す</button>
     </div>
-    {factory.state.stage >= 1 && <div><h3>1. 読み込み</h3><p>{factory.state.pages.length} ページ</p><ul>{factory.state.pages.map((page) => <li key={page.id}>{page.title} ({page.class})</li>)}</ul><button type="button" onClick={factory.runClassify}>分類する</button></div>}
+    {factory.state.stage >= 1 && <div><h3>1. 読み込み</h3><p>{factory.state.pages.length} ページ</p><div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{factory.state.pages.map((page) => <span key={page.id} style={{ border: `1px solid ${page.keep ? palette.greenText : palette.borderStrong}`, borderRadius: 999, padding: "6px 10px" }}>{page.title} ({page.class})</span>)}</div><p><button type="button" style={button} onClick={factory.runClassify}>分類する</button></p></div>}
   </>;
 }
 
 function ClassifyGate({ factory }: { factory: Factory }) {
   if (factory.state.stage < 2) return null;
-  return <div><h3>2. 分類</h3><p>保持 {factory.kept.length} ページ、リンク {factory.kept.reduce((sum, page) => sum + page.links.length, 0)} 件</p><button type="button" onClick={factory.showScrub}>秘密を除去する</button></div>;
+  return <div><h3>2. 分類</h3><p>保持 {factory.kept.length} ページ、リンク {factory.kept.reduce((sum, page) => sum + page.links.length, 0)} 件</p><button type="button" style={button} onClick={factory.showScrub}>秘密を除去する</button></div>;
 }
 
 function ScrubGate({ factory }: { factory: Factory }) {
@@ -99,15 +103,22 @@ function PackGate({ factory, ready, publish }: { factory: Factory; ready: boolea
     <label>パック名 <input value={state.title} onChange={(event) => factory.updateField("title", event.target.value)} /></label><br />
     <label>ドメイン <input value={state.domain} onChange={(event) => factory.updateField("domain", event.target.value)} /></label><br />
     <label>エラー文の例 <input value={state.signature} onChange={(event) => factory.updateField("signature", event.target.value)} /></label><br />
-    <button type="button" disabled={factory.remaining !== 0 || factory.kept.length === 0} onClick={factory.makePack}>パックを作る</button>
-    {state.stage >= 4 && state.draft && <div><p>{state.draft.title} · {state.draft.nodes.length} ページ</p><button type="button" onClick={publish} disabled={!ready}>出品する</button></div>}
+    <button type="button" style={button} disabled={factory.remaining !== 0 || factory.kept.length === 0} onClick={factory.makePack}>パックを作る</button>
+    {state.stage >= 4 && state.draft && <div><p>{state.draft.title} · {state.draft.nodes.length} ページ</p><button type="button" style={button} onClick={publish} disabled={!ready}>出品する</button></div>}
   </>;
 }
 
 export function FactoryScreen({ factory, ready, publish }: { factory: Factory; ready: boolean; publish: () => void }) {
-  return <section aria-labelledby="factory"><h2 id="factory">ファクトリー</h2>
-    <InputGate factory={factory} />
-    <ClassifyGate factory={factory} />
-    <div><ScrubGate factory={factory} /><PackGate factory={factory} ready={ready} publish={publish} /></div>
+  return <section aria-labelledby="factory" style={{ color: palette.navy, padding: "28px 24px 48px", background: palette.background }}><h2 id="factory">ファクトリー</h2>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 20 }}>
+      <div style={card}><InputGate factory={factory} /><ClassifyGate factory={factory} /></div>
+      <div style={card}><h3>4ゲート</h3><div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>{["枝刈り", "蒸留", "秘密除去", "効果測定"].map((label, index) => <div key={label} style={{ textAlign: "center", flex: "1 1 70px" }}><div style={{ margin: "0 auto 8px", width: 54, height: 54, borderRadius: "50%", display: "grid", placeItems: "center", background: factory.state.stage > index ? palette.green : palette.background, color: factory.state.stage > index ? palette.white : palette.navy }}>{index + 1}</div>{label}</div>)}</div><PackGate factory={factory} ready={ready} publish={publish} /></div>
+      <div style={{ ...card, background: factory.state.draft ? palette.navy : palette.background, color: factory.state.draft ? palette.white : palette.muted }}><h3>Expert brain</h3>{factory.state.draft ? <><strong>{factory.state.draft.title}</strong><p>{factory.state.draft.nodes.length} ページ</p></> : <p>パックを作成するとここに表示されます。</p>}</div>
+    </div>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 20, marginTop: 20 }}>
+      <div style={card}><h3>蒸留</h3>{factory.state.draft ? factory.state.draft.nodes.map((node) => <div key={node}><code>{node}</code></div>) : <p>パックの出典を表示します。</p>}</div>
+      <div style={card}><ScrubGate factory={factory} />{factory.state.stage < 3 && <><h3>秘密情報の除去</h3><p>分類後に結果を表示します。</p></>}</div>
+      <div style={card}><h3>効果測定</h3><p>{factory.state.draft ? factory.state.draft.eval.with : "パック作成後に結果を表示します。"}</p></div>
+    </div>
   </section>;
 }

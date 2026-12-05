@@ -1,4 +1,5 @@
 import type { DemoView } from "./model";
+import type { Dict } from "./i18n";
 import { palette } from "./palette";
 
 const card = {
@@ -22,8 +23,16 @@ export interface EarningsData {
   pageMax: number;
 }
 
-export function EarningsView({ view, data }: { view: DemoView; data: EarningsData }) {
-  const { t, actions } = view;
+type EarningsProps = { data: EarningsData; showTestData?: boolean } & (
+  | { view: DemoView; t?: never; onGoFactory?: never }
+  | { view?: never; t: Dict; onGoFactory: () => void }
+);
+
+export function EarningsView(props: EarningsProps) {
+  const { data, showTestData = true } = props;
+  const view = props.view;
+  const t = view ? view.t : props.t;
+  const goFactory = view ? () => view.actions.setView("factory") : props.onGoFactory;
   const columns = [t.colPack, t.colPrice, t.colMounts, t.colSolved, t.colEval, t.colEarned, t.colStatus];
 
   return (
@@ -31,9 +40,9 @@ export function EarningsView({ view, data }: { view: DemoView; data: EarningsDat
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
         <div><h1>{t.earnTitle}</h1><p>{t.earnSub}</p></div>
         <div>
-          <strong style={{ background: palette.yellowPale, color: palette.yellowText, padding: "5px 10px", borderRadius: 999 }}>
+          {showTestData && <><strong style={{ background: palette.yellowPale, color: palette.yellowText, padding: "5px 10px", borderRadius: 999 }}>
             {t.testData}
-          </strong> · {t.period}
+          </strong> · </>}{t.period}
         </div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 16 }}>
@@ -76,7 +85,7 @@ export function EarningsView({ view, data }: { view: DemoView; data: EarningsDat
             ))}
           </tbody>
         </table>
-        {data.showNoPack && <p>{t.noPack} <button type="button" onClick={() => actions.setView("factory")}>{t.goFactoryBtn}</button></p>}
+        {data.showNoPack && <p>{t.noPack} <button type="button" onClick={goFactory}>{t.goFactoryBtn}</button></p>}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 16, marginTop: 16 }}>
         <div style={card}>

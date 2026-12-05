@@ -1,18 +1,29 @@
 import { type Pack, type Store } from "../../packages/core/src/index";
 import { calculateEarnings } from "../../packages/web/src/index";
+import { palette } from "../demo/palette";
+
+const card = { background: palette.white, border: `1px solid ${palette.border}`, borderRadius: 14, padding: 22 } as const;
 
 type Result = { pack: Pack; score: number };
 export function MarketScreen({ query, setQuery, searched, search, results, store, ready, sessionId, buy, download }: {
   query: string; setQuery: (value: string) => void; searched: boolean; search: () => void; results: Result[];
   store: Store; ready: boolean; sessionId: string; buy: (pack: Pack) => void; download: (pack: Pack) => void;
 }) {
-  return <section aria-labelledby="market"><h2 id="market">マーケットで探す</h2><form onSubmit={(event) => { event.preventDefault(); search(); }}><label>検索 <input value={query} onChange={(event) => setQuery(event.target.value)} /></label> <button type="submit">検索する</button></form>
+  return <section aria-labelledby="market" style={{ padding: "28px 24px 48px", background: palette.background, color: palette.navy }}><h2 id="market">Claude Code</h2><div style={{ ...card, background: palette.navy, color: palette.white, fontFamily: "ui-monospace, monospace" }}><p>● ● ●　Claude Code</p><form onSubmit={(event) => { event.preventDefault(); search(); }}><label>検索 <input value={query} onChange={(event) => setQuery(event.target.value)} /></label> <button type="submit">検索する</button></form>
     {searched && results.length === 0 && <p>一致するパックはありません。</p>}
-    <ul>{results.map(({ pack, score }) => <li key={pack.id}><strong>{pack.title}</strong> · 一致度 {Math.round(score * 100)}% · ${pack.priceUsd.toFixed(2)} <button type="button" onClick={() => buy(pack)} disabled={!ready || !sessionId}>購入する</button> <button type="button" disabled={!store.ledger.some((tx) => tx.packId === pack.id)} onClick={() => download(pack)}>スキルを書き出す</button></li>)}</ul>
+    <ul>{results.map(({ pack, score }) => <li key={pack.id}><strong>{pack.title}</strong> · 一致度 {Math.round(score * 100)}% · ${pack.priceUsd.toFixed(2)} <button type="button" onClick={() => buy(pack)} disabled={!ready || !sessionId}>購入する</button> <button type="button" disabled={!store.ledger.some((tx) => tx.packId === pack.id)} onClick={() => download(pack)}>スキルを書き出す</button></li>)}</ul></div>
   </section>;
 }
 
 export function EarningsScreen({ store }: { store: Store }) {
   const earnings = calculateEarnings(store);
-  return <section aria-labelledby="earnings"><h2 id="earnings">収益</h2><p>{store.ledger.length ? "テストデータ ＋ 実際の取引" : "デモ用テストデータ"}</p><p>作者収益 ${earnings.balanceUsd.toFixed(2)}</p><p>30日間の収益 ${earnings.earned30dUsd.toFixed(2)} · 利用 {earnings.uses30d} 回</p><p>購入者残高 ${store.wallet.buyerUsd.toFixed(2)}</p></section>;
+  return <section aria-labelledby="earnings" style={{ padding: "32px 24px 48px", background: palette.background, color: palette.navy }}><h2 id="earnings">収益</h2>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 16 }}>
+      <div style={{ ...card, background: palette.navy, color: palette.white }}><div>作者収益 <strong style={{ fontSize: 38 }}>${earnings.balanceUsd.toFixed(2)}</strong></div><p>購入者残高 ${store.wallet.buyerUsd.toFixed(2)}</p></div>
+      <div style={card}><div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}><div>利用回数<h2>{earnings.uses30d}</h2></div><div>解決率<h2>{Math.round(earnings.solved30d / earnings.uses30d * 100)}%</h2></div><div>30日間の収益<h2>${earnings.earned30dUsd.toFixed(2)}</h2></div></div><div aria-label="30日間の利用回数" style={{ height: 66, display: "flex", alignItems: "end", gap: 3 }}>{earnings.dailyUses30d.map((n, i) => <div key={i} title={`${n}回`} style={{ flex: 1, height: Math.max(3, n / Math.max(...earnings.dailyUses30d) * 66), background: i === 29 ? palette.blue : palette.border, borderRadius: 3 }} />)}</div></div>
+    </div>
+    <div style={{ ...card, marginTop: 16, overflowX: "auto" }}><h3>出品中の Expert brain</h3><table style={{ width: "100%", textAlign: "left" }}><thead><tr><th>パック</th><th>価格</th><th>利用</th><th>解決</th><th>収益</th></tr></thead><tbody>{store.packs.map((pack) => { const tx = store.ledger.filter((item) => item.packId === pack.id && pack.author === "you"); return <tr key={pack.id}><td>{pack.title}</td><td>${pack.priceUsd.toFixed(2)}</td><td>{pack.author === "you" ? tx.length : "—"}</td><td>{pack.author === "you" ? tx.filter((item) => item.result === "solved").length : "—"}</td><td>{pack.author === "you" ? `$${tx.reduce((sum, item) => sum + item.authorUsd, 0).toFixed(2)}` : "—"}</td></tr>; })}</tbody></table></div>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 16, marginTop: 16 }}><div style={card}><h3>最近の利用</h3>{earnings.recentUses.map((use, i) => <p key={i}>{use.solved ? "解決" : "未解決"} · +${use.amountUsd.toFixed(2)}<br />{use.pages.map((page) => `[[${page}]]`).join(" ")}</p>)}</div><div style={card}><h3>役に立ったページ</h3>{Object.entries(earnings.pageUses).map(([name, count]) => <div key={name}><p>{name} · {count}回</p><div style={{ height: 6, background: palette.border }}><div style={{ height: 6, width: `${count / Math.max(1, ...Object.values(earnings.pageUses)) * 100}%`, background: palette.blue }} /></div></div>)}</div></div>
+    <div style={{ ...card, marginTop: 16 }}><h3>内訳</h3><div style={{ display: "flex", color: palette.white }}><div style={{ width: "90%", padding: 10, background: palette.navy }}>あなた 90%</div><div style={{ width: "10%", padding: 10, background: palette.blue }}>10%</div></div></div>
+  </section>;
 }
