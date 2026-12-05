@@ -143,7 +143,12 @@ cmd_log() {
 #   error  no scenario ran
 cmd_verify() (
   [ $# -eq 2 ] || usage "verify <app-dir> <label>"
-  dir="$1"; label="$2"; state="$home/factory/state.json"
+  # A lane passes .work/lane-<n>, which exists relative to home but not from inside the lane itself.
+  if [ -d "$1" ]; then dir="$(cd "$1" && pwd)"
+  elif [ -d "$home/$1" ]; then dir="$(cd "$home/$1" && pwd)"
+  else echo "FAIL verify: $1 is not a directory"; exit 1
+  fi
+  label="$2"; state="$home/factory/state.json"
   unit=pass; failures=""
   (cd "$dir" && pnpm test) >/dev/null 2>&1 || { unit=fail; failures="unit tests failed (run pnpm test in $dir)"; }
   total=0; passed=0
