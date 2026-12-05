@@ -13,10 +13,13 @@ test("mock demo makes no API requests through the presentation flow", async ({ p
 	await expect(page.locator('[data-mode="mock"]')).toBeVisible();
 	await page.getByRole("button", { name: t.upload }).click();
 	await expect(page.getByRole("button", { name: fmt(t.prune, { id: fixtures.memoryPages[0].id }), exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: t.needReview })).toBeDisabled();
+	await page.getByRole("button", { name: t.keepBtn, exact: true }).click();
+	await expect(page.getByText(t.reviewDone)).toBeVisible();
 	await page.getByRole("button", { name: t.compile }).click();
 	await expect(page.getByRole("button", { name: t.publish })).toBeVisible();
 	await page.getByRole("button", { name: t.publish }).click();
-	await expect(page.getByText(t.hintStuck)).toBeVisible();
+	await expect(page.locator('[aria-live="polite"]')).toContainText(t.info.a[0]);
 	await page.getByRole("button", { name: t.play }).click();
 	await expect(page.getByText(t.done, { exact: false })).toBeVisible();
 	await page.getByRole("button", { name: t.toEarn }).click();
