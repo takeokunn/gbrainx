@@ -58,11 +58,11 @@ test("sample pack can be published, found, purchased, and earned from", async ({
   await preparePack(page, "E2E Duplicate Charge Prevention");
   await page.getByRole("button", { name: "パックを作る" }).click();
   await page.getByRole("button", { name: "出品する" }).click();
-  await expect(page.getByRole("status")).toHaveText("パックを出品しました。");
+  await expect(page.getByRole("status").and(page.locator(":not([data-testid])"))).toHaveText("パックを出品しました。");
 
   const published = await page.evaluate(() => localStorage.getItem("gbrainx:v1"));
   await page.getByRole("button", { name: "出品する" }).click();
-  await expect(page.getByRole("status")).toHaveText("同じ ID のパックが既にあります。別のパック名を指定してください。");
+  await expect(page.getByRole("status").and(page.locator(":not([data-testid])"))).toHaveText("同じ ID のパックが既にあります。別のパック名を指定してください。");
   expect(await page.evaluate(() => localStorage.getItem("gbrainx:v1"))).toBe(published);
 
   const secondTab = await page.context().newPage();
@@ -144,7 +144,7 @@ test("invalid stored data is backed up before recovery and remains available aft
   await preparePack(page);
   await page.getByRole("button", { name: "パックを作る" }).click();
   await page.getByRole("button", { name: "出品する" }).click();
-  await expect(page.getByRole("status")).toHaveText("パックを出品しました。");
+  await expect(page.getByRole("status").and(page.locator(":not([data-testid])"))).toHaveText("パックを出品しました。");
   expect(await page.evaluate(() => localStorage.getItem("gbrainx:v1:backup:1"))).toBe("invalid store");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("gbrainx:v1")!).packs.some((p: { author: string }) => p.author === "you"))).toBe(true);
 });

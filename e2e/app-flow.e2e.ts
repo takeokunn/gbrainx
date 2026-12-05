@@ -250,3 +250,45 @@ test("a disabled Create pack names the inputs that are still missing", async ({ 
   await expect(create).toBeEnabled();
   await expect(blockers).toHaveCount(0);
 });
+
+test("Keep all remaining reaches a purchase without hand-dropping any paragraph", async ({ page }) => {
+  await page.goto("/app?lang=en");
+  await expect(page.getByRole("button", { name: "Reset to initial state" })).toBeEnabled();
+  await page.getByRole("button", { name: "Try with the sample GBrain" }).click();
+  await page.getByRole("button", { name: "Classify" }).click();
+  // The screen says up front that secret, customer and purchased paragraphs are not kept by Keep.
+  await expect(page.getByText("never kept, even by Keep")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Compile & verify" })).toBeDisabled();
+  await expect(page.getByTestId("compile-blocker")).toContainText("still undecided");
+  await page.getByRole("button", { name: "Keep all remaining" }).click();
+  await expect(page.getByTestId("compile-blocker")).toHaveCount(0);
+  // The paragraph holding a demo key is flagged by the classifier, so Keep leaves it dropped.
+  await expect(page.getByTestId("paragraph-acme-checkout#3").getByRole("button", { name: "Drop" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Compile & verify" }).click();
+
+  // Pages that link to nothing keep the Distill gate closed; the blocker names them and offers the fix in place.
+  const blockers = page.getByTestId("create-pack-blockers");
+  await expect(blockers).toContainText("not linked to any other page");
+  await page.getByTestId("blocker-select-connected").click();
+  await expect(page.getByTestId("removed-isolated-pages")).toBeVisible();
+  await expect(blockers).not.toContainText("not linked to any other page");
+
+  // The five fields start empty; the blocker names them and one button fills them from the kept paragraphs.
+  await expect(blockers).toContainText("Fill the empty fields in the Distill card: Symptom, Cause, Fix, Avoid, Verify");
+  await page.getByTestId("use-all-suggestions").click();
+  await expect(blockers).not.toContainText("Fill the empty fields");
+  await page.getByTestId("evaluation-problem").fill("Expected a single charge after an order retry.");
+  await page.getByLabel("Test names (one per line)").fill("prevents duplicate order charges");
+  await page.getByTestId("evaluation-keywords").fill("order.merchantId, order.revision");
+  await page.getByLabel("Pack name").fill("Keep All Pack");
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await page.getByRole("button", { name: "Create pack" }).click();
+  await page.getByRole("button", { name: /Publish/ }).click();
+  await page.getByRole("tab", { name: "Claude Code" }).click();
+  await page.getByLabel("Search", { exact: true }).fill("duplicate charge");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  const result = page.getByRole("listitem").filter({ hasText: "Keep All Pack" });
+  await expect(result).toHaveCount(1);
+  await result.getByRole("button", { name: "Buy" }).click();
+  await expect(result.getByRole("button", { name: /Export skill/ })).toBeVisible();
+});

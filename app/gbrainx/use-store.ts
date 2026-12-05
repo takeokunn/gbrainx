@@ -44,9 +44,9 @@ export function useStore(lang: Lang = "en") {
   }
   function buy(result: SearchResult) {
     const decision = decideBuy(store, result.id, sessionId, result.score);
-    if (!decision.ok) { setMessage(fill(t.msgBuyFailed, { code: decision.code })); return; }
+    if (!decision.ok) { setMessage(fill(t.msgBuyFailed, { reason: t.buyReasons[decision.code] ?? decision.code })); return; }
     const bought = buyPack(store, result.id, sessionId, "web", new Date().toISOString(), crypto.randomUUID(), store.rev, result.score);
-    if (!bought.ok) { setMessage(fill(t.msgBuyFailed, { code: bought.code })); return; }
+    if (!bought.ok) { setMessage(fill(t.msgBuyFailed, { reason: t.buyReasons[bought.code] ?? bought.code })); return; }
     try {
       if (!bought.alreadyPurchased) persist(bought.store);
       setMessage(fill(bought.alreadyPurchased ? t.msgAlreadyBought : t.msgBought, { title: result.title }));
