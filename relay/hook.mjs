@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, open, realpath, rename, rm, rmdir, writeFile } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { scrub } from '../app/server/scrub/scrub.mjs';
+import { scrub } from '../mcp/scrub.mjs';
 
 const DEFAULT_API = 'https://c0mpiled15-dev.bararararatty.workers.dev';
 

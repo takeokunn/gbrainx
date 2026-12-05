@@ -6,6 +6,19 @@ const call = (server, id, name, args) => server.handle(request(id, "tools/call",
 const content = (response) => JSON.parse(response.result.content[0].text);
 
 describe("MCP JSON-RPC", () => {
+  it("scrubs the search error signature before the API request", async () => {
+    const fetch = vi.fn(async () => Response.json({ candidates: [] }));
+    const server = createServer({ fetch, apiUrl: "https://example.test", sessionId: "session-1" });
+    const values = ["AKIA" + "IOSFODNN7EXAMPLE", "ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8", "build-01" + ".corp"];
+    await call(server, 1, "search", { errorSignature: `error ${values.join(" ")}`, repoContext: {} });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const signature = new URL(fetch.mock.calls[0][0]).searchParams.get("errorSignature");
+    expect(signature).toBe("error [REDACTED_AWS_KEY] [REDACTED_GH_TOKEN] [REDACTED_HOST]");
+    for (const value of values) expect(signature).not.toContain(value);
+    const random = "x9Kf2Lq8" + "Zr4Tn7Vb" + "3Wc6Yd1H" + "g5Js0Pa";
+    await call(server, 2, "search", { errorSignature: random + "KEY=" + values[0], repoContext: {} });
+    expect(new URL(fetch.mock.calls[1][0]).searchParams.get("errorSignature")).toBe("[REDACTED]");
+  });
   it("initializes, lists exactly four tools, handles ping and ignores notifications", async () => {
     const server = createServer({ fetch: vi.fn(), apiUrl: "https://example.test", sessionId: "session-1" });
     const initialized = await server.handle(request(1, "initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "test", version: "1" } }));

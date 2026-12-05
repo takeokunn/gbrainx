@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { scrub } from "./scrub.mjs";
 
 const DEFAULT_API_URL = "https://c0mpiled15-dev.bararararatty.workers.dev";
 const tools = [
@@ -49,7 +50,9 @@ export function createServer({ fetch: fetchImpl = globalThis.fetch, apiUrl = pro
       let url;
       let options = { signal: AbortSignal.timeout(15000) };
       if (name === "search") {
-        const query = new URLSearchParams({ errorSignature: args.errorSignature, sessionId });
+        const cleaned = scrub(args.errorSignature);
+        const errorSignature = cleaned.rescan ? "[REDACTED]" : cleaned.text;
+        const query = new URLSearchParams({ errorSignature, sessionId });
         query.set("repoContext", JSON.stringify(args.repoContext));
         url = `${base}/packs/search?${query}`;
       } else {
