@@ -1,10 +1,32 @@
-# TODO(product name)
+# GbrainX
 
-TODO(one sentence: who has which problem today, and what changes when they use this product)
+A marketplace where Claude Code buys an expert's verified, secret-scrubbed memory when it keeps failing on the same error, and the expert earns a share of each purchase.
 
 - Demo video (90 seconds): TODO(video URL)
-- Live app: TODO(app URL)
+- Live app: https://c0mpiled15-dev.bararararatty.workers.dev
 - Event: c0mpiled-15: SanFransokyo #3 (2026-12-05)
+
+## The problem
+
+Coding agents loop on the same error. The fix often sits in an expert's private notes, but those notes mix in keys and internal details, so nobody can share them. GbrainX compiles an expert's notes into a pack: it keeps the expert pages, removes secrets, and checks that the agent solves a task with the pack that it fails without it. Claude Code finds, buys and loads a pack through MCP tools. The author sees the earnings.
+
+## What works
+
+Level A, the presentation demo (deployed):
+
+- `/` is the landing page for people who run agents, and `/sell` is the landing page for authors.
+- `/demo` replays the three-screen story: the factory (compile and verify a pack), a Claude Code terminal session that searches, buys and loads the pack, and the author's earnings. The timings follow `spec/SPEC.md` (A-3, A-4).
+- The landing-page sign-up buttons open a Typeform popup only when the repository variables `NEXT_PUBLIC_TYPEFORM_WAITLIST_ID` and `NEXT_PUBLIC_TYPEFORM_AUTHOR_ID` are set.
+
+Level B, the exchange API, MCP server and relay:
+
+- `/api/*` is served by the same Worker (`app/server/api/`), and `GET /health` returns `{"ok":true}`.
+- `mcp/` is a stdio MCP server (`gbrainx-mcp`) with the tools `search`, `simulate`, `buy` and `mount`.
+- `relay/hook.mjs` is a Claude Code hook that sends failed attempts and the solved event to the session event stream, after removing secrets. See `relay/README.md`.
+- The Playwright suites in `e2e/` run against the deployed app: `e2e/demo.e2e.ts`, `e2e/lp.e2e.ts`, `e2e/live/` and `e2e/api/`.
+- Without the `ANTHROPIC_API_KEY` secret the compile gates return mock results.
+
+Level F, the working prototype: only `packages/core` (shared types and processing, with unit tests) is in the repository so far. `samples/` and the other packages listed in `spec/SPEC.md` (F-1) are not described here until they land.
 
 ## The software factory
 
@@ -32,26 +54,48 @@ Everything else is automatic: `./ops ship` scans the diff with gitleaks and buil
 
 | Metric | Value | Source |
 | --- | --- | --- |
-| Hidden scenarios passed | TODO(first run -> final run) | `verify` lines in the factory log |
-| One factory loop | TODO(minutes) | `spec` to `deploy` timestamps in the factory log |
-| Human decisions | TODO(count) | `Decided` rows in `factory/DECISIONS.md` |
-| Agent stops | TODO(count) | `Stops` rows in `factory/DECISIONS.md` |
+| Hidden scenario result per task | 0/1 on the first verify, 1/1 on the latest | `adopt` rows in the factory log: the first (`revert`, T1) and the last (`keep`, T21) |
+| Tasks kept after verify | 20 of 22 verdicts | `adopt` rows with status `keep` or `adopt`, over all `adopt` rows |
+| Push to deployed Worker | 98 s median (76–100 s, 27 pushes) | `ship ok` to `ship deployed` timestamps for the same commit in the factory log |
+| Human decisions | 0 | `Decided` rows in `factory/DECISIONS.md` |
+| Agent stops | 1 | `Stops` rows in `factory/DECISIONS.md` |
+
+The count of 22 verdicts includes tasks that were verified more than once. A spec-to-deploy loop time is not recorded in the log, so none is claimed.
 
 ## Built before the event
 
 - The factory: `ops`, `factory/`, `CLAUDE.md`, and `.claude/` (settings, hooks, agents, commands, skills).
-- TODO(anything else prepared before 2026-12-05, or delete this line)
 
 ## Built today
 
-- TODO(the product in `app/`, the spec in `spec/SPEC.md`, and the hidden scenarios in `scenarios/`)
+- The product: `app/`, `workers/`, `mcp/`, `relay/`, `e2e/` and `packages/`, written by the factory from `spec/SPEC.md`.
+- The hidden scenarios in `scenarios/`, written by a human.
 
 ## Run it
 
 ```sh
-pnpm install --frozen-lockfile
-./ops verify . local   # unit tests, then the hidden scenarios; prints a JSON verdict
+nix develop path:./nix -c pnpm install --frozen-lockfile
+nix develop path:./nix -c pnpm typecheck
+nix develop path:./nix -c pnpm lint
+nix develop path:./nix -c pnpm test          # unit tests
+nix develop path:./nix -c pnpm dev           # app and API on http://localhost:5173
 ```
+
+End-to-end tests drive a browser against the deployed app by default. Point them at the local server with `E2E_BASE_URL`:
+
+```sh
+nix develop path:./nix -c pnpm exec playwright install chromium   # first run only
+nix develop path:./nix -c pnpm e2e
+E2E_BASE_URL=http://localhost:5173 nix develop path:./nix -c pnpm e2e
+```
+
+Register the MCP server in Claude Code with a local path (it is not published to npm):
+
+```sh
+claude mcp add gbrainx -- node <repo>/mcp/bin.js
+```
+
+`GBRAINX_API_URL` and `GBRAINX_SESSION_ID` configure the server and the hook; see `relay/README.md`.
 
 Deployment to Cloudflare is described in `DEPLOY.md`.
 

@@ -7,6 +7,12 @@
 include app/
 include public/
 include workers/
+include mcp/
+include relay/
+include e2e/
+include packages/
+include samples/
+include playwright.config.ts
 include nix/
 include package.json
 include pnpm-lock.yaml
