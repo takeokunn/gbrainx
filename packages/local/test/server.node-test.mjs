@@ -16,6 +16,13 @@ async function fixture() {
 }
 const post = (base, path, data) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
 
+test('start rejects an invalid LLM backend', async () => {
+  const previous = process.env.GBRAINX_LLM;
+  process.env.GBRAINX_LLM = 'invalid';
+  try { await assert.rejects(start(), /GBRAINX_LLM must be claude or codex/); }
+  finally { if (previous === undefined) delete process.env.GBRAINX_LLM; else process.env.GBRAINX_LLM = previous; }
+});
+
 test('both entry points print help without creating a store', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'gbrainx-help-'));
   try {
