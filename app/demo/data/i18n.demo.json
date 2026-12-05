@@ -230,12 +230,12 @@
       ],
       "e0": "出品者の画面です（テストデータ）",
       "eEarned": "今の購入で +$0.45",
-      "aImported": "自分の GBrain に取り込みました。どのエージェントでも使えます。"
+      "aImported": "自分の GBrain に取り込みました。次に出品者の収益を確認できます。"
     },
     "cacheLine": "キャッシュに保存 · 詳細は必要なときに",
-    "importBtn": "GBrain に取り込む",
+    "importBtn": "~/brain/packs/ に取り込む",
     "importDone": "取り込み済み ✓",
-    "importLine": "~/brain/packs/ に 3ページ追加"
+    "importLine": "~/brain/packs/stripe-double-charge-prevention/ に 3ページ追加"
   },
   "en": {
     "ext": "Extension for GBrain",
@@ -468,11 +468,11 @@
       ],
       "e0": "The author’s dashboard (test data)",
       "eEarned": "+$0.45 from this purchase",
-      "aImported": "Imported into your GBrain, usable by any agent."
+      "aImported": "Imported into your GBrain. Next, see the author's earnings."
     },
     "cacheLine": "cached · details on demand",
-    "importBtn": "Import to GBrain",
+    "importBtn": "Import to ~/brain/packs/",
     "importDone": "Imported ✓",
-    "importLine": "3 pages added to ~/brain/packs/"
+    "importLine": "3 pages added to ~/brain/packs/stripe-double-charge-prevention/"
   }
 }

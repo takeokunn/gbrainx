@@ -13,15 +13,15 @@ export function AgentView({ view, data }: { view: DemoView; data: TerminalData }
       <div style={{ padding: "12px 20px", borderBottom: `1px solid ${palette.navyBorder}` }}>● ● ● <span style={{ marginLeft: 16 }}>{t.termTitle}</span></div>
       <div className="demo-term-body" style={{ padding: "22px 24px", overflowWrap: "anywhere" }}>
         {data.rows.filter(row => row.phase <= phase).map((row, index) => (
-          <div key={index} data-t-phase={row.phase || undefined}>{row.content}</div>
+          <div key={index} data-t-phase={row.phase || undefined} style={state.imported && index === data.rows.length - 1 ? { marginTop: 16, padding: "12px 14px", border: `1px solid ${palette.mint}`, borderRadius: 8, background: palette.navyPanel, fontWeight: 700 } : undefined}>{row.content}</div>
         ))}
         {running && <span aria-hidden="true" style={{ animation: "demo-cursor 1s steps(1) infinite" }}>▍</span>}
       </div>
       <div style={{ padding: "12px 24px", borderTop: `1px solid ${palette.navyBorder}`, display: "flex", gap: 24, flexWrap: "wrap" }}><span>{t.budget} {data.budget} / {data.budgetLimit}</span><span>{t.statusMounted} · {data.loadedPack}</span></div>
     </div>
     <div style={{ display: "flex", gap: 12, marginTop: 20, flexWrap: "wrap", alignItems: "center" }}>
-      <button type="button" onClick={actions.play} disabled={running} style={{ ...button, background: phase === 6 ? palette.white : palette.navy, color: phase === 6 ? palette.navy : palette.white }}>{running ? t.playing : phase === 6 ? t.replay : t.play}</button>
       {phase === 6 && <button type="button" onClick={() => actions.setView("earnings")} style={{ ...button, background: palette.navy, color: palette.white }}>{t.toEarn}</button>}
+      <button type="button" onClick={actions.play} disabled={running} style={{ ...button, background: phase === 6 ? palette.white : palette.navy, color: phase === 6 ? palette.navy : palette.white }}>{running ? t.playing : phase === 6 ? t.replay : t.play}</button>
       {phase === 6 && <button type="button" onClick={actions.importPack} disabled={state.imported} style={{ ...button, display: "inline-flex", alignItems: "center", gap: 8, minHeight: 50, border: `1.5px solid ${palette.navy}`, background: palette.white, color: palette.navy, opacity: state.imported ? 0.6 : 1 }}>
         <svg width="16" height="16" viewBox="72 36 56 56" aria-hidden="true">
           <g transform="translate(100 62) scale(0.9) translate(-100 -62)"><path d="M100 40 c-10 0 -22 2 -24 12 c-10 2 -14 14 -8 22 c-4 10 4 20 14 18 c4 6 12 6 18 2 M100 40 c10 0 22 2 24 12 c10 2 14 14 8 22 c4 10 -4 20 -14 18 c-4 6 -12 6 -18 2 M100 40 v56" fill="none" stroke={palette.navy} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></g>
