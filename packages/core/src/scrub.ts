@@ -27,6 +27,109 @@ function entropy(value: string): number {
 }
 
 const homePath = /(?:\/(?:Users|home)\/[^/\s\\]+(?:\/|\\)|\b[A-Za-z]:\\Users\\[^/\s\\]+\\)/gi;
+const gbrainPath = /~[\\/]\.gbrain(?:[\\/](?:\\[ \t]|[^\s\]})"'<>,;])*)?(?=$|[\s\]})"'<>,;])/gi;
+
+function scrubSourceMetadata(input: string, replace: (value: string) => string): string {
+  const lines = input.split(/(?<=\n)|(?<=\r)(?!\n)/);
+  let start = -1;
+  let fence = '';
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (marker) {
+      if (!fence) fence = marker;
+      else if (marker[0] === fence[0] && marker.length >= fence.length) fence = '';
+      continue;
+    }
+    if (fence || !/^\uFEFF?(?:---|\.\.\.)[ \t]*(?:#.*)?(?:\r\n|\n|\r)?$/.test(line)) continue;
+    if (start < 0) {
+      if (line.replace(/^\uFEFF/, '').startsWith('---')) start = i;
+      continue;
+    }
+    for (let j = start + 1; j < i; j++) {
+      const explicit = /^[ \t]*(?:-[ \t]+)?\?[ \t]+["']?(?:raw_source|source_path|source_file|source_uri|source_url|import_source|transcript_source|original_source|origin|source)["']?[ \t]*(?:\r\n|\n|\r)$/i.test(lines[j]);
+      if (explicit && j + 1 < i) {
+        const item = /^([ \t]*:[ \t]*)([^\r\n]*)(\r\n|\n|\r|$)/.exec(lines[j + 1]);
+        if (item) {
+          let value = item[2];
+          let end = j + 2;
+          const indent = /^[ \t]*/.exec(lines[j + 1])![0].length;
+          while (end < i && (!lines[end].trim() || (/^[ \t]+\S/.test(lines[end]) && /^[ \t]*/.exec(lines[end])![0].length > indent))) {
+            value += item[3] + lines[end].replace(/(?:\r\n|\n|\r)$/, '');
+            lines[end++] = '';
+          }
+          if (!/^\[REDACTED_SOURCE_\d+\]$/.test(value)) lines[j + 1] = `${item[1]}${replace(value)}${item[3]}`;
+          j = end - 1;
+          continue;
+        }
+      }
+      const flow = /[{,][ \t]*["']?(?:raw_source|source_path|source_file|source_uri|source_url|import_source|transcript_source|original_source|origin|source)["']?[ \t]*:/i.test(lines[j])
+        || /[{,][ \t]*"[^"\r\n]*\\/.test(lines[j]);
+      if (flow) {
+        const value = lines[j].replace(/(?:\r\n|\n|\r)$/, '');
+        const newline = lines[j].slice(value.length);
+        const purchase = /[{,][ \t]*["']?source["']?[ \t]*:[ \t]*(?:gbrainx|"gbrainx"|'gbrainx')[ \t]*(?=[,}])/i.test(value);
+        const indent = /^[ \t]*/.exec(value)![0];
+        lines[j] = `${indent}redacted_source: ${replace(value)}${newline}${purchase ? `${indent}source: gbrainx${newline}` : ''}`;
+        continue;
+      }
+      const match = /^([ \t]*(?:-[ \t]+)*("(?:[^"\\]|\\.)*"|'[^']*'|[A-Za-z_][A-Za-z0-9_-]*)[ \t]*:[ \t]*)([^\r\n]*)(\r\n|\n|\r|$)/.exec(lines[j]);
+      const baseIndent = /^[ \t]*/.exec(lines[j])![0].length;
+      const nextIsContinuation = j + 1 < i && /^[ \t]+\S/.test(lines[j + 1])
+        && !/^[ \t]+["']?[A-Za-z_][A-Za-z0-9_-]*["']?[ \t]*:/.test(lines[j + 1]);
+      if (!match) continue;
+      const rawKey = match[2].replace(/^["']|["']$/g, '');
+      const key = rawKey.replace(/\\x([0-9a-f]{2})|\\u([0-9a-f]{4})/gi, (_, x: string, u: string) => String.fromCharCode(parseInt(x ?? u, 16))).toLowerCase();
+      if (!/^(?:raw_source|source_path|source_file|source_uri|source_url|import_source|transcript_source|original_source|origin|source)$/.test(key) && !rawKey.includes('\\')) continue;
+      const purchased = key === 'source' && /^(?:gbrainx|"gbrainx"|'gbrainx')\s*(?:#.*)?$/i.test(match[3]);
+      if (purchased) {
+        if (nextIsContinuation) {
+          const parts: string[] = [];
+          let end = j + 1;
+          while (end < i && /^[ \t]+\S/.test(lines[end])
+            && !/^[ \t]+["']?[A-Za-z_][A-Za-z0-9_-]*["']?[ \t]*:/.test(lines[end])) {
+            parts.push(lines[end].replace(/(?:\r\n|\n|\r)$/, ''));
+            lines[end++] = '';
+          }
+          const indent = /^[ \t]*/.exec(match[1])![0];
+          lines[j] += `${indent}redacted_source: ${replace(parts.join(match[4]))}${match[4]}`;
+          j = end - 1;
+        }
+        continue;
+      }
+      if (/^\[REDACTED_SOURCE_\d+\]$/.test(match[3])) continue;
+      let value = match[3];
+      let end = j + 1;
+      const quote = value[0] === '"' || value[0] === "'" ? value[0] : '';
+      const hasClosingQuote = (text: string, offset: number): boolean => {
+        for (let k = offset; k < text.length; k++) {
+          if (quote === '"' && text[k] === '\\') { k++; continue; }
+          if (text[k] !== quote) continue;
+          if (quote === "'" && text[k + 1] === "'") { k++; continue; }
+          return true;
+        }
+        return false;
+      };
+      if (quote && !hasClosingQuote(value, 1)) {
+        while (end < i) {
+          const next = lines[end].replace(/(?:\r\n|\n|\r)$/, '');
+          value += match[4] + next;
+          lines[end++] = '';
+          if (hasClosingQuote(next, 0)) break;
+        }
+      } else if (!quote) {
+        while (end < i && (!lines[end].trim() || (/^[ \t]+\S/.test(lines[end]) && /^[ \t]*/.exec(lines[end])![0].length > baseIndent))) {
+          value += match[4] + lines[end].replace(/(?:\r\n|\n|\r)$/, '');
+          lines[end++] = '';
+        }
+      }
+      lines[j] = `${match[1]}${replace(value)}${match[4]}`;
+      j = end - 1;
+    }
+    start = -1;
+  }
+  return lines.join('');
+}
 
 function wordSlug(value: string): boolean {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(value)) return false;
@@ -134,6 +237,8 @@ export function scrubDetailed(input: string, dictionary: ForbiddenDictionary = {
     changes.push({ kind: 'HOME_PATH', before: value, after: '~/' });
     return '~/';
   });
+  markdown = markdown.replace(gbrainPath, (value) => record('GBRAIN_PATH', value));
+  markdown = scrubSourceMetadata(markdown, (value) => record('SOURCE', value));
   for (const { kind, pattern, group } of patterns) {
     markdown = markdown.replace(pattern, (...args: unknown[]) => {
       const whole = args[0] as string;
@@ -161,6 +266,8 @@ export function scrubDetailed(input: string, dictionary: ForbiddenDictionary = {
 function scanWithoutRescan(markdown: string, dictionary: ForbiddenDictionary): number {
   let count = 0;
   count += [...markdown.matchAll(homePath)].length;
+  count += [...markdown.matchAll(gbrainPath)].length;
+  scrubSourceMetadata(markdown, () => { count++; return ''; });
   if (/-----BEGIN [A-Z ]{0,32}PRIVATE KEY-----/.test(markdown)) count++;
   for (const { pattern, group } of patterns) {
     for (const match of markdown.matchAll(pattern)) {

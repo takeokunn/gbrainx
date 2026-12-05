@@ -6,12 +6,13 @@ describe('paths, slugs and secrets', () => {
     const slug = 'maintaining-reliable-application-deployments';
     const text = `---\nraw_source: /workspace/knowledge/${slug}.md\n---\n# ${slug}\nSee [[${slug}]] and /workspace/project/${slug}.md`;
     const page = parse([{ name: `${slug}.md`, markdown: text }])[0];
-    expect(classify(page)).toBe('expertise');
+    expect(classify(page)).toBe('secret');
     const scrubbed = scrubDetailed(text);
-    expect(scrubbed.markdown).toBe(text);
+    expect(scrubbed.markdown).toBe(text.replace(`/workspace/knowledge/${slug}.md`, '[REDACTED_SOURCE_1]'));
     expect(scrubbed.remaining).toBe(0);
-    const pack = createPack([page], { title: slug, version: 'v1', domain: 'ops', errorSignatures: ['deploy failed'], eval: { without: 'failed', with: 'passed', recorded: true }, createdAt: '2026-01-01' });
+    const pack = createPack([{ ...page, keep: true }], { title: slug, version: 'v1', domain: 'ops', errorSignatures: ['deploy failed'], eval: { without: 'failed', with: 'passed', recorded: true }, createdAt: '2026-01-01' });
     expect(pack.pages[0].markdown).toContain(`[[${slug}]]`);
+    expect(pack.markdown).not.toContain(`/workspace/knowledge/${slug}.md`);
   });
 
   it('anonymizes home prefixes while preserving the path and repeated secret labels', () => {

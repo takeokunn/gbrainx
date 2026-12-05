@@ -4,6 +4,108 @@ import { buildForbiddenDictionary, rescan, scrubDetailed } from '../src/scrub';
 import type { Page } from '../src';
 
 describe('layered scrubbing', () => {
+  it('redacts additional source keys in ordinary, list, flow and explicit forms', () => {
+    const input = '---\nsource_uri: firstvalue\n- source_url: secondvalue\nmetadata: {import_source: thirdvalue}\n? transcript_source\n: fourthvalue\n---\nbody';
+    const result = scrubDetailed(input);
+    for (const value of ['firstvalue', 'secondvalue', 'thirdvalue', 'fourthvalue']) expect(result.markdown).not.toContain(value);
+    expect(rescan(input)).toBe(4);
+    expect(result.remaining).toBe(0);
+  });
+  it('redacts varied YAML key syntax and commented frontmatter delimiters', () => {
+    const input = '\uFEFF--- # frontmatter\nraw_source : firsthidden\n- - raw_source: secondhidden\n"raw_\\x73ource": thirdhidden\n---\nbody';
+    const result = scrubDetailed(input);
+    for (const value of ['firsthidden', 'secondhidden', 'thirdhidden']) expect(result.markdown).not.toContain(value);
+    expect(rescan(input)).toBe(3);
+    expect(result.remaining).toBe(0);
+  });
+  it('redacts YAML explicit source keys and their continuations', () => {
+    const input = '---\n? raw_source\n: hiddenvalue\n  continuedvalue\n---\nbody';
+    const result = scrubDetailed(input);
+    expect(result.markdown).not.toContain('hiddenvalue');
+    expect(result.markdown).not.toContain('continuedvalue');
+    expect(result.markdown).toContain(': [REDACTED_SOURCE_1]');
+    expect(rescan(input)).toBe(1);
+    expect(result.remaining).toBe(0);
+  });
+  it('redacts source values and continuations in YAML lists', () => {
+    const input = '---\nitems:\n  - raw_source: hiddenvalue\n    continuedvalue\n  - "source_path": |\n      anothersecret\n---\nbody';
+    const result = scrubDetailed(input);
+    expect(result.markdown).not.toContain('hiddenvalue');
+    expect(result.markdown).not.toContain('continuedvalue');
+    expect(result.markdown).not.toContain('anothersecret');
+    expect(rescan(input)).toBe(2);
+    expect(result.remaining).toBe(0);
+  });
+  it('keeps the purchase marker while removing its indented continuation', () => {
+    const input = '---\nsource: gbrainx\n  privatevalue\n  another value\n---\nbody';
+    const result = scrubDetailed(input);
+    expect(result.markdown).toContain('source: gbrainx\n');
+    expect(result.markdown).not.toContain('privatevalue');
+    expect(result.markdown).not.toContain('another value');
+    expect(rescan(input)).toBe(1);
+    expect(result.remaining).toBe(0);
+  });
+  it('redacts plain scalar continuations, flow mappings and CR-only lines', () => {
+    const input = '---\rsource: gbrainx\rraw_source: hello\r  hiddenvalue\rmetadata: {raw_source: private, source: gbrainx}\r---\rbody';
+    const result = scrubDetailed(input);
+    expect(result.markdown).not.toContain('hiddenvalue');
+    expect(result.markdown).not.toContain('private');
+    expect(result.markdown).toContain('source: gbrainx');
+    expect(result.changes.some(({ before }) => before.includes('hiddenvalue'))).toBe(true);
+    expect(rescan(input)).toBe(2);
+    expect(result.remaining).toBe(0);
+  });
+  it('redacts gbrain directories beside punctuation and paths with escaped spaces', () => {
+    const input = String.raw`~/.gbrain, ~/.gbrain/pages/example\ file.md`;
+    const result = scrubDetailed(input);
+    expect(result.markdown).toBe('[REDACTED_GBRAIN_PATH_1], [REDACTED_GBRAIN_PATH_2]');
+    expect(rescan(input)).toBe(2);
+    expect(result.remaining).toBe(0);
+  });
+  it('redacts quoted multiline values and indented or quoted source keys', () => {
+    const input = `---\nsource: gbrainx # imported\n  raw_source: "first\n    second\n    third"\n'raw_source': 'fourth\n  fifth'\n"source_path": example\n---\nbody`;
+    const result = scrubDetailed(input);
+    expect(result.markdown).toContain('source: gbrainx # imported');
+    for (const value of ['first', 'second', 'third', 'fourth', 'fifth', 'example']) expect(result.markdown).not.toContain(value);
+    expect(result.changes.filter(({ kind }) => kind === 'SOURCE')).toHaveLength(3);
+    expect(result.changes.some(({ before }) => before.includes('second') && before.includes('third'))).toBe(true);
+    expect(rescan(input)).toBe(3);
+    expect(result.remaining).toBe(0);
+  });
+  it('redacts source metadata and gbrain paths while preserving standalone UUIDs', () => {
+    const id = '12345678-1234-1234-1234-123456789abc';
+    const input = `---\nsource: gbrainx\nraw_source: ~/example/${id}.md\nsource_path: |\n  ~/example/${id}.md\n  another line\ntitle: Example\n---\n~/.gbrain/pages/${id}.md\n${id}`;
+    const result = scrubDetailed(input);
+    expect(result.markdown).toContain('source: gbrainx');
+    expect(result.markdown).toContain(`\n${id}`);
+    expect(result.markdown).not.toContain(`~/example/${id}`);
+    expect(result.markdown).not.toContain('another line');
+    expect(result.markdown).not.toContain(`pages/${id}`);
+    expect(result.changes.find(({ kind, before }) => kind === 'SOURCE' && before.includes('another line'))).toBeDefined();
+    expect(result.remaining).toBe(0);
+    expect(rescan(input)).toBeGreaterThan(0);
+  });
+
+  it('respects source keys, markdown fences and path boundaries', () => {
+    const input = '```yaml\n---\nsource: example\n---\n```\n---\nsource: external\nraw_source_extra: public\n---\nraw_source: public\n~/.gbrainish/example';
+    const result = scrubDetailed(input);
+    expect(result.markdown).toContain('source: example');
+    expect(result.markdown).toContain('source: [REDACTED_SOURCE_1]');
+    expect(result.markdown).toContain('raw_source_extra: public');
+    expect(result.markdown).toContain('raw_source: public');
+    expect(result.markdown).toContain('~/.gbrainish/example');
+    expect(result.remaining).toBe(0);
+  });
+
+  it('scans long source metadata and gbrain paths within the time bound', () => {
+    const input = `---\nraw_source: ${'a'.repeat(100_000)}\n---\n~/.gbrain/${'b'.repeat(100_000)}`;
+    const start = performance.now();
+    const result = scrubDetailed(input);
+    expect(result.remaining).toBe(0);
+    expect(result.markdown).not.toContain('a'.repeat(100));
+    expect(result.markdown).not.toContain('b'.repeat(100));
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
   it('matches ASCII dictionary terms at alphanumeric boundaries only', () => {
     const dictionary = { terms: ['Key', '日本語'], shared: [] };
     const input = 'orderKey Key Key! (Key) Key2 2Key _Key_ key 日本語文';
