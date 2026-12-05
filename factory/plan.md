@@ -34,6 +34,20 @@
 | Live E2E | 公開 URL で live の E2E を回し、実況に報告 | 確認手順に応じて決める | no | - | held（公開 URL での実行待ち） |
 | T14 | 実機の E2E（Claude Code、人が手元で回す） | 手順書 `docs/` | no | - | held（人の作業） |
 | T6 | 公開と予備（公開 URL で A-4 を通す、90秒の録画） | T2〜T5 のあと。録画は人 | no | - | held（人の作業） |
+
+## 追加仕様
+
+ハンドオフのタスク番号は本 run と別体系。Typeform は T25 に含める。
+
+| id | 対象 | 範囲 | 共有 | レーン | 状態 |
+| --- | --- | --- | --- | --- | --- |
+| T23 | 追加仕様、画面資料、固定データの取り込み | `spec/**`、`factory/plan.md` | yes | 1 | todo（新ストリームで同期） |
+| T24 | `/demo` 3 画面の作り直し | `app/demo/**`、`app/routes/demo.tsx` | no | 2 | todo |
+| T25 | `/` と `/sell`、Typeform の導線 | `app/lp/**`、`app/routes/home.tsx`、`app/routes/sell.tsx`、`app/routes.ts`、`package.json`、`pnpm-lock.yaml` | yes | 3 | shipped（ed625419） |
+| T26 | 秘密除去の修正 | `app/server/scrub/**` | no | - | todo |
+| T27 | relay の修正 | `relay/**` | no | 5 | todo |
+| T29 | mount→load の一括改名（T21 と T27 の出荷後） | API、MCP、relay、SessionEvent 型、テスト、E2E | no | - | todo |
+
 ## Runs
 
 | 時刻 | id | ship の commit | verdict | 合格数 | 備考 |
