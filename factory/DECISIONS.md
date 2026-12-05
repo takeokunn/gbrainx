@@ -1,61 +1,61 @@
-# 決定事項
+# Decisions
 
-人への問いの受信箱。agent はチャットで質問せず、`Pending` に 1 行を足して既定値で続ける。人は `/decide <id> <choice>` で答え、`Decided` に移るのはそのときだけ。
+Inbox for questions to the human. Agents add one row to `Pending` and continue with the default instead of asking in chat. A row moves to `Decided` only when the human answers with `/decide <id> <choice>`.
 
-- id は `D1`、`D2` の連番。時刻は `date +%H:%M`。ゲートは `G1`、`G2`、ゲート外は `-`。
-- 問いは 1 文。選択肢は `A: …`、`B: …`（2〜3 個）。既定値は推奨の記号と理由 1 文。
-- 期限はゲート外の行だけに書き、書いた時刻の 15 分後にする。期限を過ぎた行は既定値で決まったものとして扱う。G1 と G2 の行は期限を書かず、既定値で進めない。
-- 止まったことは `Stops` に、時刻、誰が、種類（`permission`、`hook`、`error`、`wait`）、内容を書く。
+- Use sequential IDs `D1`, `D2`, and so on. Get the time with `date +%H:%M`. Use `G1` or `G2` for a gate and `-` otherwise.
+- Write one sentence per question. Give two or three options as `A: …`, `B: …`. Give the recommended letter and one sentence of reasoning as the default.
+- Add a deadline only for rows outside a gate, 15 minutes after the row is written. Treat expired rows as decided by the default. G1 and G2 rows have no deadline and cannot proceed on a default.
+- Record stops in `Stops` with the time, who stopped, type (`permission`, `hook`, `error`, `wait`), and details.
 
 ## Pending
 
-| id | 時刻 | ゲート | 問い | 選択肢 | 既定値（推奨） | 期限 |
+| id | Time | Gate | Question | Options | Default (recommended) | Deadline |
 | --- | --- | --- | --- | --- | --- | --- |
-| D1 | 14:10 | G1 | チーム（`team` の factory_owner、product_owner、presenter）は誰か。SPEC は「チーム 2人」とだけ書く | A: 氏名は書かず役割だけ置く、B: 人が氏名の代わりに表示名を指定する | 既定値なし。工場は止めず、`unset` のまま進む | |
-| D2 | 14:10 | G1 | 時刻（`times`）は既定のままでよいか。SPEC の「開発時間 6〜8時間」「発表 90秒」は `times` の項目ではない | A: 既定のまま、B: 人が改める | 既定値なし。A のまま進める | |
-| D3 | 14:10 | G1 | 提出（`submission`）の未確認の項目（repo の公開要否、動画の置き場、審査基準、特別賞）はいつ確かめるか。SPEC は「成果物は公開 URL 1つと予備の録画 1本」とだけ書く | A: 人が主催者に確かめて知らせる、B: 17:30 の `/pitch` までに調べる | 既定値なし。`unconfirmed` のまま進む | |
-| D4 | 14:10 | G1 | `product` の `rfs` と `first_customer` は SPEC に書かれていない。どう扱うか | A: `unset` のまま、B: 人が文面を送る | 既定値なし。A のまま進める | |
-| D5 | 14:20 | - | 台帳・パック・セッションの保存先をどうするか | A: Worker の isolate のメモリに保持する（isolate が分かれると購入済み判定がずれうる）、B: Workers KV か Durable Object に永続化する | A。SPEC C では live は発表用ノート PC 上でだけ動けばよい | 14:35 |
-| D6 | 14:20 | - | live の Claude API キー（`ANTHROPIC_API_KEY`）を、deploy した dev の Worker にも置くか | A: 手元の `.dev.vars` だけ（deploy 先は mock のまま）、B: dev の Worker secret にも置く（人が `wrangler secret put`） | A。B は人が登録したときだけ live になる | 14:35 |
-| D7 | 14:20 | - | E2E の道具と回す段階 | A: `@playwright/test` を devDependency に足し、ship のあとに公開 URL に対して回す、B: 手動確認だけ | A | 14:35 |
-| D8 | 14:41 | - | live の購入ボタンをどうするか | A: 何もしない。購入は MCP の buy が行い、画面は session SSE に追従する、B: live でもボタンから API の buy を呼ぶ | A。購入を MCP に任せる設計に合わせる | 14:56 |
-| D10 | | - | live の蒸留ノード数をどうするか | A: 入力ページ ID の 3 件に限る、B: 件数を緩める | A。SPEC T9 に従う。保持ページが 3 件に満たないと常に mock に戻る | |
-| D11 | | - | dev Worker に認証を付けるか | A: 付けない、B: 簡易トークンを付ける | A。デモ用の dev Worker とする。公開 dev に認証なしで書き込める | |
-| D12 | 14:53 | - | T21 が見つけた公開 URL の問題（job SSE の `gate_failed` はテスト ID を高エントロピー文字列として検出したためで、T19b でこの過剰拒否を修正する、session SSE は POST が seq 1・2 を返した後に GET 200 で 0 件終了）をどう扱うか | A: 原因を調べて修正し、E2E を再実行する、B: レベル B の通しを未検証として扱う | A。レベル B の通しを確認するため。`e2e/api/level-b.e2e.ts` の該当する 2 件の `test.skip` を `test` に戻し、修正前の公開環境に対して `nix develop path:./nix -c pnpm exec playwright test e2e/api/level-b.e2e.ts --reporter=list` で再現できる | 15:08 |
-| D13 | 14:51 | - | 参考データに含まれる識別子形式の例をどう扱うか | A: 無害なプレースホルダーに置き換える、B: 参考データをそのまま使う | A。公開されるファイルに個人情報や秘密の形式を持ち込まない | 15:06 |
-| D14 | 14:52 | - | 再試行のホットスワップ完了表示の時刻をどうするか | A: design に合わせて 0.9 秒で灰色、2.1 秒で緑にする、B: SPEC の表に合わせて 2.1 秒に表示する | A。画面の正本を優先し、解決時刻は維持する | 15:07 |
-| D15 | 14:52 | - | Typeform の埋め込みをいつ読み込むか | A: ボタンを押した後に動的 import する、B: ページ表示時に読み込む | A。PopupButton はマウント時に埋め込みを初期化するため、初回表示時の通信を避ける | 15:07 |
-| D16 | 15:14 | - | mount→load の改名（API・MCP・relay・SessionEvent 型・テスト・E2E）をいつ行うか | A: T21 と T27 の出荷後に T29 として一括で改名、B: 内部名は mount のままで画面だけ load に変える | A。一括で改名する | |
-| D17 | 15:14 | - | `factory/plan.md` の待ち行列に何を追記するか | A: T24（/demo 3 画面）と T29 を追記する、B: T24 だけ追記する | A。次の作業を待ち行列に明示する | |
-| D18 | 15:20 | - | F の web をどこに置くか | A: 新しいルート `/app` に置き、3 画面の部品を共有し、発表用の `/demo` の再生には手を入れない、B: `/demo` 自体を F-4 どおりに実データ化する | A。発表用の再生を保つ | 15:35 |
-| D20 | 15:20 | - | handoff の T18〜T25 を工場では F18〜F25 と呼ぶか | A: そうする | A。工場のタスク名をそろえる | 15:35 |
-| D23 | 15:46 | - | 同じセッションで購入済みのパックを再購入した場合はどうするか | A: 課金せず既存の取引を成功として返す、B: 重複として拒否する | A。MCP の再送を冪等にする | 16:01 |
-| D24 | 15:46 | - | 名前変更と public 化をいつ行うか | A: G2 でまとめ、レベル A が公開 URL で通った時点で G2 を前倒しで開始する、B: 今すぐ行う | A。P2 は全レーンの作り直しを強いるため、作業中は避ける | 16:01 |
-| D26 | 15:40 | - | `app/welcome/`（React Router のスターターの残りで、自分のテスト以外から参照されない）を消すか | A: 人が `rm -r app/welcome` を実行して消す、B: 残す | B。削除は hook が止める操作で、人が実行するときだけ進める | 15:55 |
-| D29 | 16:32 | - | 掲載例に 6 枚目の掲載例（実在の人物、本人の了解待ち） を追加するか | A: 了解の確認が書かれるまで載せず 5 枚で出す、B: 了解済みとして 6 枚目に加える | A。了解の確認が書かれるまで載せない | 16:47 |
-| D30 | 16:35 | - | npm の MCP パッケージをどう公開するか | A: `@takeokunn/gbrainx-mcp` として別に公開、B: `@takeokunn/gbrainx` 1 つに 2 つのコマンドを入れる | A。独立したパッケージ構成を保つ | 16:50 |
-| D31 | 16:26 | - | 症状の見出しから検索語を得られないときはどう扱うか | A: 保持段落から低確信度の候補を作り、作者が症状・原因・直し方・避けること・確認方法の5欄を確認して記入する、B: 候補を作らず作者が記入する | A。候補に出典を付け、作者が内容を判断する | 16:41 |
-| D32 | 16:51 | - | 英数字の禁止語の境界をどう判定するか | A: 前後が ASCII 英数字でない場合に一致させる、B: 部分一致とする | A。識別子の一部を伏せず単独の語を伏せる | 17:06 |
-| D33 | 16:54 | - | 単独の UUID を伏せるか | A: 対象のパスと取り込み元の値に含まれる UUID のみ伏せる、B: すべて伏せる | A。技術的な識別子の誤検知を避ける | 17:09 |
-| D34 | 17:06 | - | `/app` の B モード画面（local API への接続）を提出後に回すか | A: 回す、B: 今日実装する | A。変更範囲が `/app` の状態管理と local API の契約に及び、提出前に公開 URL の E2E を壊す危険が大きい。`GET /api/store` は未購入本文を除外するが `PUT /api/store` は完全な Store を要求し、`/api/buy` の取引元は `mcp` に固定されている | 17:21 |
-| D35 | 17:19 | - | 孤立ページがあるときの連結規則をどう扱うか | A: 規則は維持し、孤立したページの一覧（`isolatedPageIds`）を示す。作者はそれを外して作り直せる、B: 連結の規則を外す | A。合格条件を維持して作者が孤立ページを除ける | 17:34 |
-| D36 | 19:16 | - | Worker の LLM をどちらにするか | A: OpenAI API、B: Workers AI（binding は API キー不要。`@cf/meta/llama-3.1-8b-instruct` は JSON Mode 対応、1日 10,000 Neurons の無料枠があり、スキーマ準拠を保証しない） | A。今回の OpenAI API の実装を使う | 19:31 |
+| D1 | 14:10 | G1 | Who is on the team (`team` factory_owner, product_owner, presenter)? SPEC only says the team has two people | A: List roles without names, B: The human specifies display names instead of names | No default. Continue without stopping the factory, leaving these `unset` | |
+| D2 | 14:10 | G1 | Can the times (`times`) remain at their defaults? SPEC's 6–8 hours of development and 90-second presentation are not `times` fields | A: Keep the defaults, B: The human changes them | No default. Continue with A | |
+| D3 | 14:10 | G1 | When should the unconfirmed `submission` items (whether the repo must be public, video location, judging criteria, and special prizes) be checked? SPEC only specifies one public URL and one backup recording as deliverables | A: The human checks with the organizers and reports back, B: Research by `/pitch` at 17:30 | No default. Continue with `unconfirmed` | |
+| D4 | 14:10 | G1 | How should `product` fields `rfs` and `first_customer`, which are absent from SPEC, be handled? | A: Leave `unset`, B: The human sends the wording | No default. Continue with A | |
+| D5 | 14:20 | - | Where should ledgers, packs, and sessions be stored? | A: In Worker isolate memory (purchase status can differ between isolates), B: Persist in Workers KV or a Durable Object | A. SPEC C requires live to work only on the presentation laptop | 14:35 |
+| D6 | 14:20 | - | Should the live Claude API key (`ANTHROPIC_API_KEY`) also be placed in the deployed dev Worker? | A: Local `.dev.vars` only (the deployment remains mock), B: Also set a dev Worker secret (the human runs `wrangler secret put`) | A. B goes live only when the human registers it | 14:35 |
+| D7 | 14:20 | - | Which E2E tool and stage should be used? | A: Add `@playwright/test` as a devDependency and run against the public URL after ship, B: Manual checks only | A | 14:35 |
+| D8 | 14:41 | - | What should the live purchase button do? | A: Nothing. MCP buy performs the purchase and the UI follows session SSE, B: Call API buy from the button in live mode too | A. This follows the design that delegates purchases to MCP | 14:56 |
+| D10 | | - | How many live distillation nodes should be allowed? | A: Limit to the three input page IDs, B: Relax the count | A. Follow SPEC T9. Fewer than three retained pages always falls back to mock | |
+| D11 | | - | Should the dev Worker require authentication? | A: No, B: Add a simple token | A. It is a demo dev Worker. Public dev can be written to without authentication | |
+| D12 | 14:53 | - | How should the public URL issues found by T21 be handled (job SSE `gate_failed` detected a test ID as a high-entropy string, to be fixed as an over-rejection in T19b; session SSE GET returned 200 and ended with zero events after POST returned seq 1 and 2)? | A: Investigate and fix the causes, then rerun E2E, B: Treat the level B end-to-end flow as unverified | A. This verifies the level B flow. Restore the two relevant `test.skip` cases in `e2e/api/level-b.e2e.ts` to `test` and reproduce against the public environment before the fix with `nix develop path:./nix -c pnpm exec playwright test e2e/api/level-b.e2e.ts --reporter=list` | 15:08 |
+| D13 | 14:51 | - | How should identifier-format examples in reference data be handled? | A: Replace them with harmless placeholders, B: Use the reference data unchanged | A. Do not introduce personal information or secret formats into public files | 15:06 |
+| D14 | 14:52 | - | When should retry hot-swap completion be displayed? | A: Gray at 0.9 seconds and green at 2.1 seconds to match the design, B: Display at 2.1 seconds to match the SPEC table | A. Prioritize the screen source of truth and retain the resolution time | 15:07 |
+| D15 | 14:52 | - | When should the Typeform embed load? | A: Dynamically import after the button is pressed, B: Load on page display | A. PopupButton initializes the embed on mount, so this avoids network requests on initial display | 15:07 |
+| D16 | 15:14 | - | When should mount be renamed to load across API, MCP, relay, SessionEvent types, tests, and E2E? | A: Rename all at once as T29 after T21 and T27 ship, B: Keep mount internally and change only the UI to load | A. Rename all at once | |
+| D17 | 15:14 | - | What should be added to the queue in `factory/plan.md`? | A: Add T24 (/demo three screens) and T29, B: Add only T24 | A. Make the next work explicit in the queue | |
+| D18 | 15:20 | - | Where should the F web interface go? | A: Put it at the new route `/app`, share components across the three screens, and leave presentation playback at `/demo` unchanged, B: Convert `/demo` itself to real data as in F-4 | A. Preserve presentation playback | 15:35 |
+| D20 | 15:20 | - | Should handoff tasks T18–T25 be called F18–F25 in the factory? | A: Yes | A. Keep factory task names consistent | 15:35 |
+| D23 | 15:46 | - | What happens when a pack already purchased in the same session is purchased again? | A: Return the existing transaction as a success without charging, B: Reject it as a duplicate | A. Make MCP retries idempotent | 16:01 |
+| D24 | 15:46 | - | When should renaming and making the repository public happen? | A: Combine them at G2 and start G2 early when level A passes at the public URL, B: Do them now | A. P2 forces every lane to be recreated, so avoid it during work | 16:01 |
+| D26 | 15:40 | - | Should `app/welcome/` (a React Router starter remnant referenced only by its own tests) be removed? | A: The human removes it with `rm -r app/welcome`, B: Keep it | B. The hook blocks deletion, so proceed only when the human performs it | 15:55 |
+| D29 | 16:32 | - | Should a sixth example featuring a real person be added while their consent is pending? | A: Publish five until consent is recorded, B: Add the sixth assuming consent | A. Do not include it until consent is recorded | 16:47 |
+| D30 | 16:35 | - | How should the npm MCP package be published? | A: Publish separately as `@takeokunn/gbrainx-mcp`, B: Put both commands in `@takeokunn/gbrainx` | A. Preserve the separate package structure | 16:50 |
+| D31 | 16:26 | - | What happens when no search term can be extracted from a symptom heading? | A: Create a low-confidence candidate from retained paragraphs and have the author review and fill in the five fields for symptom, cause, fix, avoidance, and verification, B: Have the author fill them in without a candidate | A. Attach sources to the candidate and let the author judge its content | 16:41 |
+| D32 | 16:51 | - | How should boundaries of alphanumeric denylisted words be matched? | A: Match when neither neighboring character is ASCII alphanumeric, B: Match substrings | A. Redact standalone words without redacting parts of identifiers | 17:06 |
+| D33 | 16:54 | - | Should standalone UUIDs be redacted? | A: Redact only UUIDs in target paths and source values, B: Redact all UUIDs | A. Avoid false positives for technical identifiers | 17:09 |
+| D34 | 17:06 | - | Should the `/app` mode B screen (local API connection) be deferred until after submission? | A: Defer it, B: Implement it today | A. The change spans `/app` state management and the local API contract and has a high risk of breaking public URL E2E before submission. `GET /api/store` excludes unpurchased content, but `PUT /api/store` requires a complete Store, and `/api/buy` fixes the transaction source to `mcp` | 17:21 |
+| D35 | 17:19 | - | How should the connectivity rule handle isolated pages? | A: Keep the rule and list isolated pages (`isolatedPageIds`), allowing the author to exclude them and rebuild, B: Remove the connectivity rule | A. Keep the acceptance condition while letting the author exclude isolated pages | 17:34 |
+| D36 | 19:16 | - | Which LLM should the Worker use? | A: OpenAI API, B: Workers AI (the binding needs no API key; `@cf/meta/llama-3.1-8b-instruct` supports JSON Mode, has a free allowance of 10,000 Neurons per day, and does not guarantee schema compliance) | A. Use the current OpenAI API implementation | 19:31 |
 
 ## Decided
 
-| id | 時刻 | ゲート | 選んだもの | 決めた人 |
+| id | Time | Gate | Choice | Decided by |
 | --- | --- | --- | --- | --- |
-| D9 | 15:46 | - | npm の公開方針は D19 の決定に置き換えた | operator |
-| D19 | 15:46 | - | `gbrainx` と `gbrainx-mcp` を CI から npm に公開する | operator |
-| D21 | 15:28 | - | 架空メールは A: 予約ドメインだけ除外する。B: サンプルのメールを読み込み時に組み立てる | orchestrator |
-| D25 | 15:46 | - | private-terraform の `github_actions_secret` に `var.NPM_TOKEN` を追加し、P3 の apply で登録する | operator |
-| D27 | 15:50 | - | `typeform-button.tsx` のクリックのテストに jsdom を使う。A: `jsdom` を devDependency に足し、テストを `// @vitest-environment jsdom` で書く | orchestrator |
-| D28 | 16:17 | G2 | A: ルートと両 npm パッケージのライセンスを MIT とする | operator |
+| D9 | 15:46 | - | The npm publication policy was superseded by D19 | operator |
+| D19 | 15:46 | - | Publish `gbrainx` and `gbrainx-mcp` to npm from CI | operator |
+| D21 | 15:28 | - | For fictional emails, A: Exclude only reserved domains. B: Assemble sample emails at load time | orchestrator |
+| D25 | 15:46 | - | Add `var.NPM_TOKEN` to private-terraform's `github_actions_secret` and register it with the P3 apply | operator |
+| D27 | 15:50 | - | Use jsdom for the `typeform-button.tsx` click test. A: Add `jsdom` as a devDependency and write the test with `// @vitest-environment jsdom` | orchestrator |
+| D28 | 16:17 | G2 | A: License the root and both npm packages under MIT | operator |
 
-- core の時間上限テスト（`packages/core/test/regression.test.ts`、`packages/core/test/search-input.test.ts`）は、マシン全体に負荷がかかると落ちる。合否の基準は CI の単独実行とし、テストは変えない。
+- The core time-limit tests (`packages/core/test/regression.test.ts`, `packages/core/test/search-input.test.ts`) fail under machine-wide load. Use an isolated CI run as the pass criterion and leave the tests unchanged.
 
 ## Stops
 
-| 時刻 | 誰が | 種類 | 内容 |
+| Time | Who | Type | Details |
 | --- | --- | --- | --- |
-| 14:10 | orchestrator | wait | G1 の文面（`spec/SPEC.md`）の 3 行目「日付 · 氏名」の 1 行を、チームの個人情報にあたるため書き写さなかった。それ以外は一字も変えていない。`factory/profile.json` の `product` の `user` と `problem` は、`spec/SPEC.md` の「全体構成」と A-5 の課題の文から一語も変えずに抜き出した |
+| 14:10 | orchestrator | wait | The third line of the G1 text in `spec/SPEC.md`, “date · name”, was not copied because it contains team personal information. Everything else was copied unchanged. The `product` fields `user` and `problem` in `factory/profile.json` were extracted verbatim from the overall structure and A-5 problem statements in `spec/SPEC.md` |
