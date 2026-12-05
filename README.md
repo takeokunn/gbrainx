@@ -96,7 +96,7 @@ spec/SPEC.md -> human approval -> plan -> build -> hidden scenarios -> deploy
 | Gate | Decided by a human | Enforced by |
 | --- | --- | --- |
 | G1 Idea | Who the user is and which problem we solve | `spec/SPEC.md` header and `product` in `factory/profile.json` |
-| G2 Publish | This public snapshot and the submitted URLs | After a secret scan, an agent runs `./ops publish push` and the Terraform apply; a human approves each in the permission prompt |
+| G2 Publish | Making the repository public and the submitted URLs | After a secret scan, an agent runs `./ops publish push` and the Terraform apply; a human approves each in the permission prompt |
 
 Everything else is automatic: `./ops ship` scans the diff with gitleaks and builds before every push, GitHub Actions builds again before it deploys, and `./ops rollback` restores the previous Worker version after a human approves it.
 
@@ -144,4 +144,4 @@ The earlier server in `mcp/` (tools search, simulate, buy, load, against the dep
 
 ## About this repository
 
-The history was replaced with this single snapshot commit when the repository became public. Research notes and drafts are not included.
+The history keeps the commits made while the factory (`factory/`, `.claude/`) and the app were built in private. The commit titled "Submission snapshot" marks the point where the repository became public, and the commits after it are changes made after publication. The tree at that snapshot leaves out research notes and drafts; earlier commits may contain them.
