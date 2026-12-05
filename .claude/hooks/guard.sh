@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # PreToolUse guard. Exit 2 blocks the tool call and shows stderr to Claude.
-# Permission deny rules do not stop shell reads such as `cat scenarios/x`, so the
-# hidden-scenario, push, publish and builder-scope rules are enforced here as well.
+# Permission rules match command text and do not stop shell reads such as `cat scenarios/x`, so the
+# hidden-scenario, push, publish, human-approval and builder-scope rules are enforced here as well.
 set -euo pipefail
 input="$(cat)"
 root="${CLAUDE_PROJECT_DIR:-$PWD}"
+app_rel=app # keep in step with app_rel in ./ops
 tool="$(jq -r '.tool_name // ""' <<<"$input")"
 path="$(jq -r '.tool_input.file_path // .tool_input.path // ""' <<<"$input")"
 command="$(jq -r '.tool_input.command // ""' <<<"$input")"
@@ -14,47 +15,49 @@ block() { echo "$1" >&2; exit 2; }
 
 # Only scenarios/ as a path counts; the word in a commit message or a Grep regex does not.
 scenario_block="scenarios/ is human-only. Add a row to factory/DECISIONS.md instead."
-case "$command" in
-  *factory/verify.sh* | *factory/adopt.sh*) ;;
-  *)
-    if grep -qE "(^|[^[:alnum:]_.-])scenarios/|(^|[[:space:]])scenarios[[:space:]]*($|[;|&])" <<<"$command"; then
-      block "$scenario_block"
-    fi
-    ;;
-esac
+if ! grep -qE "(^|[[:space:]/])ops[[:space:]]+verify([[:space:]]|$)" <<<"$command" &&
+  grep -qE "(^|[^[:alnum:]_.-])scenarios/|(^|[[:space:]])scenarios[[:space:]]*($|[;|&])" <<<"$command"; then
+  block "$scenario_block"
+fi
 case "$path" in scenarios | scenarios/* | */scenarios | */scenarios/*) block "$scenario_block" ;; esac
 if [ "$tool" = Glob ]; then case "$pattern" in *scenarios*) block "$scenario_block" ;; esac; fi
 
-# Destructive commands. run.sh starts the builder with bypassPermissions, so settings.json does not stop these.
+# Destructive commands. ./ops loop starts the builder with bypassPermissions, so settings.json does not stop these.
 if grep -qE "(^|[;&|[:space:]])(rm[[:space:]]+-[[:alpha:]]*[rR]|git[[:space:]]+(reset[[:space:]]+--hard|clean)|jj[[:space:]]+(abandon|undo|op[[:space:]]+(restore|revert))|sudo|dd[[:space:]]+if=|mkfs)" <<<"$command"; then
   block "destructive command; a human runs it if it is needed"
 fi
 
-# The submission Worker and environment are gone; nothing builds, deploys or rolls back under that name.
-if grep -qE "CLOUDFLARE_ENV=submission|--env[= ]submission|-e[[:space:]]+submission|rollback\.sh[[:space:]]+submission|c0mpiled15-submission" <<<"$command"; then
-  block "the submission environment is not used; the dev Worker is the submitted one"
-fi
-
-# Every push to the private repo goes through factory/ship.sh, which scans for secrets and builds first.
+# Every push to the private repo goes through ./ops ship, which scans for secrets and builds first.
 case "$command" in
-  *"git push"*) block "push with bash factory/ship.sh (secret scan and build run before the push)" ;;
+  *"git push"*) block "push with ./ops ship (secret scan and build run before the push)" ;;
 esac
 
-# G2: the public snapshot is pushed by a human typing y in a terminal.
+# Visibility goes through Terraform; ref and run deletions happen only inside ./ops publish push.
 case "$command" in
-  *publish/push.sh*) block "publish/push.sh is run by a human (gate G2). Report the scan result and stop." ;;
-esac
-
-# G2: only a human changes what the public sees: history replacement, visibility, ref and run deletion.
-case "$command" in
-  *--visibility* | *"gh run delete"* | *"-X DELETE"* | *"--method DELETE"*) block "G2 is human only: history replacement goes through publish/push.sh, visibility through Terraform" ;;
+  *--visibility* | *"gh run delete"* | *"-X DELETE"* | *"--method DELETE"*) block "visibility changes go through Terraform, and ref and run deletions only through ./ops publish push" ;;
 esac
 case "$cwd" in
-  */.work/publish/*) case "$command" in *push*) block "pushing from .work/publish is gate G2 (human only)" ;; esac ;;
+  */.work/publish/*) case "$command" in *push*) block "pushing from .work/publish bypasses ./ops publish push" ;; esac ;;
 esac
 
+# Operations a human approves in the permission prompt (ask rules in settings.json): the G2 history replacement,
+# Terraform apply (public visibility), local deploys and rollbacks, and anything named submission.
+human_ops='(^|[^[:alnum:]_])ops[[:space:]]+(publish[[:space:]]+push|rollback)|wrangler[[:space:]]+(deploy|rollback|versions[[:space:]]+(upload|deploy))([[:space:]]|$)|wrangler[[:space:]]+d1[[:space:]].*--remote|run[[:space:]]+deploy([[:space:]]|$)|terraform[^;&|]*[[:space:]]apply|CLOUDFLARE_ENV=submission|--env[= ]submission|-e[[:space:]]+submission|c0mpiled15-submission'
+if [ "$tool" = Bash ] && grep -qE "$human_ops" <<<"$command"; then
+  # claude -p denies ask rules on its own; the builder is blocked here too, so neither depends on the mode.
+  if [ "${FACTORY_ROLE:-}" = builder ]; then block "builder may not deploy, roll back, publish or apply; the lead does it after a human approves"; fi
+  # The ask rules match ./ops in this exact form; another spelling could miss them.
+  if grep -qE "ops[[:space:]]+(publish[[:space:]]+push|rollback)" <<<"$command" &&
+    ! grep -qE "^\./ops (publish push|rollback( [[:alnum:]-]+)?)$" <<<"$command"; then
+    block "run it exactly as ./ops publish push or ./ops rollback [<version-id>], alone, so the human approval prompt appears"
+  fi
+  # Ask the human even if a settings rule misses this spelling. Ask rules prompt in every mode, bypassPermissions included.
+  jq -cn '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "needs a human approval (CLAUDE.md, human approvals)"}}'
+  exit 0
+fi
+
 # Personal data, private names and secrets are never written anywhere in the repository: its whole
-# history goes public at submission (publish/push.sh replaces it, but GitHub may keep old commits by SHA).
+# history goes public at submission (./ops publish push replaces it, but GitHub may keep old commits by SHA).
 case "$tool" in
   Edit | Write | MultiEdit)
     case "$path" in
@@ -81,8 +84,11 @@ esac
 
 if [ "${FACTORY_ROLE:-}" = builder ]; then
   case "$tool" in
-    Edit | Write) case "$path" in "$root"/app/* | app/*) ;; *) block "builder may edit only app/ (got: $path)" ;; esac ;;
-    Bash) case "$command" in *"git push"* | *ship.sh* | *rollback.sh* | *wrangler* | *"gh "* | *deploy*) block "builder may not push, deploy or call GitHub; factory/run.sh ships after the scenarios pass" ;; esac ;;
+    Edit | Write) case "$path" in "$root/$app_rel"/* | "$app_rel"/*) ;; *) block "builder may edit only $app_rel/ (got: $path)" ;; esac ;;
+    Bash)
+      case "$command" in *"git push"* | *wrangler* | *"gh "* | *deploy*) block "builder may not push, deploy or call GitHub; ./ops loop ships after the scenarios pass" ;; esac
+      if grep -qE "(^|[[:space:]/])ops[[:space:]]+(ship|loop|rollback|publish)" <<<"$command"; then block "builder may not ship, publish or start another loop"; fi
+      ;;
   esac
 fi
 exit 0

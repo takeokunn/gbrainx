@@ -14,7 +14,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 
 - 割り当てられたパスの外を編集する。
 - `scenarios/` を読む、一覧する、検索する。シナリオの入力だけに合わせた分岐を書く。
-- push（`jj git push`、`git push`、`factory/ship.sh`）、デプロイ、`factory/run.sh` や `publish/push.sh` の実行、`gh` の呼び出し。push は lead が `ship.sh` で行う。
+- push（`jj git push`、`git push`、`./ops ship`）、デプロイ、`./ops loop` や `./ops publish push` の実行、`gh` の呼び出し。push は lead が `./ops ship` で行う。
 - `factory/state.json`、`factory/DECISIONS.md` の `Decided`、`spec/SPEC.md` の編集。
 - 質問して待つ。迷ったら安全な方を選び、`assumptions` に書く。
 
@@ -22,11 +22,11 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 
 1. workspace の中で、編集してよいパスだけを変える。画面を作るときは、仕様の節が指す `spec/design/` の HTML と画像に見た目を合わせる。
 2. `pnpm -C <workspace>/app test` を実行し、通るまで直す。3 回直しても通らなければ止める。
-3. `bash factory/adopt.sh <workspace>/app <id>` を 1 回だけ実行し、出力の JSON をそのまま `adopt` に入れる。
+3. `./ops verify <workspace>/app <id>` を 1 回だけ実行し、出力の JSON をそのまま `adopt` に入れる。
 4. 自分の workspace で `jj commit -m "<id>: <要約>" <変更したパス>` を実行し、変更したパスだけをコミットする。コミットまでが仕事で、push はしない。
 
 ## 返すもの
 
 次の JSON だけを返す。
 
-{"id": "<id>", "status": "done" | "stopped", "changed_paths": ["..."], "tests": {"cmd": "<command>", "exit": <code>}, "adopt": <adopt.sh の JSON または null>, "assumptions": ["..."], "stopped_reason": null | "<one sentence>"}
+{"id": "<id>", "status": "done" | "stopped", "changed_paths": ["..."], "tests": {"cmd": "<command>", "exit": <code>}, "adopt": <./ops verify の JSON または null>, "assumptions": ["..."], "stopped_reason": null | "<one sentence>"}

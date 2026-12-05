@@ -3,7 +3,7 @@ description: 12:00〜12:30 に、題材の候補を比べて G1 の判断材料�
 argument-hint: "[候補の題材や制約。省略可]"
 ---
 
-`factory-core` と `hackathon-brief` を読み、`bash factory/doctor.sh` と `bash factory/clock.sh` を実行する。
+`factory-core` と `hackathon-brief` を読み、`./ops doctor` と `./ops clock` を実行する。
 
 1. `docs/05-ideas-and-pitch.md` の案と `$ARGUMENTS` から候補を 3 つまで選ぶ。
 2. 候補ごとに次の表を埋める。根拠のない欄は「不明」と書く。
@@ -22,4 +22,4 @@ argument-hint: "[候補の題材や制約。省略可]"
 4. `factory/DECISIONS.md` の `Pending` に G1 の行を足す。選択肢は候補、既定値は推奨、期限は書かない（G1 は既定値で進めない）。
 5. 止まる。`spec/SPEC.md` の先頭と `factory/profile.json` の `product` は人が書く（G1）。
 
-報告は表と、`doctor.sh` の FAIL と warn の行だけにする。
+報告は表と、`./ops doctor` の FAIL と warn の行だけにする。

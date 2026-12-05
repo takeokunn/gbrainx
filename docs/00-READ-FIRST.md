@@ -17,18 +17,18 @@
 
 ## 2. 今日のタイムライン
 
-時刻ごとの動き、1 周の流れ、人が決めること、AI が止まる条件は `11-day-schedule.md` にある。ここには重複して書かない。要点は 12:30 にアイデアを確定、遅くとも 20:00 に提出の作業を始める、20:30 が締め切り。時刻は目安で、開発は止めない。
+人が決めること、AI が止まる条件、コマンドは repo の最上位の `CLAUDE.md` にある。目安の時刻は `factory/profile.json` の `times`。要点は 12:30 にアイデアを確定、遅くとも 20:00 に提出の作業を始める、20:30 が締め切り。時刻は目安で、開発は止めない。
 
 ## 3. 家を出る前の確認結果
 
-チェックリストは `04-prep-checklist.md`。ここには確認結果と、そこに載らない前提だけを置く。
+ここには確認結果と前提だけを置く。
 
 - Claude Code 2.1.336 と Codex はこの Mac に入っている [確認済: `claude --version`、`which codex`]。wrangler は単体では入っていないので、`app/` の依存として `pnpm -C app exec wrangler` で使う [確認済: `which`]。CleanShot X と iMovie は入っている [確認済: `/Applications`]。
 - 提出用リポジトリは公開になる前提で、`.env` を `.gitignore` に入れてから最初のコミットをする。API キーをコミットしない。
 - Ollama には埋め込みモデル bge-m3 しかない [確認済: `ollama list`]。案 C（ローカルモデルだけで動かす工場）を選ぶなら、家の回線でコード生成モデルを取得する。
 - repo の最上位で `claude` を対話モードで一度起動して信頼の確認を承認するまで、`claude -p` は `.claude/settings.json` の許可リストを無視する [確認済]。
 - 事前に作ったコードや設定は持ち込んでよいと操作者から連絡があった（Luma 本文には記載なし [確認済]）。提出直前に `takeokunn/c0mpiled15` の履歴を 1 commit に置き換えて public にし、README に事前に用意した部分と当日作った部分を分けて書く。手順は `.claude/skills/publish-submission/SKILL.md`。
-- 人が決めるのは G1（アイデアの確定）と G2（公開）の 2 地点だけにし、ほかは AI に任せる [推測]。理由は `10-human-in-the-loop.md`、当日の流れは `11-day-schedule.md`。
+- 人が決めるのは G1（アイデアの確定）と G2（公開）の 2 地点だけにし、ほかは AI に任せる [推測]。人は端末を使わず、Reinloom に出る権限の確認に答える（`CLAUDE.md`）。
 
 ## 4. 会場で最初に確認すること
 
@@ -42,12 +42,7 @@
 - `01-event.md` イベントの確定情報、未確認事項、RFS 11 テーマ、審査員
 - `02-past-hackathons.md` 過去回の優勝作品と勝ちパターン
 - `03-theme-tech.md` Software Factory の定義と、当日使うエンジンの要点
-- `04-prep-checklist.md` 準備と当日のチェックリスト
 - `05-ideas-and-pitch.md` アイデア 5 案と 90 秒動画の構成
 - `06-recent-trends.md` 最近の AI ハッカソンの動向
 - `07-organizer-profile.md` 主催・共催企業が求めているもの
-- `08-demo-video.md` デモ動画のツールと最短の作り方
-- `09-repo-and-claude-setup.md` repo と `.claude/` を用意する進め方への意見、ルールとの関係
-- `10-human-in-the-loop.md` 速度のために外した仕組みと残した仕組み、2 つの承認ゲート
-- `11-day-schedule.md` 当日のタイムスケジュールと、1 周の流れ
-- repo の最上位の `CLAUDE.md`、`.claude/`、`factory/`、`spec/`、`scenarios/` 工場ループ。`app/` は別の session が作るアプリ。`publish/` は提出時の公開の仕組み
+- 工場とアプリの置き場所は repo の最上位の `CLAUDE.md` の表にある

@@ -5,6 +5,7 @@
 # exclude <pattern>   drop a matching path even when included (bash case pattern, * matches /)
 # map <src> <dest>    copy one tracked file to another path in the snapshot
 include app/
+include ops
 include .github/workflows/deploy.yml
 include factory/
 include scenarios/

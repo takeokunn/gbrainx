@@ -3,7 +3,7 @@ description: 要件や条例の変更を spec/SPEC.md に反映し、そのま�
 argument-hint: <変更の内容、URL、改正の本文>
 ---
 
-`factory-core`、`spec/SPEC.md`、`factory/DECISIONS.md` を読み、`bash factory/clock.sh` を実行する。
+`factory-core`、`spec/SPEC.md`、`factory/DECISIONS.md` を読み、`./ops clock` を実行する。
 
 1. `spec/SPEC.md` に次の変更を反映する最小の編集を考える: $ARGUMENTS
 2. G1 の部分（利用者と課題）は変えない。変更が G1 と食い違うなら編集せず、`Pending` に G1 の行を足して止まる。

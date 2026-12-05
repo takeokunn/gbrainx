@@ -1,0 +1,508 @@
+#!/usr/bin/env bash
+# The one entry point for factory and publication commands. Agents run it as ./ops <command> from the
+# repository root or a jj workspace root. Nothing here reads a terminal: the human approvals are the
+# ask rules in .claude/settings.json (./ops rollback, ./ops publish push), answered in the permission prompt.
+# Every command ends with one line "ok <command>: ..." or "FAIL <command>: ..." and exits 0 on success,
+# 1 on failure, 2 on bad usage. Run ./ops help for the list.
+set -uo pipefail
+root="$(cd "$(dirname "$0")" && pwd)"
+app_rel=app # the only place in the scripts that names the app directory
+app="$root/$app_rel"
+profile="$root/factory/profile.json"
+work="$root/.work/publish"
+tree="$work/tree"
+
+usage() { echo "usage: ./ops $*" >&2; exit 2; }
+log_event() { # stage status detail; the demo replays factory/log.jsonl
+  jq -cn --arg ts "$(date -u +%FT%TZ)" --arg stage "$1" --arg status "$2" --arg detail "${3:-}" \
+    '{ts: $ts, stage: $stage, status: $status, detail: $detail}' >>"$root/factory/log.jsonl" 2>/dev/null || true
+}
+# Patterns from publish/denylist.example and publish/denylist.local into $1. Returns 1 when the local list
+# (names that cannot be committed) is missing or empty.
+denylist() {
+  grep -hvE '^[[:space:]]*(#|$)' "$root/publish/denylist.example" >"$1"
+  [ -f "$root/publish/denylist.local" ] && grep -qvE '^[[:space:]]*(#|$)' "$root/publish/denylist.local" || return 1
+  grep -hvE '^[[:space:]]*(#|$)' "$root/publish/denylist.local" >>"$1"
+}
+tree_hash() { (cd "$tree" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256) | shasum -a 256 | cut -d' ' -f1; }
+to_min() { echo $((10#${1%%:*} * 60 + 10#${1##*:})); }
+
+cmd_help() {
+  cat <<'EOF'
+./ops doctor                     session-start check of tools, config, spec, scenarios, deploy and publish setup
+./ops clock                      next time in factory/profile.json and minutes left to submit_start (guides only)
+./ops ship [-m <msg> <paths>]    the only push path: rebase, gitleaks, denylist, CI checks, push, wait for deploy, smoke
+                                 SHIP=0 runs every check and stops before the push; SHIP_WAIT=0 skips the deploy wait
+./ops verify <app-dir> <label>   unit tests and hidden scenarios; prints a JSON verdict (adopt/keep/revert/error)
+./ops loop                       headless plan, build and verify rounds with claude -p, then ship (MAX_ROUNDS, BUDGET_USD)
+./ops smoke [<url>]              HTTP status and denylist check of a URL (default deploy.dev_url)
+./ops rollback [<version-id>]    put the previous dev Worker version back live, then smoke (asks a human)
+./ops log <stage> <status> [detail...]   append one event to factory/log.jsonl
+./ops publish export [<rev>]     export the files publish/manifest.txt allows (default: fetched main@origin)
+./ops publish scan               gitleaks and denylist scan of the export and gitleaks of the history
+./ops publish push               G2: replace the history of main with the scanned snapshot (asks a human)
+./ops publish check              read-only check of what the repository exposes
+EOF
+}
+
+cmd_clock() (
+  now="${FACTORY_NOW:-$(date +%H:%M)}" # FACTORY_NOW=HH:MM overrides the clock for tests
+  next="$(jq -r '.times | to_entries | sort_by(.value)[] | "\(.key) \(.value)"' "$profile" |
+    while read -r name t; do
+      if [ "$(to_min "$t")" -gt "$(to_min "$now")" ]; then echo "$name $t"; break; fi
+    done)"
+  start="$(jq -r '.times.submit_start' "$profile")"
+  left=$(($(to_min "$start") - $(to_min "$now")))
+  if [ -n "$next" ]; then read -r name t <<<"$next"; next="next $name at $t"; else next="every time has passed"; fi
+  if [ "$left" -ge 0 ]; then
+    echo "ok clock: now $now; $next; start the submission work by $start ($left min left)"
+  else
+    echo "ok clock: now $now; $next; the submission work should have started at $start ($((-left)) min ago)"
+  fi
+)
+
+cmd_doctor() (
+  fail=0
+  ng() { echo "FAIL $*"; fail=1; }
+  warn() { echo "warn $*"; }
+  # gitleaks is required because ./ops ship refuses to push without a secret scan.
+  for c in claude jq node pnpm jj gitleaks gh; do command -v "$c" >/dev/null 2>&1 || ng "$c not found"; done
+  if jq empty "$profile" 2>/dev/null; then
+    unset_keys="$(jq -r '[.team, .product] | map(to_entries[] | select(.value == "unset") | .key) | join(", ")' "$profile")"
+    [ -z "$unset_keys" ] || warn "factory/profile.json unset: $unset_keys"
+    [ "$(jq -r '.deploy.dev_url' "$profile")" != unset ] || warn "deploy.dev_url in factory/profile.json is unset; ./ops ship cannot smoke-test"
+  else
+    ng "factory/profile.json does not parse"
+  fi
+  jq empty "$root/factory/state.json" 2>/dev/null || ng "factory/state.json does not parse"
+  jq empty "$root/publish/config.json" 2>/dev/null || ng "publish/config.json does not parse"
+  if [ -f "$root/spec/SPEC.md" ]; then
+    if grep -q '<' "$root/spec/SPEC.md"; then warn "spec/SPEC.md still has <placeholders>"; fi
+  else
+    ng "spec/SPEC.md missing"
+  fi
+  count="$(find "$root/scenarios" -maxdepth 1 -name '*.sh' 2>/dev/null | wc -l | tr -d ' ')"
+  [ "$count" -ge 1 ] || ng "no hidden scenario files"
+  [ "$count" -ge 10 ] || warn "fewer than 10 hidden scenarios ($count)"
+  [ -f "$app/package.json" ] || ng "$app_rel/package.json missing"
+  [ -f "$root/publish/denylist.local" ] || warn "publish/denylist.local missing; ./ops publish scan fails until it exists"
+  cmd_clock
+  if [ "$fail" = 0 ]; then echo "ok doctor: $count scenarios"; else echo "FAIL doctor: fix the FAIL lines above"; fi
+  exit "$fail"
+)
+
+cmd_log() {
+  [ $# -ge 2 ] || usage "log <stage> <status> [detail...]"
+  local stage="$1" status="$2"
+  shift 2
+  log_event "$stage" "$status" "$*"
+}
+
+# Unit tests and hidden scenarios against one app directory, compared with the best pass count in
+# factory/state.json. The caller sees the verdict and failure messages, never the scenario files.
+#   adopt  more scenarios pass than the best; state.json is updated
+#   keep   same count as the best and unit tests pass
+#   revert fewer scenarios pass, or unit tests fail
+#   error  no scenario ran
+cmd_verify() (
+  [ $# -eq 2 ] || usage "verify <app-dir> <label>"
+  dir="$1"; label="$2"; state="$root/factory/state.json"
+  unit=pass; failures=""
+  (cd "$dir" && pnpm test) >/dev/null 2>&1 || { unit=fail; failures="unit tests failed (run pnpm test in $dir)"; }
+  total=0; passed=0
+  for s in "$root"/scenarios/*.sh; do
+    [ -e "$s" ] || continue
+    total=$((total + 1))
+    if out="$(bash "$s" "$dir" 2>&1)"; then passed=$((passed + 1)); else failures+=$'\n'"scenario $(basename "$s") failed: $out"; fi
+  done
+  best="$(jq -r '.best_pass // -1' "$state")"
+  if [ "$total" = 0 ]; then verdict=error
+  elif [ "$unit" = fail ] || [ "$passed" -lt "$best" ]; then verdict=revert
+  elif [ "$passed" -gt "$best" ]; then verdict=adopt
+  else verdict=keep
+  fi
+  if [ "$verdict" = adopt ]; then
+    tmp="$(mktemp)"
+    jq --argjson p "$passed" --argjson t "$total" --arg l "$label" --arg at "$(date +%H:%M)" \
+      '.best_pass = $p | .best_total = $t | .best_label = $l | .adopted_at = $at' "$state" >"$tmp" && mv "$tmp" "$state"
+  fi
+  log_event adopt "$verdict" "$label $passed/$total"
+  jq -cn --arg v "$verdict" --arg l "$label" --argjson p "$passed" --argjson t "$total" --arg u "$unit" \
+    --argjson b "$best" --arg f "$failures" \
+    '{verdict: $v, label: $l, passed: $p, total: $t, unit_tests: $u, best_before: $b, failures: ($f | split("\n") | map(select(. != "")))}'
+  case "$verdict" in
+    adopt | keep) echo "ok verify: $verdict $passed/$total, unit tests $unit" ;;
+    *) echo "FAIL verify: $verdict $passed/$total, unit tests $unit"; exit 1 ;;
+  esac
+)
+
+cmd_smoke() (
+  url="${1:-$(jq -r '.deploy.dev_url' "$profile")}"
+  [ "$url" != unset ] || { echo "FAIL smoke: no URL given and deploy.dev_url is unset"; exit 1; }
+  body="$(mktemp)"; patterns="$(mktemp)"
+  trap 'rm -f "$body" "$patterns"' EXIT
+  code="$(curl -sS -L --max-time 20 -o "$body" -w '%{http_code}' "$url")" || { echo "FAIL smoke: curl could not reach $url"; exit 1; }
+  case "$code" in 2??) ;; *) echo "FAIL smoke: HTTP $code from $url"; exit 1 ;; esac
+  denylist "$patterns" || { echo "FAIL smoke: publish/denylist.local is missing or empty"; exit 1; }
+  count="$(grep -cIE -f "$patterns" "$body")"
+  [ "$count" = 0 ] || { echo "FAIL smoke: $count page lines from $url match the denylist"; exit 1; }
+  echo "ok smoke: HTTP $code from $url, no denylist matches"
+)
+
+# Put the previous version of the dev Worker back live. Without a version id, wrangler rolls back to the
+# version uploaded before the latest one. The next ship redeploys.
+cmd_rollback() (
+  set -e
+  worker="$(jq -r '.name' "$app/wrangler.json")-dev"
+  args=()
+  if [ -n "${1:-}" ]; then args+=("$1"); fi
+  # --message skips wrangler's interactive confirmation.
+  (cd "$app" && pnpm exec wrangler rollback ${args[@]+"${args[@]}"} --name "$worker" --message "rollback via ./ops rollback")
+  log_event rollback ok "$worker"
+  if [ "$(jq -r .deploy.dev_url "$profile")" = unset ]; then echo "ok rollback: $worker rolled back; deploy.dev_url is unset, so no smoke test"; exit 0; fi
+  cmd_smoke
+)
+
+# One command from a local change to the dev URL. Works in the main checkout and in jj workspaces.
+cmd_ship() (
+  set -e
+  here="$(jj root)"
+  cd "$here"
+  fail() { echo "FAIL ship: $1"; log_event ship fail "$1"; exit 1; }
+  if [ "${1:-}" = -m ]; then
+    [ $# -ge 3 ] || usage "ship -m <msg> <paths>"
+    msg="$2"; shift 2
+    jj --quiet commit --no-pager -m "$msg" "$@"
+  fi
+  rebase_onto_main() {
+    jj --quiet git fetch --remote origin --branch main
+    # After ./ops publish push replaced the history, rebasing an old workspace would push every old commit
+    # (research notes included) on top of the snapshot.
+    if [ "$(jj log --no-pager --no-graph -r 'fork_point(@ | main@origin)' -T 'commit_id')" = "$(jj log --no-pager --no-graph -r 'root()' -T 'commit_id')" ]; then
+      fail "origin/main shares no history with this workspace (the history was replaced for publication). Make a new workspace from main@origin and redo the change there."
+    fi
+    jj --quiet rebase --no-pager -b @ -o main@origin
+    if [ -n "$(jj log --no-pager --no-graph -r 'conflicts() & (main@origin..@)' -T 'change_id.short() ++ "\n"')" ]; then
+      fail "rebase onto origin/main conflicts; another change touched the same lines. Rebuild this change on top of main."
+    fi
+  }
+  rebase_onto_main
+  if [ -z "$(jj log --no-pager --no-graph -r 'main@origin..@-' -T 'commit_id')" ]; then
+    echo "ok ship: nothing to ship; @- is already on origin/main"
+    exit 0
+  fi
+
+  command -v gitleaks >/dev/null || fail "gitleaks is not installed; refusing to push unscanned changes"
+  if ! jj diff --no-pager --git --from main@origin --to @- | gitleaks stdin --no-banner --redact >/dev/null 2>&1; then
+    fail "gitleaks found a secret in the diff. Remove it from the commit (the value stays out of history only if it was never pushed)."
+  fi
+
+  # Personal data and private names are never committed: after the repository goes public, GitHub may still
+  # serve replaced commits to anyone who has their SHA. The local list is optional here; the scan requires it.
+  patterns="$(mktemp)"; added="$(mktemp)"
+  denylist "$patterns" || true
+  jj diff --no-pager --git --from main@origin --to @- '~publish/denylist.example' >"$added" || fail "could not read the diff for the denylist check"
+  hits="$(grep -E '^\+[^+]' "$added" | grep -cIE -f "$patterns" || true)"
+  rm -f "$patterns" "$added"
+  [ "$hits" = 0 ] || fail "$hits added lines match publish/denylist (personal data or private names). Remove them; committed text may stay readable after the repository goes public."
+
+  if [ -n "$(jj diff --no-pager --name-only --from main@origin --to @- "$app_rel")" ]; then
+    # The ci job of .github/workflows/deploy.yml runs the same four; a commit that fails one is never deployed.
+    [ -d "$app_rel/node_modules" ] || (cd "$app_rel" && pnpm install --frozen-lockfile >/dev/null)
+    (cd "$app_rel" && pnpm run typecheck >/dev/null && pnpm run lint >/dev/null && pnpm run test >/dev/null &&
+      CLOUDFLARE_ENV=dev pnpm run build >/dev/null) ||
+      fail "typecheck, lint, test or build failed; nothing was pushed. Run them in $app_rel/ to see the error."
+    app_changed=1
+  else
+    app_changed=0
+  fi
+
+  echo "commits to push (main@origin..@-):"
+  jj log --no-pager --no-graph -r 'main@origin..@-' -T '"  " ++ commit_id.short() ++ " " ++ description.first_line() ++ "\n"'
+  # A local test commit once reached main; such commits are marked in their description and never pushed.
+  if jj log --no-pager --no-graph -r 'main@origin..@-' -T 'description ++ "\n"' | grep -qiE '(^|[^[:alnum:]])wip([^[:alnum:]]|$)|do not push'; then
+    fail "a commit above is marked WIP or 'do not push'; drop it or reword it before shipping"
+  fi
+  if [ "${SHIP:-1}" = 0 ]; then
+    echo "ok ship: SHIP=0, every check passed; nothing was pushed"
+    exit 0
+  fi
+
+  jj --quiet bookmark set main -r @- --allow-backwards
+  if ! jj git push --remote origin -b main >/dev/null 2>&1; then
+    # Someone pushed in between: rebase once more and retry.
+    rebase_onto_main
+    jj --quiet bookmark set main -r @- --allow-backwards
+    jj git push --remote origin -b main >/dev/null 2>&1 || fail "push rejected twice; run ./ops ship again"
+  fi
+  sha="$(jj log --no-pager --no-graph -r @- -T 'commit_id')"
+  log_event ship ok "$sha"
+  echo "pushed $sha to main"
+
+  if [ "$app_changed" = 0 ] || [ "${SHIP_WAIT:-1}" = 0 ]; then echo "ok ship: pushed $sha (no deploy wait)"; exit 0; fi
+  repo="$(jq -r '.repo' publish/config.json)"
+  run_id=""
+  for _ in $(seq 1 30); do
+    run_id="$(gh run list -R "$repo" --workflow deploy.yml --commit "$sha" --json databaseId -q '.[0].databaseId' 2>/dev/null || true)"
+    [ -n "$run_id" ] && break
+    sleep 2
+  done
+  [ -n "$run_id" ] || fail "no 'CI and Deploy' run appeared for $sha; check: gh run list -R $repo --workflow deploy.yml"
+  gh run watch -R "$repo" "$run_id" >/dev/null 2>&1 || true
+  conclusion="$(gh run view -R "$repo" "$run_id" --json conclusion -q .conclusion)"
+  case "$conclusion" in
+    success) ;;
+    # The deploy concurrency group drops a queued run when a newer push arrives; that newer run deploys this commit too.
+    cancelled) echo "ok ship: pushed $sha; run $run_id was cancelled by a newer run in the deploy queue, which deploys this commit"; exit 0 ;;
+    *) fail "CI and Deploy run $run_id ended with '$conclusion'; the previous version is still live. See: gh run view -R $repo $run_id --log-failed" ;;
+  esac
+  # The deploy is a step of the ci job, so the run succeeds even when the step is skipped.
+  step="$(gh run view -R "$repo" "$run_id" --json jobs -q '[.jobs[].steps[] | select(.name == "Deploy Worker") | .conclusion] | first // "missing"')"
+  [ "$step" = success ] || fail "CI passed but the Deploy Worker step is '$step' (skipped means the CLOUDFLARE_ENV variable is unset); nothing was deployed"
+  url="$(jq -r '.deploy.dev_url' factory/profile.json)"
+  if [ "$url" = unset ]; then echo "ok ship: deployed $sha; set deploy.dev_url in factory/profile.json to enable the smoke test"; exit 0; fi
+  "$here/ops" smoke "$url" || fail "smoke test failed on $url (reason above). If the app is broken, restore the previous version: ./ops rollback"
+  log_event ship deployed "$sha"
+  echo "ok ship: $url is serving $sha"
+)
+
+# Headless factory rounds: plan, then build and verify until the hidden scenarios pass, then ship. Each stage
+# is a claude -p run and appends one line to factory/log.jsonl.
+cmd_loop() (
+  set -e
+  max_rounds="${MAX_ROUNDS:-3}"
+  budget="${BUDGET_USD:-2}" # per stage
+  spec="$root/spec/SPEC.md"
+  stage() { log_event "$1" "$2" "${3:-}"; printf '[%s] %-8s %s\n' "$(date +%T)" "$1" "$2"; }
+  agent() { # mode prompt
+    # Runs from the repo root so .claude/settings.json and .claude/hooks apply. FACTORY_ROLE=builder makes
+    # .claude/hooks/guard.sh confine edits to the app directory and block push and deploy.
+    (cd "$root" && FACTORY_ROLE=builder claude -p "$2" --permission-mode "$1" \
+      --max-budget-usd "$budget" --output-format json) | jq -r '.result'
+  }
+  stage spec start "$(head -c 400 "$spec")"
+  plan="$(agent plan "Read this spec and write a short implementation plan with a test list. Spec:
+$(cat "$spec")")"
+  # Not PLAN.md: on a case-insensitive file system that name overwrites factory/plan.md.
+  printf '%s\n' "$plan" >"$root/factory/plan-run.md"
+  stage plan ok "$plan"
+  feedback=""
+  for round in $(seq 1 "$max_rounds"); do
+    # Permission prompts stalled the headless builder for over 20 minutes; guard.sh still blocks push, deploy,
+    # destructive commands and edits outside the app directory, and ask rules are denied in -p runs.
+    agent bypassPermissions "Implement the spec in $app_rel/ (edit nothing outside $app_rel/). Write unit tests and make \`pnpm -C $app_rel test\` pass (use \`pnpm -C $app_rel install\` for dependencies).
+Spec:
+$(cat "$spec")
+Plan:
+$plan
+${feedback:+Failures from the hidden acceptance scenarios (fix the cause, not the scenario):
+$feedback}" >/dev/null
+    stage build "round-$round" "build finished"
+    out="$(cmd_verify "$app" "loop-$round" 2>&1 || true)"
+    if printf '%s\n' "$out" | grep '^{' | tail -1 | jq -e '.unit_tests == "pass" and .passed == .total' >/dev/null 2>&1; then
+      stage verify pass "$out"
+      break
+    fi
+    feedback="$out"
+    stage verify fail "$out"
+    if [ "$round" -eq "$max_rounds" ]; then
+      stage factory stopped "acceptance scenarios still failing after $max_rounds rounds"
+      echo "FAIL loop: scenarios still failing after $max_rounds rounds"
+      exit 1
+    fi
+  done
+  # Ship only what passed, with the same checks as any other ship.
+  if out="$(cd "$root" && ./ops ship -m "feat: factory run $(date +%H%M)" "$app_rel" spec 2>&1)"; then
+    stage deploy ok "$(printf '%s\n' "$out" | tail -n 1)"
+    echo "ok loop: $(printf '%s\n' "$out" | tail -n 1)"
+  else
+    stage deploy fail "$(printf '%s\n' "$out" | tail -n 1)"
+    echo "FAIL loop: $(printf '%s\n' "$out" | tail -n 1)"
+    exit 1
+  fi
+)
+
+# Export the files publish/manifest.txt allows from one jj revision into .work/publish/tree. Reads committed
+# content only (jj file show), so untracked and ignored files never leave.
+cmd_publish_export() (
+  set -e
+  cd "$root" # jj prints paths relative to the current directory
+  if [ $# = 0 ]; then jj git fetch --remote origin --branch main; fi
+  rev="${1:-main@origin}"
+  commit="$(jj --ignore-working-copy log --no-graph -r "exactly($rev, 1)" -T 'commit_id')"
+  rm -rf "$tree" "$work/scan.ok"
+  mkdir -p "$tree"
+  includes=(); excludes=(); maps=()
+  while read -r kind a b; do
+    case "$kind" in
+      include) includes+=("$a") ;;
+      exclude) excludes+=("$a") ;;
+      map) maps+=("$a=$b") ;;
+      '' | '#'*) ;;
+      *) echo "FAIL publish export: unknown manifest line: $kind $a $b"; exit 2 ;;
+    esac
+  done <"$root/publish/manifest.txt"
+  copy() { # src dest
+    mkdir -p "$(dirname "$tree/$2")"
+    jj --ignore-working-copy file show -r "$commit" "root:\"$1\"" >"$tree/$2"
+    case "$2" in *.sh | ops) chmod +x "$tree/$2" ;; esac
+    echo "$2" >>"$work/files.txt"
+  }
+  : >"$work/files.txt"
+  while IFS= read -r path; do
+    keep=0
+    for p in "${includes[@]}"; do case "$path" in "$p"*) keep=1 ;; esac; done
+    for p in "${excludes[@]}"; do
+      # shellcheck disable=SC2254 # the manifest pattern is meant to glob
+      case "$path" in $p) keep=0 ;; esac
+    done
+    if [ "$keep" = 1 ]; then copy "$path" "$path"; fi
+  done < <(jj --ignore-working-copy file list -r "$commit")
+  for m in "${maps[@]}"; do copy "${m%%=*}" "${m#*=}"; done
+  echo "$commit" >"$work/source-commit.txt"
+  echo "ok publish export: $(wc -l <"$work/files.txt" | tr -d ' ') files from $commit to .work/publish/tree"
+)
+
+# Fails closed: a missing tool or a missing local denylist is a failure, not a skip. On success it records the
+# tree hash that ./ops publish push requires.
+cmd_publish_scan() (
+  fail=0
+  ng() { echo "FAIL $*"; fail=1; }
+  rm -f "$work/scan.ok"
+  if [ ! -s "$work/files.txt" ] || [ ! -d "$tree" ]; then echo "FAIL publish scan: nothing exported; run ./ops publish export first"; exit 1; fi
+  if ! command -v gitleaks >/dev/null 2>&1; then
+    ng "gitleaks not found"
+  else
+    gitleaks dir "$tree" --no-banner --redact >"$work/gitleaks.txt" 2>&1 || ng "gitleaks reported findings (see .work/publish/gitleaks.txt)"
+    # The old commits stop being reachable from any ref after the push, but GitHub may still serve them by
+    # SHA, so a secret that was ever committed must be rotated before the repository goes public.
+    if ! gitdir="$(cd "$root" && jj git root 2>/dev/null)"; then
+      ng "cannot scan the history (no git directory)"
+    elif ! gitleaks git "$gitdir" --no-banner --redact >"$work/gitleaks-history.txt" 2>&1; then
+      if [ "${HISTORY_SECRETS_ROTATED:-}" = 1 ]; then
+        echo "warn gitleaks found secrets in the history; HISTORY_SECRETS_ROTATED=1 says they were rotated"
+      else
+        ng "gitleaks found secrets in the history (see .work/publish/gitleaks-history.txt). Rotate them, then rerun with HISTORY_SECRETS_ROTATED=1"
+      fi
+    fi
+  fi
+  patterns="$work/denylist.patterns"
+  denylist "$patterns" || ng "publish/denylist.local is missing or empty (copy publish/denylist.example and add the team's names)"
+  # Print file:line only, so a matched secret or name is not echoed. The pattern file is published and matches itself.
+  hits="$(grep -rnIE --exclude=denylist.example -f "$patterns" "$tree" | cut -d: -f1,2 | sed "s|^$tree/||")"
+  if [ -n "$hits" ]; then ng "denylist matches:"; while IFS= read -r l; do echo "     $l"; done <<<"$hits"; fi
+  readme="$tree/README.md"
+  if [ -f "$readme" ]; then
+    if grep -q 'TODO(' "$readme"; then ng "README.md still has TODO( placeholders"; fi
+    for h in '## Built before the event' '## Built today'; do grep -qF "$h" "$readme" || ng "README.md lacks '$h'"; done
+  else
+    ng "README.md missing (publish/README.md is mapped to it)"
+  fi
+  dangling="$(grep -rnIE 'docs/|hackathon-brief|demo-and-submit|publish-submission|judge\.md|(^|[ `(])/(kickoff|pitch|retro|publish)([^a-z/]|$)' "$tree" --exclude=README.md | cut -d: -f1,2 | sed "s|^$tree/||")"
+  if [ -n "$dangling" ]; then
+    echo "warn references to files that the snapshot drops (a human decides at G2):"
+    while IFS= read -r l; do echo "     $l"; done <<<"$dangling"
+  fi
+  files="$(wc -l <"$work/files.txt" | tr -d ' ')"
+  if [ "$fail" = 0 ]; then
+    tree_hash >"$work/scan.ok"
+    echo "ok publish scan: $files files passed; tree hash recorded in .work/publish/scan.ok"
+  else
+    echo "FAIL publish scan: fix the FAIL lines above, ship, then export and scan again"
+  fi
+  exit "$fail"
+)
+
+# Gate G2, step 1 of 2: replace the history of this repository on GitHub with one commit holding the scanned
+# tree, so making it public (step 2, Terraform) exposes no research notes or drafts from earlier commits. It
+# also deletes every branch except main, every tag, and the Actions runs of earlier commits, because their
+# pages name the old commit SHAs. A human approves it in the permission prompt (ask rule in settings.json).
+cmd_publish_push() (
+  set -e
+  name="$(jq -r '.repo' "$root/publish/config.json")"
+  repo="$work/repo"
+  if [ ! -f "$work/scan.ok" ] || [ "$(cat "$work/scan.ok")" != "$(tree_hash)" ]; then
+    echo "FAIL publish push: the exported tree is not the one that passed the scan; run ./ops publish export and ./ops publish scan again"
+    exit 1
+  fi
+  # GitHub keeps refs/pull/* forever, and they would keep the old commits reachable after the switch.
+  prs="$(gh pr list -R "$name" --state all --json number --jq length)"
+  [ "$prs" = 0 ] || { echo "FAIL publish push: $name has $prs pull requests; their refs keep the old history readable. Ask the operator."; exit 1; }
+  visibility="$(gh api "repos/$name" --jq .visibility)"
+  [ "$visibility" = private ] || echo "warn $name is already $visibility; anything pushed before now may already have been read"
+  rm -rf "$repo"
+  jj git init "$repo" >/dev/null
+  jj -R "$repo" git remote add origin "https://github.com/$name.git"
+  jj -R "$repo" git fetch --remote origin --branch main
+  jj -R "$repo" bookmark track main --remote origin
+  old="$(jj -R "$repo" --ignore-working-copy log --no-graph -r 'main@origin' -T 'commit_id')"
+  # Development keeps shipping during the submission work; a ship after the export would be dropped silently.
+  if [ "$old" != "$(cat "$work/source-commit.txt")" ]; then
+    echo "FAIL publish push: main on GitHub is $old, not the scanned $(cat "$work/source-commit.txt"); something shipped after the export. Run export and scan again."
+    exit 1
+  fi
+  rsync -a --delete --exclude .jj --exclude .git "$tree/" "$repo/"
+  # A global gitignore may hide paths such as .claude/; every exported file must be tracked anyway.
+  (cd "$repo" && xargs jj file track --include-ignored <"$work/files.txt")
+  jj -R "$repo" commit -m "Submission snapshot"
+  jj -R "$repo" bookmark set main -r @- --allow-backwards
+  jj -R "$repo" git push --remote origin -b main
+  new="$(jj -R "$repo" --ignore-working-copy log --no-graph -r @- -T 'commit_id')"
+  echo "$new" >"$work/pushed.txt"
+  failed=0
+  while IFS= read -r b; do
+    [ "$b" = main ] && continue
+    gh api -X DELETE "repos/$name/git/refs/heads/$b" >/dev/null || { echo "FAIL could not delete branch $b"; failed=1; }
+  done < <(gh api "repos/$name/branches" --paginate --jq '.[].name')
+  while IFS= read -r t; do
+    gh api -X DELETE "repos/$name/git/refs/tags/$t" >/dev/null || { echo "FAIL could not delete tag $t"; failed=1; }
+  done < <(gh api "repos/$name/tags" --paginate --jq '.[].name')
+  while IFS= read -r id; do
+    # A run still in progress cannot be deleted; ./ops publish check lists what remains.
+    gh api -X DELETE "repos/$name/actions/runs/$id" >/dev/null || { echo "FAIL could not delete Actions run $id"; failed=1; }
+  done < <(gh api "repos/$name/actions/runs?per_page=100" --paginate --jq ".workflow_runs[] | select(.head_sha != \"$new\") | .id")
+  log_event publish pushed "$name $new"
+  if [ "$failed" = 1 ]; then echo "FAIL publish push: main is now $new, but some deletions failed (above); fix them before Terraform"; exit 1; fi
+  echo "ok publish push: main of $name is now the single commit $new; next: Terraform visibility = \"public\""
+)
+
+# Read-only check of what the repository exposes once it is public. Prints names of secrets and variables, never values.
+cmd_publish_check() (
+  name="$(jq -r '.repo' "$root/publish/config.json")"
+  pushed="$(cat "$work/pushed.txt" 2>/dev/null || echo none)"
+  fail=0
+  ng() { echo "FAIL $*"; fail=1; }
+  if ! visibility="$(gh api "repos/$name" --jq .visibility 2>&1)"; then echo "FAIL publish check: cannot read repos/$name: $visibility"; exit 1; fi
+  echo "repo     $name $visibility"
+  main="$(gh api "repos/$name/commits/main" --jq '"\(.sha) parents=\(.parents | length)"')"
+  echo "main     $main"
+  case "$main" in "$pushed parents=0") ;; *) ng "main is not the snapshot commit ./ops publish push wrote ($pushed)" ;; esac
+  others="$(gh api "repos/$name/branches" --paginate --jq '.[].name | select(. != "main")' | tr '\n' ' ')"
+  [ -z "$others" ] || ng "other branches: $others"
+  tags="$(gh api "repos/$name/tags" --paginate --jq '.[].name' | tr '\n' ' ')"
+  [ -z "$tags" ] || ng "tags: $tags"
+  prs="$(gh pr list -R "$name" --state all --json number --jq length)"
+  [ "$prs" = 0 ] || ng "$prs pull requests keep old commits reachable"
+  old_runs="$(gh api "repos/$name/actions/runs?per_page=100" --paginate --jq ".workflow_runs[] | select(.head_sha != \"$pushed\") | .id" | wc -l | tr -d ' ')"
+  [ "$old_runs" = 0 ] || ng "$old_runs Actions runs of replaced commits remain"
+  echo "secrets  $(gh secret list --repo "$name" --json name --jq '[.[].name] | join(", ")' 2>&1)"
+  echo "vars     $(gh variable list --repo "$name" --json name --jq '[.[].name] | join(", ")' 2>&1)"
+  if [ "$fail" = 0 ]; then echo "ok publish check: $name is $visibility with the single snapshot commit"; else echo "FAIL publish check: $name is $visibility; see the FAIL lines"; fi
+  exit "$fail"
+)
+
+cmd="${1:-help}"
+shift || true
+case "$cmd" in
+  help | -h | --help) cmd_help ;;
+  doctor | clock | log | verify | smoke | rollback | ship | loop) "cmd_$cmd" "$@" ;;
+  publish)
+    sub="${1:-}"
+    shift || true
+    case "$sub" in
+      export | scan | push | check) "cmd_publish_$sub" "$@" ;;
+      *) usage "publish export|scan|push|check" ;;
+    esac
+    ;;
+  *) cmd_help >&2; exit 2 ;;
+esac

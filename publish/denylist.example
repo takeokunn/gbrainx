@@ -1,4 +1,4 @@
-# Extended regular expressions (grep -E). scan.sh and smoke.sh fail when any of them matches an
+# Extended regular expressions (grep -E). ./ops publish scan and ./ops smoke fail when any of them matches an
 # exported file or the deployed page, and .claude/hooks/guard.sh blocks an edit whose new text
 # matches. Copy this file to publish/denylist.local (untracked) and add the team's own entries there:
 # personal names, employer and client names, private hostnames, account IDs.

@@ -15,4 +15,4 @@ argument-hint: "[<id> <choice>]"
   | G2 | `/publish` の該当する段 |
   | ゲート外 | 答えに合わせて `/spec` か `/build` |
 
-- G1 と G2 の行を `/decide` で `Decided` に移しても、それ自体は決定の実行にならない。G1 は人が仕様の先頭と `product` を書くことで、G2 は人が端末で `bash publish/push.sh` を実行し `y` を入力することで進む。その旨を伝える。
+- G1 と G2 の行を `/decide` で `Decided` に移しても、それ自体は決定の実行にならない。G1 は人が仕様の先頭と `product` を書くことで、G2 は `./ops publish push` の権限の確認を人が承認することで進む。その旨を伝える。

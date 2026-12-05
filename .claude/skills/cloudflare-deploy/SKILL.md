@@ -14,7 +14,7 @@ description: Cloudflare Workers で動くアプリの形、使う製品とその
 - `app/` は React Router のアプリで、Cloudflare Workers で動く。設定は `app/wrangler.json` にあり、環境は `dev`（Worker `c0mpiled15-dev`）だけ [確認済: `app/DEPLOY.md`]。Actions がそこにデプロイし、提出にもその URL を使う（`publish-submission`）。
 - 環境はビルドのときの `CLOUDFLARE_ENV` で決まる。環境を変えたら必ずビルドし直す [確認済: `app/DEPLOY.md`]。
 - パッケージマネージャは pnpm（`app/package.json` の `packageManager` で固定、lockfile は `app/pnpm-lock.yaml`）[確認済]。npm と npx は使わない。
-- `typecheck`、`lint`、`test`（vitest）、`build` が通る状態を保つ。Actions は `pnpm install --frozen-lockfile` のあとにこの 4 つを通さないとデプロイしない [確認済: `.github/workflows/deploy.yml`]。`ship.sh` も push の前に同じ 4 つを通す。ローカル起動は `pnpm -C app run dev` [確認済: `app/package.json`]。
+- `typecheck`、`lint`、`test`（vitest）、`build` が通る状態を保つ。Actions は `pnpm install --frozen-lockfile` のあとにこの 4 つを通さないとデプロイしない [確認済: `.github/workflows/deploy.yml`]。`./ops ship` も push の前に同じ 4 つを通す。ローカル起動は `pnpm -C app run dev` [確認済: `app/package.json`]。
 - `compatibility_date` は 2025-10-08 で、`nodejs_compat` を指定している [確認済: `app/wrangler.json`]。指定を外さない。
 - 1 回の要求の CPU 時間は無料枠で 10 ms まで。重い計算（大きな PDF の解析、全件の走査）は要求の中でしない。
 - 秘密の値はコードにも `wrangler` の設定ファイルにも書かない。本番の値は人が登録する。
@@ -51,10 +51,10 @@ description: Cloudflare Workers で動くアプリの形、使う製品とその
 | コマンド | 用途 | 承認 |
 | --- | --- | --- |
 | `pnpm -C app exec wrangler whoami`、`… deployments list`、`… versions list` | ログインの状態、デプロイと版の一覧を見る | 要らない（`settings.json` の `allow`） |
-| `pnpm -C app exec wrangler deploy`、`pnpm -C app run deploy` | 本番に出す。`--dry-run` で中身だけ確かめる。通常のデプロイは `ship.sh` で `main` に push し、GitHub Actions に任せる | `ask`（`settings.json`） |
+| `pnpm -C app exec wrangler deploy`、`pnpm -C app run deploy` | 本番に出す。`--dry-run` で中身だけ確かめる。通常のデプロイは `./ops ship` で `main` に push し、GitHub Actions に任せる | `ask`（`settings.json`） |
 | `pnpm -C app exec wrangler versions upload --preview-alias <alias>` | 本番に出さずに版を作り、preview の URL を得る | `ask`（URL は誰でも開ける） |
 | `pnpm -C app exec wrangler d1 migrations apply <DB> --local` または `--remote` | D1 の移行。`--local` か `--remote` を必ず書く | `--remote` は `ask` |
-| `bash factory/rollback.sh dev` | 中で `wrangler rollback [<VERSION_ID>] --name <worker> --message <msg>` を実行し、直前の版に戻す。`--message` を付けると対話の確認が出ない。`VERSION_ID` を省くと、最新の 1 つ前にアップロードした版に戻る。すぐ反映される [確認済: https://developers.cloudflare.com/workers/wrangler/commands/workers/ , 2026-12-05] | 要らない |
+| `./ops rollback` | 中で `wrangler rollback [<VERSION_ID>] --name <worker> --message <msg>` を実行し、直前の版に戻す。`--message` を付けると対話の確認が出ない。`VERSION_ID` を省くと、最新の 1 つ前にアップロードした版に戻る。すぐ反映される [確認済: https://developers.cloudflare.com/workers/wrangler/commands/workers/ , 2026-12-05] | `ask`（人が権限の確認で承認する） |
 | `wrangler login`、`wrangler secret …` | ログインと秘密の値 | agent は使わない（`settings.json` で拒否）。人が行う |
 
 - 認証の優先順は環境変数 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_API_KEY` と `CLOUDFLARE_EMAIL` の組、`wrangler login` の OAuth の順。環境変数があると OAuth のログインより優先される。
@@ -72,7 +72,7 @@ description: Cloudflare Workers で動くアプリの形、使う製品とその
 | 落とし穴 | 対処 |
 | --- | --- |
 | workers.dev のサブドメインがないと、初回の `wrangler deploy` が対話で登録を求める。`claude -p` の中では答えられない | 操作者が事前にダッシュボードで登録する |
-| 初回のデプロイ直後に 523 が返ることがある（1 分ほどで直る） | `publish/smoke.sh` が失敗したら 1 分待ってから 1 回だけやり直す |
+| 初回のデプロイ直後に 523 が返ることがある（1 分ほどで直る） | `./ops smoke` が失敗したら 1 分待ってから 1 回だけやり直す |
 | `wrangler d1 execute` と `migrations apply` は、フラグがないと本番のデータベースを触るおそれがある（文書の記述が食い違う） | `--local` か `--remote` を必ず書く |
 | 公開 URL にアカウントのサブドメインが出る | 個人の名前が入るなら、操作者が P0 で決める（`publish-submission`） |
 | エラー 1027 は無料枠の 1 日の上限、1102 は CPU かメモリの超過、10021 はデプロイの検証の失敗（起動 1 秒の超過を含む） | 1027 なら UTC 0 時（日本時間 9 時）まで戻らないので、デモは録画で見せる |
