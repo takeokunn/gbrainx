@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFactoryPack } from "./factory-state";
-import { useFactory } from "./factory";
+import { FactoryScreen, useFactory } from "./factory";
 
 vi.mock("./factory-state", async (importOriginal) => ({
   ...await importOriginal<typeof import("./factory-state")>(),
@@ -51,4 +51,29 @@ describe("pack creation errors", () => {
     expect(setMessage).toHaveBeenCalledWith("unexpected failure");
     await act(async () => root.unmount());
   });
+});
+
+it("shows low-confidence candidates with sources and lets the author select one", async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const dispatch = vi.fn();
+  function Harness() {
+    const factory = useFactory(vi.fn());
+    return <FactoryScreen factory={{ ...factory, dispatch, state: { ...factory.state, distilled: {
+      fields: { symptom: [], cause: [], fix: [], avoid: [], verify: [] },
+      errorSignatures: [], sourceIds: ["notes#1", "notes#2"], nodes: [],
+      fallbackCandidates: [{ text: "A retry can charge twice", sourceId: "notes#2", confidence: 0.5 }],
+    } } }} ready={false} publish={() => {}} />;
+  }
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  await act(async () => root.render(<Harness />));
+  const candidates = container.querySelector('[data-testid="distill-fallback-candidates"]')!;
+  expect(candidates.textContent).toContain("A retry can charge twice");
+  expect(candidates.textContent).toContain("notes#2");
+  expect(candidates.textContent).toContain("0.5");
+  expect(container.querySelector<HTMLTextAreaElement>('[data-testid="distill-symptom"]')?.value).toBe("");
+  await act(async () => candidates.querySelector("button")!.click());
+  expect(dispatch).toHaveBeenCalledWith({ type: "distill-field", field: "symptom", entries: [{ text: "A retry can charge twice", sourceId: "notes#2" }] });
+  await act(async () => root.unmount());
 });

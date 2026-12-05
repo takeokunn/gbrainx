@@ -1,5 +1,32 @@
 import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+test("a page without a symptom heading offers a cited candidate for author review", async ({ page }) => {
+  const directory = await mkdtemp(join(tmpdir(), "gbrainx-d31-"));
+  try {
+    await writeFile(join(directory, "payments.md"), "# Payments\nA charge is repeated on retry.\n");
+    await page.goto("/app?lang=ja");
+    await expect(page.getByRole("button", { name: "初期状態に戻す" })).toBeEnabled();
+    await page.getByLabel("GBrain フォルダを選択").setInputFiles(directory);
+    await expect(page.getByRole("status")).toHaveText("1 ページを読み込みました。");
+    await page.getByRole("button", { name: "分類する" }).click();
+    await page.getByRole("button", { name: "コンパイル＆検証" }).click();
+
+    const candidates = page.getByTestId("distill-fallback-candidates");
+    await expect(candidates).toContainText("Payments A charge is repeated on retry.");
+    await expect(candidates).toContainText("payments#1");
+    await expect(candidates).toContainText(/(?:0\.5|50%)/);
+    const symptom = page.getByTestId("distill-symptom");
+    await expect(symptom).toHaveValue("");
+    await candidates.getByRole("button", { name: "症状に使う" }).first().click();
+    await expect(symptom).toHaveValue("Payments A charge is repeated on retry.");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test("sample flows through review, compilation, sale, purchase and earnings", async ({ page }) => {
   await page.goto("/app?lang=ja");
