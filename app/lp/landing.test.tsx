@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getLpDict, parseLang, type LpLang } from "./i18n";
 import { Landing } from "./landing";
 import { meta } from "../routes/home";
@@ -26,6 +26,18 @@ describe("parseLang", () => {
 });
 
 describe("Landing", () => {
+  it("renders the Japanese registration label on every configured CTA", () => {
+    vi.stubEnv("NEXT_PUBLIC_TYPEFORM_WAITLIST_ID", "test-form");
+    try {
+      const html = render("ja");
+      expect(html.match(/先行登録する<\/button>/g)).toHaveLength(3);
+      expect(html.match(/title="Typeform が開きます · 質問は 4つ"/g)).toHaveLength(3);
+      expect(getLpDict("en").ctaForm).toBe("Early access");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("has matching dictionary keys for both languages", () => {
     expect(Object.keys(getLpDict("ja")).sort()).toEqual(Object.keys(getLpDict("en")).sort());
   });

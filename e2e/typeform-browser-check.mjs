@@ -46,8 +46,8 @@ const browser = await chromium.launch({ headless: true });
 
 try {
   for (const [path, label, audience, source] of [
-    ["/", "Join early access", "buyer", "lp-buyer"],
-    ["/sell", "Apply as an author", "seller", "lp-seller"],
+    ["/", "Early access", "buyer", "lp-buyer"],
+    ["/sell", "Apply to list", "seller", "lp-seller"],
   ].filter(([, , audience]) => !buyerOnly || audience === "buyer")) {
     const context = await contextFor();
     const page = await context.newPage();
@@ -83,7 +83,7 @@ try {
   {
     const context = await contextFor();
     const page = await context.newPage();
-    const [path, label, audience, source] = buyerOnly ? ["/", "Join early access", "buyer", "lp-buyer"] : ["/sell", "Apply as an author", "seller", "lp-seller"];
+    const [path, label, audience, source] = buyerOnly ? ["/", "Early access", "buyer", "lp-buyer"] : ["/sell", "Apply to list", "seller", "lp-seller"];
     await page.goto(`${base}${path}?lang=en&utm_medium=beta`);
     await page.getByRole("button", { name: label }).first().click();
     const link = page.getByRole("link", { name: label });
@@ -100,8 +100,8 @@ try {
     const context = await contextFor({ failImport: true });
     const page = await context.newPage();
     await page.goto(`${base}/?lang=en&utm_source=alpha`);
-    await page.getByRole("button", { name: "Join early access" }).first().click();
-    const link = page.getByRole("link", { name: "Join early access" });
+    await page.getByRole("button", { name: "Early access" }).first().click();
+    const link = page.getByRole("link", { name: "Early access" });
     await link.waitFor();
     const url = new URL(await link.getAttribute("href"));
     assert.equal(await link.getAttribute("target"), "_blank");
@@ -119,8 +119,8 @@ try {
   }
 
   for (const [path, audience, jaLabel, enLabel, source] of [
-    ["/", "buyer", "早期アクセスに登録", "Join early access", "lp-buyer"],
-    ["/sell", "seller", "出品者として申し込む", "Apply as an author", "lp-seller"],
+    ["/", "buyer", "先行登録する", "Early access", "lp-buyer"],
+    ["/sell", "seller", "出品する", "Apply to list", "lp-seller"],
   ].filter(([, audience]) => !buyerOnly || audience === "buyer")) {
     const context = await contextFor({ failImport: true });
     const page = await context.newPage();
