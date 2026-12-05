@@ -1,0 +1,10 @@
+{
+  "name": "gbrainx-mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": { "gbrainx-mcp": "./bin.js" },
+  "dependencies": { "@modelcontextprotocol/sdk": "1.32.2" },
+  "scripts": { "test": "node --test test/*.node-test.js" },
+  "engines": { "node": ">=20" }
+}

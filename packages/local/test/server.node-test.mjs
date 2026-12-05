@@ -1,0 +1,107 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm, writeFile, mkdir, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { get } from 'node:http';
+import { createClaudeBridge, start } from '../server.mjs';
+
+async function fixture() {
+  const dir = await mkdtemp(join(tmpdir(), 'gbrainx-test-'));
+  const server = await start({ storeDir: dir, port: 0 });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  return { dir, server, base, close: async () => { server.closeAllConnections(); await new Promise((done) => server.close(done)); await rm(dir, { recursive: true, force: true }); } };
+}
+const post = (base, path, data) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
+
+test('Claude bridge accepts a substitute and refuses an unconfigured invocation', async () => {
+  const input = { prompt: 'example', schema: { type: 'object' } };
+  const seen = [];
+  const bridge = createClaudeBridge(async (value) => { seen.push(value); return { ok: true }; });
+  assert.deepEqual(await bridge(input), { ok: true });
+  assert.deepEqual(seen, [input]);
+  await assert.rejects(createClaudeBridge()(input), /not configured/);
+});
+
+test('serves the built demo HTML and its client entry', async () => {
+  const f = await fixture();
+  try {
+    const response = await fetch(f.base + '/demo');
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /text\/html/);
+    const html = await response.text();
+    assert.match(html, /GbrainX/);
+    const entry = html.match(/(?:src|href)="(\/assets\/entry\.client-[^"]+\.js)"/);
+    assert.ok(entry, 'HTML must reference the built client entry');
+    const script = await fetch(f.base + entry[1]);
+    assert.equal(script.status, 200);
+    assert.match(script.headers.get('content-type'), /javascript/);
+  } finally { await f.close(); }
+});
+
+test('search, purchase, load, SSE, and restart preserve state', async () => {
+  const f = await fixture();
+  try {
+    assert.deepEqual(await (await fetch(f.base + '/api/health')).json(), { ok: true, version: 1 });
+    const sse = await fetch(f.base + '/api/events'); const reader = sse.body.getReader(); await reader.read();
+    const found = await (await post(f.base, '/api/search', { query: 'webhook signature', sessionId: 'session' })).json();
+    assert.equal(found.results[0].pack.id, 'stripe-webhook-signature-errors');
+    assert.match(new TextDecoder().decode((await reader.read()).value), /event: store/);
+    assert.equal((await post(f.base, '/api/load', { packId: found.results[0].pack.id, sessionId: 'session' })).status, 402);
+    const requests = await Promise.all(Array.from({ length: 3 }, () => post(f.base, '/api/buy', { packId: found.results[0].pack.id, sessionId: 'session' })));
+    assert.deepEqual(requests.map((r) => r.status).sort(), [200, 402, 402]);
+    const beforeLoad = await (await fetch(f.base + '/api/store')).json();
+    beforeLoad.ledger[0].result = 'solved';
+    const update = await fetch(f.base + '/api/store', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(beforeLoad) });
+    assert.equal(update.status, 200);
+    const load = await post(f.base, '/api/load', { packId: found.results[0].pack.id, sessionId: 'session' });
+    assert.match((await load.json()).markdown, /webhook/i);
+    const stored = await (await fetch(f.base + '/api/store')).json();
+    assert.equal(stored.wallet.buyerUsd, 9.5); assert.equal(stored.ledger.length, 1); assert.equal(stored.ledger[0].result, 'running');
+    await reader.cancel(); f.server.closeAllConnections(); await new Promise((done) => f.server.close(done));
+    const restarted = await start({ storeDir: f.dir, port: 0 });
+    const restored = await (await fetch(`http://127.0.0.1:${restarted.address().port}/api/store`)).json();
+    assert.deepEqual(restored, stored); restarted.closeAllConnections(); await new Promise((done) => restarted.close(done));
+  } finally { await f.close(); }
+});
+
+test('rejects untrusted origin, host, malformed and oversized input', async () => {
+  const f = await fixture();
+  try {
+    assert.equal((await fetch(f.base + '/api/store', { headers: { Origin: 'https://evil.example' } })).status, 403);
+    const hostStatus = await new Promise((resolve, reject) => get(f.base + '/api/store', { headers: { host: 'evil.example' } }, (response) => { response.resume(); resolve(response.statusCode); }).on('error', reject));
+    assert.equal(hostStatus, 403);
+    const allowed = await fetch(f.base + '/api/health', { headers: { Origin: 'http://localhost:5173' } });
+    assert.equal(allowed.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+    const dev = 'https://c0mpiled15-dev.bararararatty.workers.dev';
+    assert.equal((await fetch(f.base + '/api/health', { headers: { Origin: dev } })).headers.get('access-control-allow-origin'), dev);
+    assert.equal((await fetch(f.base + '/api/store', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{' })).status, 400);
+    assert.equal((await fetch(f.base + '/api/store', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 400);
+    assert.equal((await post(f.base, '/api/search', { query: 'x'.repeat(4 * 1024 * 1024), sessionId: 'x' })).status, 413);
+    assert.equal((await post(f.base, '/api/buy', { packId: '../bad', sessionId: 'x' })).status, 400);
+    assert.equal((await post(f.base, '/api/search', { query: 'x', sessionId: 'x', extra: true })).status, 400);
+  } finally { await f.close(); }
+});
+
+test('refuses a symlink as the persisted store', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'gbrainx-test-'));
+  try {
+    await writeFile(join(dir, 'target'), '{}');
+    await symlink(join(dir, 'target'), join(dir, 'store.json'));
+    await assert.rejects(start({ storeDir: dir, port: 0 }));
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('imports a brain on first start and refuses malformed persisted data', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'gbrainx-test-')); const brain = join(dir, 'brain'); const data = join(dir, 'data');
+  try {
+    await mkdir(brain); await writeFile(join(brain, 'skill.md'), '# Skill\n[[other]]');
+    const server = await start({ storeDir: data, brainDir: brain, port: 0 });
+    const store = await (await fetch(`http://127.0.0.1:${server.address().port}/api/store`)).json();
+    assert.equal(store.brain.pages[0].id, 'skill'); assert.deepEqual(store.brain.pages[0].links, ['other']);
+    server.closeAllConnections(); await new Promise((done) => server.close(done));
+    assert.equal(JSON.parse(await readFile(join(data, 'store.json'), 'utf8')).version, 1);
+    await writeFile(join(data, 'store.json'), '{');
+    await assert.rejects(start({ storeDir: data, port: 0 }));
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
