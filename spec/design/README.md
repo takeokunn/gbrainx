@@ -1,21 +1,21 @@
-# 画面の一覧
+# Screen index
 
-見た目の正は `spec/design/` の HTML、振る舞いの正は `spec/SPEC.md`。文言辞書は `spec/data/i18n.*.json`。
+The HTML in `spec/design/` is the source of truth for appearance; `spec/SPEC.md` is the source of truth for behavior. Text dictionaries are in `spec/data/i18n.*.json`.
 
-| ファイル | 画面 | 実装先 |
+| File | Screen | Implementation |
 | --- | --- | --- |
-| `demo.dc.html` | `/demo` ファクトリー、Claude Code、収益の3画面（SPEC A-1〜A-3） | `app/routes/demo.tsx`、`app/demo/` |
-| `lp.dc.html` | `/` LP（SPEC A-5） | `app/routes/home.tsx`、`app/lp/` |
-| `lp-sell.dc.html` | `/sell` 出品者向け LP（SPEC A-6） | `app/routes/sell.tsx`、`app/sell/` |
-| `pitch/*.dc.html` | 発表ボード（概要、全体フロー、画面仕様、アピール、既存サービスの調査） | 実装しない |
+| `demo.dc.html` | Three `/demo` screens: factory, Claude Code, and revenue (SPEC A-1–A-3) | `app/routes/demo.tsx`, `app/demo/` |
+| `lp.dc.html` | `/` LP (SPEC A-5) | `app/routes/home.tsx`, `app/lp/` |
+| `lp-sell.dc.html` | `/sell` LP for sellers (SPEC A-6) | `app/routes/sell.tsx`, `app/sell/` |
+| `pitch/*.dc.html` | Presentation boards (overview, overall flow, screen specifications, highlights, and research on existing services) | Not implemented |
 
-## `*.dc.html` の読み方
+## Reading `*.dc.html`
 
-デザインツールのテンプレート形式で、単体ではブラウザで動かない。コピーせず次のように読む。
+These files use a design tool template format and do not run in a browser on their own. Read them as follows instead of copying them.
 
-- 見た目: 各要素の inline style（色、余白、角丸、フォントサイズ）を再現する。
-- `{{t.xxx}}`: 文言辞書のキー。
-- `<sc-if value="{{cond}}">`: 条件表示。`<sc-for list="{{items}}">`: 繰り返し。
-- 末尾の `<script type="text/x-dc">` の `renderVals()`、`_compile()`、`_play()`: 状態の計算とタイミングの参照実装。SPEC A-3 の表と一致している。
-- `href="Main.dc.html"`、`"LP.dc.html"`、`"LPSell.dc.html"` は、それぞれ `/demo`、`/`、`/sell` へのリンク。
-- MCP のコマンドは実際のパッケージ名を優先する。
+- Appearance: reproduce each element’s inline styles (color, spacing, rounded corners, and font size).
+- `{{t.xxx}}`: a text dictionary key.
+- `<sc-if value="{{cond}}">`: conditional display. `<sc-for list="{{items}}">`: repetition.
+- `renderVals()`, `_compile()`, and `_play()` in the final `<script type="text/x-dc">`: reference implementations for state calculation and timing. They match the table in SPEC A-3.
+- `href="Main.dc.html"`, `"LP.dc.html"`, and `"LPSell.dc.html"` link to `/demo`, `/`, and `/sell`, respectively.
+- For MCP commands, use the actual package name.
