@@ -69,7 +69,7 @@ export function parse(files: { name: string; markdown: string }[]): Page[] {
   return files.filter(({ name }) => /\.md$/i.test(name)).map(({ name, markdown }) => {
     const id = name.split(/[\\/]/).pop()!.replace(/\.md$/i, '');
     const title = /^#\s+(.+)$/m.exec(markdown)?.[1].trim() || id;
-    const links = [...markdown.matchAll(/\[\[([^\[\]|]+)(?:\|[^\[\]]*)?\]\]/g)].map((match) => match[1].trim());
+    const links = [...markdown.matchAll(/\[\[([^\][|]+)(?:\|[^\][]*)?\]\]/g)].map((match) => match[1].trim());
     const page: Page = { id, title, markdown, links, class: 'expertise', keep: true };
     page.class = classify(page);
     page.keep = page.class === 'expertise';

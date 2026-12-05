@@ -3,7 +3,7 @@ export type ImportPack = { id: string; version: string; summary: string; pages: 
 
 function safeSegment(value: string): boolean {
   return typeof value === 'string' && value.length > 0 && value !== '.' && value !== '..'
-    && !/[\x00-\x1f\x7f<>:"/\\|?*\[\]]/.test(value)
+    && !Array.from(value).some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127 || '<>:"/\\|?*[]'.includes(char))
     && !/[. ]$/.test(value) && !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(value);
 }
 

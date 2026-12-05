@@ -1,13 +1,11 @@
 import type { Session, Store, Tx } from './index';
+import { isMoney } from './money';
 
 export type CommerceCode = 'pack_not_found' | 'page_not_found' | 'invalid_amount' | 'insufficient_balance' | 'over_purchase_cap' | 'over_session_cap' | 'low_score' | 'not_purchased' | 'tx_not_found' | 'duplicate_tx_id' | 'revision_conflict';
 export type CommerceFailure = { ok: false; code: CommerceCode; needsApproval?: true };
 export type BuyResult = { ok: true; store: Store; tx: Tx; rev: number; alreadyPurchased: boolean } | CommerceFailure;
 export type LoadResult = { ok: true; content: string; pages: string[] } | { ok: true; content: string; page: string } | CommerceFailure;
 
-function amount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && Number.isSafeInteger(Math.round(value * 100)) && Math.round(value * 100) / 100 === value;
-}
 function sessionFor(store: Store, id: string, at: string): Session {
   return store.sessions.find((session) => session.id === id) ?? { id, startedAt: at, spentUsd: 0, calls: [] };
 }
@@ -31,7 +29,7 @@ export function decideBuy(store: Store, packId: string, sessionId: string, score
   if (!pack) return { ok: false, code: 'pack_not_found' };
   if (hasPurchased(store, packId)) return { ok: true };
   const spent = store.sessions.find((item) => item.id === sessionId)?.spentUsd ?? 0;
-  if (![pack.priceUsd, store.wallet.buyerUsd, store.wallet.perPurchaseCapUsd, store.wallet.sessionCapUsd, spent].every(amount)) return { ok: false, code: 'invalid_amount' };
+  if (![pack.priceUsd, store.wallet.buyerUsd, store.wallet.perPurchaseCapUsd, store.wallet.sessionCapUsd, spent].every(isMoney)) return { ok: false, code: 'invalid_amount' };
   const price = Math.round(pack.priceUsd * 100);
   if (price > Math.round(store.wallet.buyerUsd * 100)) return { ok: false, code: 'insufficient_balance', needsApproval: true };
   if (price > Math.round(store.wallet.perPurchaseCapUsd * 100)) return { ok: false, code: 'over_purchase_cap', needsApproval: true };
