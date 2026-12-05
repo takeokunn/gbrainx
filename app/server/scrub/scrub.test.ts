@@ -12,6 +12,49 @@ const KEY_BODY = ["MIIBVQIBADAN", "BgkqhkiG9w0B", "AQEFAASCAT8w"].join("") + "\n
 const RANDOM = "x9Kf2Lq8" + "Zr4Tn7Vb" + "3Wc6Yd1H" + "g5Js0Pa";
 
 describe("scrub detectors", () => {
+	it("does not exempt random strings containing REDACTED", () => {
+		for (const secret of [RANDOM + "REDACTED", "REDACTED" + RANDOM, RANDOM.slice(0, 16) + "REDACTED" + RANDOM.slice(16)]) {
+			const r = scrub(secret);
+			expect(r.text).toBe("[REDACTED_SECRET]");
+			expect(r.report).toEqual([{ kind: "SECRET", count: 1 }]);
+			expect(r.rescan).toBe(0);
+		}
+	});
+
+	it("detects additional credential and identity shapes", () => {
+		const cases = [
+			{ input: "user" + "@example.com", kind: "EMAIL" },
+			{ input: "KEY" + "=value", kind: "ENV" },
+			{ input: "PASSWORD" + "=short", kind: "ENV" },
+			{ input: "DB_PASSWORD" + "=short", kind: "ENV" },
+			{ input: "DB_PASSWORD" + '="short value"', kind: "ENV" },
+			{ input: "API_KEY" + "='short value'", kind: "ENV" },
+			{ input: "PASSWORD" + "=[REDACTED_SECRET]", kind: "ENV" },
+			{ input: "Authorization" + ": Bearer short", kind: "AUTHORIZATION" },
+			{ input: ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjM0NTY3ODkwIn0", "c2lnbmF0dXJl"].join("."), kind: "JWT" },
+			{ input: [btoa(JSON.stringify({ alg: "HS256" })), "d", "ef"].join("."), kind: "JWT" },
+		];
+		for (const { input, kind } of cases) {
+			const r = scrub(input);
+			expect(r.report).toEqual([{ kind, count: 1 }]);
+			expect(r.text).not.toContain(input);
+			expect(r.rescan).toBe(0);
+			expect(scrub(r.text).report).toEqual([]);
+		}
+	});
+
+	it("merges overlapping matches and assigns the longest match's kind", () => {
+		const host = AWS + ".corp";
+		const r = scrub(`before ${host} after`);
+		expect(r.text).toBe("before [REDACTED_HOST] after");
+		expect(r.report).toEqual([{ kind: "HOST", count: 1 }]);
+		expect(r.rescan).toBe(0);
+	});
+
+	it("finishes scanning a million-character input", () => {
+		const text = "a".repeat(1_000_000);
+		expect(scrub(text).text).toBe(text);
+	});
 	it("replaces an AWS access key", () => {
 		const r = scrub(`key=${AWS} done`);
 		expect(r.text).toBe("key=[REDACTED_AWS_KEY] done");
@@ -39,7 +82,7 @@ describe("scrub detectors", () => {
 		expect(r.rescan).toBe(0);
 	});
 
-	it.each(["build-01.corp", "internal.corp.local", "nas.local", "Db-2.INTERNAL"])(
+	it.each(["build-01.corp", "build-01.local", "db.internal.corp", "internal.corp.local", "nas.local", "Db-2.INTERNAL"])(
 		"replaces internal host %s",
 		(host) => {
 			const r = scrub(`ping ${host} now`);
@@ -82,6 +125,7 @@ describe("scrub false positives", () => {
 		"cp .env.local src/config.local.json",
 		"/nix/store/0c7q1v8z3b5n9m2k4h6j8f0d2s4a6g8l-openssl-3.0.13-dev/include",
 		"theVeryLongCamelCaseIdentifierWithoutDigits",
+		"Read app.config.value and use version 123.4.5.",
 		"Contact the on-call engineer before 10:00 on Monday.",
 	];
 
@@ -145,5 +189,6 @@ describe("demo memory pages", () => {
 		const classes = demoMemoryPages.map((p) => p.class);
 		for (const c of ["personal", "pii", "secret"] as const) expect(classes).toContain(c);
 		for (const p of demoMemoryPages) expect(scrub(p.markdown).report).toEqual([]);
+		expect(scrub(JSON.stringify(demoMemoryPages)).report).toEqual([]);
 	});
 });

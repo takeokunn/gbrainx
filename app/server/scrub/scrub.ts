@@ -28,11 +28,20 @@ function shannonEntropy(s: string): number {
 function looksRandom(hit: string): boolean {
 	return (
 		hit.length >= MIN_SECRET_LENGTH &&
-		!hit.includes("REDACTED") &&
 		/[A-Za-z]/.test(hit) &&
 		/\d/.test(hit) &&
 		shannonEntropy(hit) >= MIN_ENTROPY_BITS
 	);
+}
+
+function hasJwtHeader(hit: string): boolean {
+	try {
+		const header = hit.slice(0, hit.indexOf(".")).replace(/-/g, "+").replace(/_/g, "/");
+		const parsed: unknown = JSON.parse(atob(header));
+		return typeof parsed === "object" && parsed !== null && "alg" in parsed && typeof parsed.alg === "string";
+	} catch {
+		return false;
+	}
 }
 
 // HOST lookbehind: a lone preceding slash means a path segment, but "//" starts a URL authority.
@@ -54,39 +63,86 @@ const DETECTORS: Detector[] = [
 			/(?<![\w.-])(?<!(?<!\/)\/)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.(?:local|corp|internal|intranet|lan)\b/gi,
 	},
 	{
+		kind: "EMAIL",
+		pattern: /(?<![\w.+:-])[\w.+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+\b/gi,
+	},
+	{
+		kind: "AUTHORIZATION",
+		pattern: /\bauthorization[ \t]*:[ \t]*[^\s,;]+(?:[ \t]+[^\s,;]+)?/gi,
+	},
+	{
+		kind: "JWT",
+		pattern: /(?<![\w./-])[A-Za-z0-9_-]{3,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(?![\w./-])/g,
+		accept: hasJwtHeader,
+	},
+	{
+		kind: "ENV",
+		pattern: /\b(?:[A-Z][A-Z0-9]*_)*(?:KEY|PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|ACCESS_TOKEN)=(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s"'`;]+)/gi,
+	},
+	{
 		kind: "SECRET",
 		pattern: /(?<![\w./-])[A-Za-z0-9+_=-]{24,}(?![\w/])/g,
 		accept: looksRandom,
 	},
 ];
 
-function replaceHits(text: string, d: Detector, onHit: () => void): string {
-	return text.replace(d.pattern, (hit) => {
-		if (d.accept && !d.accept(hit)) return hit;
-		onHit();
-		return `[REDACTED_${d.kind}]`;
-	});
-}
+interface Hit { start: number; end: number; detector: number; length: number }
 
-function countHits(text: string): number {
-	let total = 0;
-	for (const d of DETECTORS) {
+function findHits(text: string): Hit[] {
+	const placeholders = Array.from(text.matchAll(/\[REDACTED_[A-Z_]+\]/g), (m) => ({
+		start: m.index,
+		end: m.index + m[0].length,
+	}));
+	const hits: Hit[] = [];
+	for (const [detector, d] of DETECTORS.entries()) {
 		for (const m of text.matchAll(d.pattern)) {
-			if (!d.accept || d.accept(m[0])) total += 1;
+			if (d.accept && !d.accept(m[0])) continue;
+			if (d.kind === "SECRET" && /^[A-Za-z_][A-Za-z0-9_]*=(?:AKIA|ASIA|AGPA|AIDA|AROA)[A-Z0-9]{16}$/.test(m[0])) continue;
+			let start = m.index;
+			const end = start + m[0].length;
+			if (d.kind === "ENV") start += m[0].indexOf("=") + 1;
+			const value = text.slice(start, end);
+			if (d.kind === "ENV" && /^\[REDACTED_(?!SECRET\])[A-Z_]+\]$/.test(value)) continue;
+			let low = 0;
+			let high = placeholders.length;
+			while (low < high) {
+				const mid = (low + high) >>> 1;
+				if (placeholders[mid].start <= start) low = mid + 1;
+				else high = mid;
+			}
+			const placeholder = placeholders[low - 1];
+			if (d.kind !== "ENV" && placeholder && end <= placeholder.end) continue;
+			hits.push({ start, end, detector, length: end - start });
 		}
 	}
-	return total;
+	return hits;
 }
 
 export function scrub(text: string): ScrubResult {
-	const report: ScrubItem[] = [];
-	let out = text;
-	for (const d of DETECTORS) {
-		let count = 0;
-		out = replaceHits(out, d, () => {
-			count += 1;
-		});
-		if (count > 0) report.push({ kind: d.kind, count });
+	const hits = findHits(text).sort((a, b) => a.start - b.start || b.end - a.end || a.detector - b.detector);
+	const merged: Hit[] = [];
+	for (const hit of hits) {
+		const previous = merged[merged.length - 1];
+		if (!previous || hit.start >= previous.end) {
+			merged.push({ ...hit });
+			continue;
+		}
+		// Merge overlapping ranges; the longest original hit chooses the kind, with detector order breaking ties.
+		if (hit.length > previous.length || (hit.length === previous.length && hit.detector < previous.detector)) {
+			previous.detector = hit.detector;
+			previous.length = hit.length;
+		}
+		previous.end = Math.max(previous.end, hit.end);
 	}
-	return { text: out, report, rescan: countHits(out) };
+	const counts = new Map<number, number>();
+	let out = "";
+	let cursor = 0;
+	for (const hit of merged) {
+		out += text.slice(cursor, hit.start) + `[REDACTED_${DETECTORS[hit.detector].kind}]`;
+		counts.set(hit.detector, (counts.get(hit.detector) ?? 0) + 1);
+		cursor = hit.end;
+	}
+	out += text.slice(cursor);
+	const report: ScrubItem[] = DETECTORS.flatMap((d, i) => counts.has(i) ? [{ kind: d.kind, count: counts.get(i)! }] : []);
+	return { text: out, report, rescan: findHits(out).length };
 }
