@@ -36,14 +36,14 @@
 | 17:30 | GT-B | 発表担当: `/pitch` の台本を確定する | 台本と数字の表、judge の講評（ship と並行） | |
 | 17:30〜18:30 | | 発表担当: 録画の段取り。プロダクト担当: デモの流れを固める | デモの流れに映る不具合だけを直す | |
 | 18:30 | 凍結 | 発表担当: dev の URL で動画の収録を始める | `guard.sh` が `app/` の編集を止める。README の下書き、`/publish p0` | |
-| 18:45 | | G2: 工場担当が `/publish p1` の走査を見て `bash publish/push.sh` で清書する | 走査と照合 | `push.sh` は人だけが実行する |
-| 18:50〜19:10 | | 操作者: public repo に secret と変数を登録し（P2）、Actions を実行する（P3）。private の変数を消す（P5） | `smoke.sh` と `check-public.sh` | 登録とデプロイは人だけ |
+| 18:45 | | G2: 工場担当が `/publish p1` の走査を見て、端末で `bash publish/push.sh` を実行し履歴を 1 commit に置き換える（P2） | 走査（P1） | `push.sh` は人だけが実行する |
+| 18:55〜19:05 | | G2: 操作者が private-terraform で repo を public にして apply する（P3） | `check-public.sh` と `smoke.sh`（P4） | 公開の操作は人だけ |
 | 19:15 | | G2: 発表担当が提出する URL を確定する | `/submit-check` | URL の確定 |
 | 19:20 | | 発表担当: 動画を限定公開で上げる | | |
 | 19:30 | 提出受付開始 [確認済] | 発表担当: すぐ 1 回だけ提出する | | |
-| 20:00 | | 公開 URL が通らなければ dev の URL で出す（`publish-submission`） | | |
+| 20:00 | | P3 が済んでいなければ、操作者が提出の仕方を決める（`publish-submission`） | | |
 | 20:30 | 提出締め切り [確認済] | | | |
 | 20:30〜21:30 | 審査、表彰 [確認済: 順序のみ。時刻と、会場でのデモの有無は未確認] | 受付で形式を聞く | | |
 
 - 中間の発表や確認の時刻は Luma に書かれていない [未確認]。
-- 時刻ゲートの条件は `.claude/skills/demo-and-submit/SKILL.md`、清書の段 P0〜P6 は `.claude/skills/publish-submission/SKILL.md` にある。
+- 時刻ゲートの条件は `.claude/skills/demo-and-submit/SKILL.md`、公開の段 P0〜P5 は `.claude/skills/publish-submission/SKILL.md` にある。

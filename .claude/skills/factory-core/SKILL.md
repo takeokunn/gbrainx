@@ -5,7 +5,7 @@ description: すべての /コマンドと agent が最初に読む共通規則�
 
 # factory-core
 
-すべてのコマンドと agent が最初に読む。ループと採否は `factory-loop`、イベントの事実は `hackathon-brief`、終盤と提出は `demo-and-submit`、デプロイは `cloudflare-deploy`、清書は `publish-submission` に従う。
+すべてのコマンドと agent が最初に読む。ループと採否は `factory-loop`、イベントの事実は `hackathon-brief`、終盤と提出は `demo-and-submit`、デプロイは `cloudflare-deploy`、公開は `publish-submission` に従う。
 
 事実の出所は `factory/profile.json`、`spec/SPEC.md`、`hackathon-brief` の 3 つ。`unconfirmed` と `unset` の値はそのまま扱い、推測で埋めない。
 
@@ -16,7 +16,7 @@ description: すべての /コマンドと agent が最初に読む共通規則�
 | ゲート | 決めること | 決める人 | いつ | 承認の形 | 機械による強制 | AI が用意するもの |
 | --- | --- | --- | --- | --- | --- | --- |
 | G1 アイデアの確定 | RFS、利用者、課題の 1 文、最初の顧客 | チーム全員 | 12:30 まで | 人が `spec/SPEC.md` の先頭と `factory/profile.json` の `product` を書く | なし。`/spec` が G1 と食い違う変更を拒む | `/kickoff` の案の比較表 |
-| G2 公開 | public repo への清書、public repo からのデプロイ、提出フォームに載せる URL | 工場担当（清書とデプロイ）、発表担当（URL） | 18:45〜19:15 | 人が端末で `bash publish/push.sh` を実行し `y` を入力する。デプロイは人が public repo の Actions で実行する。URL は `factory/DECISIONS.md` の G2 の行 | agent は `push.sh` を起動できず、public repo の名前を含むコマンドも実行できない（`guard.sh`） | `/publish` の走査結果と照合結果 |
+| G2 公開 | 履歴を 1 commit に置き換えること、repo を public にすること、提出フォームに載せる URL | 工場担当（置き換え）、操作者（Terraform）、発表担当（URL） | 18:45〜19:15 | 人が端末で `bash publish/push.sh` を実行し `y` を入力する。操作者が Terraform で `visibility` を変えて apply する。URL は `factory/DECISIONS.md` の G2 の行 | agent は `push.sh`、visibility の変更、ref と Actions の実行記録の削除を実行できない（`guard.sh`、`settings.json`） | `/publish` の走査結果と `check-public.sh` の結果 |
 
 - G1 と G2 は既定値で進めない。ほかの問いは `factory/DECISIONS.md` の `Pending` に既定値を付けて書き、その既定値で進む（書き方は `factory-loop` の「承認待ちの書き方」）。
 - 人の作業だが承認ではないもの: 隠しシナリオを書く（工場担当、エディタで直接）、台本と動画（発表担当）。AI はこれを待たずに進む。

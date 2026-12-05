@@ -27,7 +27,7 @@
 - 提出用リポジトリは公開になる前提で、`.env` を `.gitignore` に入れてから最初のコミットをする。API キーをコミットしない。
 - Ollama には埋め込みモデル bge-m3 しかない [確認済: `ollama list`]。案 C（ローカルモデルだけで動かす工場）を選ぶなら、家の回線でコード生成モデルを取得する。
 - repo の最上位で `claude` を対話モードで一度起動して信頼の確認を承認するまで、`claude -p` は `.claude/settings.json` の許可リストを無視する [確認済]。
-- 事前に作ったコードや設定は持ち込んでよいと操作者から連絡があった（Luma 本文には記載なし [確認済]）。提出時は public repo（`takeokunn/c0mpiled15-submission`、名前は後で変える）へ清書し、README に事前に用意した部分と当日作った部分を分けて書く。手順は `.claude/skills/publish-submission/SKILL.md`。開発用の private repo は `takeokunn/c0mpiled15`。
+- 事前に作ったコードや設定は持ち込んでよいと操作者から連絡があった（Luma 本文には記載なし [確認済]）。提出直前に `takeokunn/c0mpiled15` の履歴を 1 commit に置き換えて public にし、README に事前に用意した部分と当日作った部分を分けて書く。手順は `.claude/skills/publish-submission/SKILL.md`。
 - 人が決めるのは G1（アイデアの確定）と G2（公開）の 2 地点だけにし、ほかは AI に任せる [推測]。理由は `10-human-in-the-loop.md`、当日の流れは `11-day-schedule.md`。
 
 ## 4. 会場で最初に確認すること
@@ -50,4 +50,4 @@
 - `09-repo-and-claude-setup.md` repo と `.claude/` を用意する進め方への意見、ルールとの関係
 - `10-human-in-the-loop.md` 速度のために外した仕組みと残した仕組み、2 つの承認ゲート
 - `11-day-schedule.md` 当日のタイムスケジュールと、1 周の流れ
-- repo の最上位の `CLAUDE.md`、`.claude/`、`factory/`、`spec/`、`scenarios/` 工場ループ。`app/` は別の session が作るアプリ。`publish/` は提出時の清書の仕組み
+- repo の最上位の `CLAUDE.md`、`.claude/`、`factory/`、`spec/`、`scenarios/` 工場ループ。`app/` は別の session が作るアプリ。`publish/` は提出時の公開の仕組み

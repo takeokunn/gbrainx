@@ -18,11 +18,11 @@
 | 隠しシナリオの承認（旧 G3） | 承認から外した。人がエディタで書く作業としては残る | AI が読めないことは `settings.json` と `guard.sh` が守る |
 | 毎回の review（`run.sh` の段、verifier） | 外した。verifier は認証、決済、データの削除など戻せない変更だけに使う | 1 周を延ばす割に、壊れても次の ship で直せる |
 | 隠しシナリオと judge を push の前に待つこと | push の後に並行で回す形に変えた | 実装の次の周を止めない。悪い変更は `jj revert` を ship して戻す |
-| 秘密を commit しない仕組み | 残した。`ship.sh` が diff を gitleaks にかけ、見つかれば push しない。gitleaks がなければ push しない。`.gitignore` は `.env*` を除く。`settings.json` は `.env` の読み取りを拒む。清書の前に `publish/scan.sh` が gitleaks と denylist で走査する | 一度 push した秘密は履歴から消せない |
+| 秘密を commit しない仕組み | 残した。`ship.sh` が diff を gitleaks にかけ、見つかれば push しない。gitleaks がなければ push しない。`.gitignore` は `.env*` を除く。`settings.json` は `.env` の読み取りを拒む。`guard.sh` は編集のたびに、`ship.sh` は push のたびに denylist でも調べる。公開の前に `publish/scan.sh` が残す木と履歴全体を走査する | 一度 push した秘密は履歴を置き換えても読める可能性が残る [推測] |
 | 素の `jj git push` と `git push` | 拒否した（`settings.json` の `deny`、`guard.sh`） | 検査を通らない push の経路を残さない |
 | 公開 URL を壊さない仕組み | 残した。`ship.sh` が push の前に typecheck と build を通す。Actions も同じ 2 つが通らなければデプロイしない [確認済: `.github/workflows/deploy.yml`]。デプロイの後に `ship.sh` が smoke を実行する。壊れたら `bash factory/rollback.sh dev` で直前のバージョンに戻す | URL が壊れている時間がデモと審査の機会の損失になる |
-| 提出用の URL | 残した。提出用の Worker には人が public repo からだけデプロイする（G2）。開発中の push が届くのは dev の Worker だけ | 開発の速度と提出物の安定を切り離す |
-| 清書（G2） | 残した。人が `publish/push.sh` で行う | 外に公開する操作で、取り消せない |
+| 別の public repo への清書と提出用の Worker | 外した。開発に使う repo の履歴を 1 commit に置き換えて public にし、dev の Worker の URL をそのまま提出する | 清書とデプロイ元の切り替えに時間がかかる |
+| 履歴の置き換えと公開（G2） | 残した。人が `publish/push.sh` と Terraform で行う | 外に公開する操作で、取り消せない |
 
 ## 承認ゲート
 
@@ -31,7 +31,7 @@
 | ゲート | 時刻 | 承認する人 | 強制の仕組み |
 |---|---|---|---|
 | G1 アイデアの確定 | 12:30 | チーム全員（口頭で決め、工場担当が書く） | `/spec` は G1 と食い違う変更をしない |
-| G2 公開 | 18:45〜19:15 | 工場担当（清書とデプロイ）、発表担当（URL の確定） | `guard.sh` が `push.sh` の起動と、public repo の名前を含むコマンドを止める |
+| G2 公開 | 18:45〜19:15 | 工場担当（履歴の置き換え）、操作者（Terraform で public に）、発表担当（URL の確定） | `guard.sh` と `settings.json` が `push.sh`、`--visibility`、ref と Actions の実行記録の削除を止める |
 
 ## 参考 repo から移植した点と変えた点
 

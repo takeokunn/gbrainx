@@ -16,8 +16,8 @@
 | `spec/SPEC.md` | 工場が受け取る仕様 |
 | `scenarios/` | 隠しシナリオ。人だけが書く |
 | `factory/` | スクリプト、時刻と状態（`profile.json`、`state.json`）、決定の記録（`DECISIONS.md`）、計画（`plan.md`） |
-| `publish/` | 提出時の清書の仕組み。公開しない |
-| `docs/` | イベントの調査資料と当日の進め方。公開しない |
+| `publish/` | 提出時に repo を public にする仕組み |
+| `docs/` | イベントの調査資料と当日の進め方。提出時の履歴の置き換えで消える |
 | `.claude/` | 権限、hooks、コマンド、agent、skill |
 
 ## 誰が何を決めるか
@@ -27,7 +27,7 @@
 | ゲート | 時刻 | 承認の形 |
 | --- | --- | --- |
 | G1 アイデアの確定 | 12:30 | 人が `spec/SPEC.md` の先頭（利用者と課題）と `factory/profile.json` の `product` を書く |
-| G2 公開 | 18:45〜19:15 | 人が端末で `bash publish/push.sh` を実行し `y` を入力する。public repo からのデプロイと提出する URL の確定も人が行う（`publish-submission`） |
+| G2 公開 | 18:45〜19:15 | 人が端末で `bash publish/push.sh` を実行し `y` を入力して、履歴を 1 commit に置き換える。そのあと人が Terraform で repo を public にし、提出する URL を確定する（`publish-submission`） |
 
 仕様の変更、設計、コード、`main` への push、dev 環境へのデプロイに承認は要らない。品質はシナリオの合格数で測る。
 
@@ -53,9 +53,12 @@
 - `FACTORY_ROLE=builder` のときは `app/` の下のファイルだけを編集する。push、デプロイ、`gh` は使わない。
 - 並列の agent には別の jj workspace（`.work/<id>`）と重ならないパスを割り当てる。各 workspace から `ship.sh` で push する。
 - VCS の書き込みは jj で行い、コミットはパスを明示する。
-- 秘密の値はコード、設定、コミットに入れない。値は人が登録し、agent は名前だけを扱う。
 - Cloudflare と GitHub の認証、課金、repo の設定は人が行う（`cloudflare-deploy` の「操作者が事前に手作業ですること」）。
-- public repo には書き込まない。清書は `publish-submission` の手順で人が行う。
+- この repo は提出直前に public になる。次のものは、`docs/` を含むどのファイルにも、commit message にも書かない。ファイルの中身は `guard.sh` が編集のたびに、`ship.sh` が push のたびに止める。commit message は検査しない。
+  - 秘密の値（トークン、パスワード、`.env` の値）。変数や secret の名前だけを書く。
+  - 個人情報（氏名、メールアドレス、手元の絶対パス）、勤務先や取引先の名前、私的なホスト名、Luma の招待 URL のトークン。必要なら、追跡しない `publish/denylist.local` に置く。
+- 調査資料、主催者と審査員の分析、内部のメモは `docs/` に置く。`docs/` は提出時の履歴の置き換えで消える。公開する範囲（`publish/manifest.txt`）には書かない。
+- 履歴の置き換え、branch と tag の削除、visibility の変更はしない。G2 で人が行う。
 
 ## skill
 
@@ -66,4 +69,4 @@
 | `cloudflare-deploy` | `app/` の実装、デプロイ、戻し |
 | `hackathon-brief` | 題材の選択、台本、講評（`/kickoff`、`/pitch`、`judge`） |
 | `demo-and-submit` | 17:30 以降と提出前（`/pitch`、`/submit-check`） |
-| `publish-submission` | 清書、デプロイの切り替え、URL の確定（`/publish`） |
+| `publish-submission` | 公開する範囲、履歴の置き換え、public への変更、URL の確定（`/publish`） |

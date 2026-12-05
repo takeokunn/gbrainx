@@ -21,6 +21,11 @@ fi
 
 rebase_onto_main() {
   jj --quiet git fetch --remote origin --branch main
+  # After publish/push.sh replaced the history, rebasing an old workspace would push every old commit
+  # (research notes included) on top of the snapshot.
+  if [ "$(jj log --no-pager --no-graph -r 'fork_point(@ | main@origin)' -T 'commit_id')" = "$(jj log --no-pager --no-graph -r 'root()' -T 'commit_id')" ]; then
+    fail "origin/main shares no history with this workspace (the history was replaced for publication). Make a new workspace from main@origin and redo the change there."
+  fi
   jj --quiet rebase --no-pager -b @ -o main@origin
   if [ -n "$(jj log --no-pager --no-graph -r 'conflicts() & (main@origin..@)' -T 'change_id.short() ++ "\n"')" ]; then
     fail "rebase onto origin/main conflicts; another change touched the same lines. Rebuild this change on top of main."
@@ -35,6 +40,18 @@ fi
 if ! command -v gitleaks >/dev/null; then fail "gitleaks is not installed; refusing to push unscanned changes"; fi
 if ! jj diff --no-pager --git --from main@origin --to @- | gitleaks stdin --no-banner --redact >/dev/null 2>&1; then
   fail "gitleaks found a secret in the diff. Remove it from the commit (the value stays out of history only if it was never pushed)."
+fi
+
+# Personal data and private names are never committed: after the repository goes public, GitHub may still serve
+# replaced commits to anyone who has their SHA.
+patterns="$(mktemp)"; added="$(mktemp)"
+grep -hvE '^[[:space:]]*(#|$)' publish/denylist.example >"$patterns"
+if [ -f publish/denylist.local ]; then grep -hvE '^[[:space:]]*(#|$)' publish/denylist.local >>"$patterns"; fi
+jj diff --no-pager --git --from main@origin --to @- '~publish/denylist.example' >"$added" || fail "could not read the diff for the denylist check"
+hits="$(grep -E '^\+[^+]' "$added" | grep -cIE -f "$patterns" || true)"
+rm -f "$patterns" "$added"
+if [ "$hits" != 0 ]; then
+  fail "$hits added lines match publish/denylist (personal data or private names). Remove them; committed text may stay readable after the repository goes public."
 fi
 
 if [ -n "$(jj diff --no-pager --name-only --from main@origin --to @- 'app')" ]; then
@@ -58,7 +75,7 @@ event ok "$sha"
 echo "ship: pushed $sha to main"
 
 if [ "$app_changed" = 0 ] || [ "${SHIP_WAIT:-1}" = 0 ]; then exit 0; fi
-repo="$(jq -r '.private_repo' publish/config.json)"
+repo="$(jq -r '.repo' publish/config.json)"
 run_id=""
 for _ in $(seq 1 30); do
   run_id="$(gh run list -R "$repo" --workflow deploy.yml --commit "$sha" --json databaseId -q '.[0].databaseId' 2>/dev/null || true)"

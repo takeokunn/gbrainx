@@ -58,13 +58,11 @@
       "Bash(jj rebase *)"
     ],
     "ask": [
-      "Bash(gh repo edit *)",
       "Bash(npx wrangler deploy*)",
       "Bash(npx wrangler versions upload*)",
       "Bash(npx wrangler versions deploy*)",
       "Bash(npx wrangler d1 * --remote*)",
-      "Bash(gh workflow *)",
-      "Bash(bash factory/rollback.sh submission*)"
+      "Bash(gh workflow *)"
     ],
     "deny": [
       "Read(./scenarios/**)",
@@ -82,7 +80,11 @@
       "Bash(gh secret delete*)",
       "Bash(npx wrangler secret*)",
       "Bash(jj git push*)",
-      "Bash(git push*)"
+      "Bash(git push*)",
+      "Bash(gh repo edit *)",
+      "Bash(gh run delete*)",
+      "Bash(gh api -X DELETE*)",
+      "Bash(gh api --method DELETE*)"
     ]
   },
   "hooks": {

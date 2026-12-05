@@ -11,7 +11,7 @@
 
 賛成する。次の形を勧める [推測]。
 
-- 開発用の private repo（`takeokunn/c0mpiled15`）の最上位に工場と `.claude/` を置き、当日はそこで Claude Code を起動する。アプリは別の session が `app/` に作る。提出時は公開してよいものだけを public repo（`takeokunn/c0mpiled15-submission`、名前は後で変える）に清書する。`docs/` と審査員の分析は公開しない。手順は `.claude/skills/publish-submission/SKILL.md`
+- 開発用の private repo（`takeokunn/c0mpiled15`）の最上位に工場と `.claude/` を置き、当日はそこで Claude Code を起動する。アプリは別の session が `app/` に作る。提出直前に、公開してよいものだけの 1 commit に履歴を置き換えて、この repo を public にする。`docs/` と審査員の分析は公開しない。手順は `.claude/skills/publish-submission/SKILL.md`
 - プロダクトのコードは当日に工場で作る。工場がプロダクトを作る様子が動画の中心になるため
 - 人が承認する地点は 2 つに絞り、コードの編集ごとには承認しない。詳細は `10-human-in-the-loop.md`
 - README に「事前に用意した部分」と「当日作った部分」を分けて書く。区別のあいまいさは失点の理由に挙がっている [確認済: `06-recent-trends.md`]

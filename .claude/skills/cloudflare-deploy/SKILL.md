@@ -11,7 +11,7 @@ description: Cloudflare Workers で動くアプリの形、使う製品とその
 
 ## アプリの形
 
-- `app/` は React Router のアプリで、Cloudflare Workers で動く。設定は `app/wrangler.json` にあり、環境 `dev` は Worker `c0mpiled15-dev`、環境 `submission` は Worker `c0mpiled15-submission` にデプロイする [確認済: `app/DEPLOY.md`]。
+- `app/` は React Router のアプリで、Cloudflare Workers で動く。設定は `app/wrangler.json` にあり、環境は `dev`（Worker `c0mpiled15-dev`）だけ [確認済: `app/DEPLOY.md`]。Actions がそこにデプロイし、提出にもその URL を使う（`publish-submission`）。
 - 環境はビルドのときの `CLOUDFLARE_ENV` で決まる。環境を変えたら必ずビルドし直す [確認済: `app/DEPLOY.md`]。
 - `npm --prefix app run typecheck` と `CLOUDFLARE_ENV=dev npm --prefix app run build` が通る状態を保つ。GitHub Actions のデプロイも `npm ci` のあとに同じ 2 つを実行するので [確認済: `.github/workflows/deploy.yml`]、通らない変更は `factory-core` の正しさゲート 2 で落とす。ローカル起動は `npm --prefix app run dev` [確認済: `app/package.json`]。
 - `app/package.json` に `test` のスクリプトはまだない [確認済]。`factory/verify.sh` は `npm test` が失敗すると単体テストの失敗として数えるので、工場の最初の周で builder が足す。
@@ -54,7 +54,7 @@ description: Cloudflare Workers で動くアプリの形、使う製品とその
 | `npx wrangler deploy` | 本番に出す。`--dry-run` で中身だけ確かめる。通常のデプロイは `ship.sh` で `main` に push し、GitHub Actions に任せる | `ask`（`settings.json`） |
 | `npx wrangler versions upload --preview-alias <alias>` | 本番に出さずに版を作り、preview の URL を得る | `ask`（URL は誰でも開ける） |
 | `npx wrangler d1 migrations apply <DB> --local` または `--remote` | D1 の移行。`--local` か `--remote` を必ず書く | `--remote` は `ask` |
-| `bash factory/rollback.sh <dev\|submission>` | 中で `wrangler rollback [<VERSION_ID>] --name <worker> --message <msg>` を実行し、直前の版に戻す。`--message` を付けると対話の確認が出ない。`VERSION_ID` を省くと、最新の 1 つ前にアップロードした版に戻る。すぐ反映される [確認済: https://developers.cloudflare.com/workers/wrangler/commands/workers/ , 2026-12-05] | `dev` は要らない。`submission` は `ask` で、人が確かめる |
+| `bash factory/rollback.sh dev` | 中で `wrangler rollback [<VERSION_ID>] --name <worker> --message <msg>` を実行し、直前の版に戻す。`--message` を付けると対話の確認が出ない。`VERSION_ID` を省くと、最新の 1 つ前にアップロードした版に戻る。すぐ反映される [確認済: https://developers.cloudflare.com/workers/wrangler/commands/workers/ , 2026-12-05] | 要らない |
 | `npx wrangler login`、`npx wrangler secret …` | ログインと秘密の値 | agent は使わない（`settings.json` で拒否）。人が行う |
 
 - 認証の優先順は環境変数 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_API_KEY` と `CLOUDFLARE_EMAIL` の組、`wrangler login` の OAuth の順。環境変数があると OAuth のログインより優先される。
@@ -75,7 +75,6 @@ description: Cloudflare Workers で動くアプリの形、使う製品とその
 | 初回のデプロイ直後に 523 が返ることがある（1 分ほどで直る） | `publish/smoke.sh` が失敗したら 1 分待ってから 1 回だけやり直す |
 | `wrangler d1 execute` と `migrations apply` は、フラグがないと本番のデータベースを触るおそれがある（文書の記述が食い違う） | `--local` か `--remote` を必ず書く |
 | 公開 URL にアカウントのサブドメインが出る | 個人の名前が入るなら、操作者が P0 で決める（`publish-submission`） |
-| 本番へデプロイする repo が 2 つあると、後からの方が上書きする | 切り替えのあとは public repo だけがデプロイする（`publish-submission` の P5） |
 | エラー 1027 は無料枠の 1 日の上限、1102 は CPU かメモリの超過、10021 はデプロイの検証の失敗（起動 1 秒の超過を含む） | 1027 なら UTC 0 時（日本時間 9 時）まで戻らないので、デモは録画で見せる |
 
 ## 操作者が事前に手作業ですること
@@ -85,12 +84,10 @@ agent はこの節の操作をしない。認証と課金に関わるため。
 1. Cloudflare のアカウントを用意し、ダッシュボードで workers.dev のサブドメインを登録する。サブドメインは公開 URL に出る。
 2. 手元の端末で `npx wrangler login` を実行し、`npx wrangler whoami` で確かめる。ブラウザのない端末なら `npx wrangler login --device` を使う。
 3. GitHub Actions などから自動でデプロイするなら、アカウント単位の API トークンを作る。テンプレート「Edit Cloudflare Workers」で Workers のスクリプト、KV、R2、Tail、ルートの権限が付く。D1 を使うなら「D1 Edit」を足す [推測: 権限の一覧から導いた。`wrangler deploy` に要る権限の一覧は文書にない]。トークンの対象は 1 アカウントに絞る。
-4. トークンとアカウント ID は、`app/DEPLOY.md` に書かれた secret の名前で public repo に登録する（`publish-submission` の P2）。repo に書かない。
+4. トークンとアカウント ID は、`app/DEPLOY.md` に書かれた secret の名前でこの repo の Actions に登録し、変数 `CLOUDFLARE_ENV` を `dev` にする。repo に書かない。public にしたあとも同じ設定でデプロイが続く。
 5. 独自ドメインは使わない。使うなら、そのドメインのゾーンが Cloudflare で有効になっている必要がある。
 
 ## Terraform で管理するかどうか
-
-操作者の手元にある別の repo（private-terraform。この repo からは読めない）の `projects/cloudflare` は、Worker のスクリプトを GitHub Release から取り、DNS、KV、D1、cron、workers.dev のサブドメインを管理している [確認済: 読み取りのみ]。
 
 | 案 | 良い点 | 困る点 |
 | --- | --- | --- |

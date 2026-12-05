@@ -30,15 +30,38 @@ case "$command" in
   *publish/push.sh*) block "publish/push.sh is run by a human (gate G2). Report the scan result and stop." ;;
 esac
 
-# G2: agents never write to the public submission repo, under its first or its renamed name.
-config="$root/publish/config.json"
-if [ -f "$config" ]; then
-  while IFS= read -r repo; do
-    case "$command" in *"$repo"*) block "the public submission repo is written only through publish/push.sh by a human (gate G2)" ;; esac
-  done < <(jq -r '.public_repo, .public_repo_final_name | select(. != "unset")' "$config")
-fi
+# G2: only a human changes what the public sees: history replacement, visibility, ref and run deletion.
+case "$command" in
+  *--visibility* | *"gh run delete"* | *"-X DELETE"* | *"--method DELETE"*) block "G2 is human only: history replacement goes through publish/push.sh, visibility through Terraform" ;;
+esac
 case "$cwd" in
   */.work/publish/*) case "$command" in *push*) block "pushing from .work/publish is gate G2 (human only)" ;; esac ;;
+esac
+
+# Personal data, private names and secrets are never written anywhere in the repository: its whole
+# history goes public at submission (publish/push.sh replaces it, but GitHub may keep old commits by SHA).
+case "$tool" in
+  Edit | Write | MultiEdit)
+    case "$path" in
+      */publish/denylist.* | publish/denylist.*) ;;
+      *)
+        text="$(jq -r '[.tool_input.content, .tool_input.new_string, (.tool_input.edits // [] | .[].new_string)] | map(select(. != null)) | join("\n")' <<<"$input")"
+        if [ -n "$text" ]; then
+          patterns="$(grep -hvE '^[[:space:]]*(#|$)' "$root/publish/denylist.example" "$root/publish/denylist.local" 2>/dev/null || true)"
+          rc=0
+          grep -qIE -e "$patterns" <<<"$text" 2>/dev/null || rc=$?
+          case "$rc" in
+            0) block "the new text matches publish/denylist (personal data or a private name). Do not write it into the repository." ;;
+            1) ;;
+            *) block "publish/denylist has a pattern grep cannot read; fix the list before editing" ;;
+          esac
+          if command -v gitleaks >/dev/null && ! gitleaks stdin --no-banner --redact <<<"$text" >/dev/null 2>&1; then
+            block "gitleaks found a secret in the new text. Use the name of the variable, never its value."
+          fi
+        fi
+        ;;
+    esac
+    ;;
 esac
 
 # Demo freeze: after the freeze time nobody edits app/ unless the human started the session with FREEZE_OVERRIDE=1.

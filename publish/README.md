@@ -11,7 +11,7 @@ TODO(one sentence: who has which problem today, and what changes when they use t
 The factory turns one spec file into a verified, deployed app. Humans change the spec and approve it; agents write the code.
 
 ```
-spec/SPEC.md -> human approval -> plan -> build -> hidden scenarios -> review -> deploy
+spec/SPEC.md -> human approval -> plan -> build -> hidden scenarios -> deploy
                                            ^              |
                                            +--- fails ----+
 ```
@@ -24,7 +24,7 @@ spec/SPEC.md -> human approval -> plan -> build -> hidden scenarios -> review ->
 | Gate | Decided by a human | Enforced by |
 | --- | --- | --- |
 | G1 Idea | Who the user is and which problem we solve | `spec/SPEC.md` header and `product` in `factory/profile.json` |
-| G2 Publish | This public snapshot and the submitted URLs | A human runs `bash publish/push.sh` after a secret scan |
+| G2 Publish | This public snapshot and the submitted URLs | After a secret scan, a human runs `bash publish/push.sh` and makes the repository public |
 
 Everything else is automatic: `factory/ship.sh` scans the diff with gitleaks and builds before every push, GitHub Actions builds again before it deploys, `factory/rollback.sh` restores the previous Worker version, and `guard.sh` freezes `app/` at 18:30.
 
@@ -57,4 +57,4 @@ Deployment to Cloudflare is described in `app/DEPLOY.md`.
 
 ## About this repository
 
-We developed in a private repository and published this snapshot of it at submission time. Research notes and drafts are not included.
+We developed in this repository while it was private. At submission time we replaced its history with this single snapshot commit and made it public. Research notes and drafts are not included.

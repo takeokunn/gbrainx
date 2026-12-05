@@ -7,11 +7,11 @@
 | スクリプト | 役割 | 実行する人 |
 | --- | --- | --- |
 | `factory/run.sh` | 工場を 1 周回す。plan、build、verify（隠しシナリオ）を `claude -p` で回し、最後に `ship.sh` で push する。承認の入力はなく、review の段階もない | 人、agent |
-| `factory/ship.sh [-m <msg> <paths>]` | 唯一の push の経路。fetch して origin/main に rebase（衝突で止まる）、diff を gitleaks で走査（入っていなければ止まる）、`app/` が変わっていれば typecheck と build、main に直接 push し、Actions の「Deploy Worker」を待って `deploy.dev_url` を smoke する。生の `jj git push` と `git push` は settings が拒否し、`guard.sh` も止める | 人、agent |
-| `factory/rollback.sh <dev\|submission>` | wrangler で前のバージョンに戻して smoke する。`dev` は agent が実行できる。`submission` は settings の `ask` で人に確認する | 人、agent（`dev` のみ） |
+| `factory/ship.sh [-m <msg> <paths>]` | 唯一の push の経路。fetch して origin/main に rebase（衝突で止まる）、diff を gitleaks で走査（入っていなければ止まる）、追加した行を `publish/denylist` で走査、履歴を置き換えたあとの古い workspace からは止まる、`app/` が変わっていれば typecheck と build、main に直接 push し、Actions の「Deploy Worker」を待って `deploy.dev_url` を smoke する。生の `jj git push` と `git push` は settings が拒否し、`guard.sh` も止める | 人、agent |
+| `factory/rollback.sh dev` | wrangler で前のバージョンに戻して smoke する | 人、agent |
 | `factory/verify.sh <app> <scenarios>` | `app/` で `npm test` を実行し、続けて隠しシナリオをすべて実行して `scenarios: X/Y passed` を出す | 誰でも |
 | `factory/adopt.sh <app> <label>` | `verify.sh` の合格数を `state.json` の最良と比べ、`adopt`、`keep`、`revert`、`error` を JSON で返す | agent |
-| `factory/doctor.sh` | セッションの最初に、道具（gitleaks を含む）、設定、仕様、シナリオの数、デプロイと清書の準備を確かめる | agent |
+| `factory/doctor.sh` | セッションの最初に、道具（gitleaks を含む）、設定、仕様、シナリオの数、デプロイと公開の準備を確かめる | agent |
 | `factory/clock.sh` | `profile.json` の `times` から次の時刻ゲートを出す。`--past <gate>` で過ぎたかを返す | agent、`guard.sh` |
 | `factory/event.sh <stage> <status> [detail]` | `factory/log.jsonl` に 1 行を足す | agent |
 
@@ -57,7 +57,7 @@ tail -f factory/log.jsonl | jq -r '"\(.ts) \(.stage) \(.status)"'   # デモ動�
 
 - すべてのスクリプトで shellcheck が通る。
 - `.claude/hooks/guard.sh` に見本の入力を 22 通り渡し、止めるか通すかが期待どおりになることを確かめた。
-- `publish/` の書き出し、走査、push は手元に作った別の repo を公開先の代わりにして確かめた。本物の public repo には push していない。
+- `publish/push.sh` の履歴の置き換えは、本物の repo に対する dry-run でだけ確かめた。実際には置き換えていない。
 - 本物の仕様で工場を最後まで回したことはない。
 - `app/package.json` に `test` のスクリプトがまだないので、足すまでは `verify.sh` が単体テストの失敗を出す。最初の周で builder が足す。
 - hooks と `deny` が `claude -p` の中で実際に呼び出しを止めるかは確かめていない。シナリオを隠したままこれらに頼る前に、一度回して確かめる。

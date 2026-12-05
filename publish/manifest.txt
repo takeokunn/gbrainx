@@ -1,14 +1,17 @@
-# Files copied to the public submission repo. Only tracked files are read, and anything not listed
-# stays private (fail closed). Secret values are caught by gitleaks in scan.sh, not by this list.
+# Files kept in the submission snapshot, the single commit that replaces the history before the
+# repository goes public. Only tracked files are read, and anything not listed is dropped (fail
+# closed). Secret values are caught by gitleaks in scan.sh, not by this list.
 # include <prefix>    copy every tracked file whose path starts with <prefix>
 # exclude <pattern>   drop a matching path even when included (bash case pattern, * matches /)
-# map <src> <dest>    copy one tracked file to another path in the public repo
+# map <src> <dest>    copy one tracked file to another path in the snapshot
 include app/
 include .github/workflows/deploy.yml
 include factory/
 include scenarios/
 include spec/
 include CLAUDE.md
+include .gitignore
+include publish/
 include .claude/settings.json
 include .claude/hooks/
 include .claude/agents/

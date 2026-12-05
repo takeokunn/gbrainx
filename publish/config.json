@@ -1,13 +1,9 @@
 {
-  "private_repo": "takeokunn/c0mpiled15",
-  "public_repo": "takeokunn/c0mpiled15-submission",
-  "public_repo_final_name": "unset",
+  "repo": "takeokunn/c0mpiled15",
   "deploy_doc": "app/DEPLOY.md",
-  "expected_url": "unset",
   "submission": {
-    "repo_url": "unset",
+    "repo_url": "https://github.com/takeokunn/c0mpiled15",
     "app_url": "unset",
-    "video_url": "unset",
-    "deploy_source": "unset"
+    "video_url": "unset"
   }
 }
