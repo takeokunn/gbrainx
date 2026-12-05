@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("seller page links, language and optional form", async ({ page }) => {
-  await page.goto("/sell");
+  await page.goto("/sell?lang=ja");
   const repository = page.locator('.sell-about-links a[href="https://github.com/garrytan/gbrain"]');
   await expect(repository).toHaveText("garrytan/gbrain");
   await expect(page.locator(".sell-eyebrow")).toHaveAttribute("href", "https://github.com/garrytan/gbrain");
