@@ -20,6 +20,6 @@ argument-hint: "[候補の題材や制約。省略可]"
 
 3. 推奨を 1 つ選び、理由を 2 文で書く。
 4. `factory/DECISIONS.md` の `Pending` に G1 の行を足す。選択肢は候補、既定値は推奨にする。
-5. 止まる。`spec/SPEC.md` の先頭と `factory/profile.json` の `product` は人が書く（G1）。
+5. 止まる。G1 は人が Reinloom で送った 1 通を承認とし、オーケストレーターがその文面を `spec/SPEC.md` の先頭と `factory/profile.json` の `product` に一字も変えずに書き写す。
 
 報告は表と、`./ops doctor` の `FAIL` と `warn` の行だけにする。

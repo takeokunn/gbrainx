@@ -11,8 +11,8 @@ argument-hint: "[<id> <choice>]"
 
   | 行 | 伝えるコマンド |
   | --- | --- |
-  | G1 | 人が `spec/SPEC.md` の先頭と `factory/profile.json` の `product` を書いたあと、`/spec` か `/build` |
+  | G1 | 人が Reinloom で送った文面をオーケストレーターが `spec/SPEC.md` の先頭と `factory/profile.json` の `product` に一字も変えずに書き写したあと、`/spec` か `/build` |
   | G2 | `/publish` の該当する段 |
   | ゲート外 | 答えに合わせて `/spec` か `/build` |
 
-- G1 と G2 の行を `/decide` で `Decided` に移しても、それ自体は決定の実行にならない。G1 は人が仕様の先頭と `product` を書くことで、G2 は `./ops publish push` の権限の確認を人が承認することで進む。その旨を伝える。
+- G1 と G2 の行を `/decide` で `Decided` に移しても、それ自体は決定の実行にならない。G1 は人が Reinloom で送った 1 通を承認とし、オーケストレーターがその文面を仕様の先頭と `product` に一字も変えずに書き写すことで進む。G2 は `./ops publish push` の権限の確認を人が承認することで進む。その旨を伝える。

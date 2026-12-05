@@ -21,7 +21,7 @@
 | `factory/state.json` | 隠しシナリオの最良の合格数 | `./ops verify` だけ |
 | `factory/plan-run.md` | `./ops loop` が書いた直近の計画 | `./ops loop` だけ |
 | `factory/log.jsonl` | 出来事の記録（追跡しない）。stage の一覧は `factory-loop` | `./ops` と hook だけ |
-| `factory/profile.json` | 目安の時刻、提出の条件、dev の URL | `times`、`submission`、`team` は人の承認を得て。ほか（`deploy.dev_url` など）はオーケストレーター |
+| `factory/profile.json` | 目安の時刻、提出の条件、dev の URL | `product`、`times`、`submission`、`team` は人が Reinloom で送った文面をオーケストレーターが一字も変えずに書き写す。その 1 通を承認とする。ほか（`deploy.dev_url` など）はオーケストレーター |
 | `publish/` | 公開する範囲 `manifest.txt`、公開する README `README.md`、提出する URL `config.json`、書かない語 `denylist.example` と追跡しない `denylist.local` | オーケストレーター |
 | `.work/lane-<n>/` | レーンの jj workspace（追跡しない）。`./ops lane <n>` が作る | レーン |
 | `.claude/` | 権限 `settings.json`、hook `hooks/guard.sh`、コマンド、agent、skill | |
@@ -53,7 +53,7 @@
 
 | ゲート | 時刻 | 承認の形 |
 | --- | --- | --- |
-| G1 アイデアの確定 | 12:30 | 人が `spec/SPEC.md` の先頭（利用者と課題）と `factory/profile.json` の `product` を書く |
+| G1 アイデアの確定 | 12:30 | 人が Reinloom で送った文面を、オーケストレーターが一字も変えずに `spec/SPEC.md` の先頭（利用者と課題）と `factory/profile.json` の `product` に書き写す。その 1 通を承認とする |
 | G2 公開 | 遅くとも 20:00 に始める | AI が `./ops publish push` で履歴を 1 commit に置き換え、Terraform の apply で repo を public にする。どちらも人が権限の確認で承認する。提出する URL は人が決める（`publish-submission`） |
 
 次の操作は `.claude/settings.json` の `ask` に当たり、権限の確認が出る。`bypassPermissions` のセッションでも出る。`claude -p` では確認を出せないので拒否になる。builder（`FACTORY_ROLE=builder`）からは `guard.sh` が止める。
