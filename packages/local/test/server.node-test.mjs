@@ -4,6 +4,8 @@ import { mkdtemp, readFile, rm, writeFile, mkdir, symlink } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { get } from 'node:http';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createClaudeBridge, start } from '../server.mjs';
 
 async function fixture() {
@@ -83,6 +85,20 @@ test('rejects untrusted origin, host, malformed and oversized input', async () =
   } finally { await f.close(); }
 });
 
+test('persists purchased pages and validates pack pages', async () => {
+  const f = await fixture();
+  try {
+    const store = await (await fetch(f.base + '/api/store')).json();
+    store.brain.pages.push({ id: 'purchased', title: 'Purchased', markdown: 'content', links: [], class: 'purchased', keep: true });
+    store.packs[0].pages = [{ id: 'page', markdown: 'content' }];
+    const put = (value) => fetch(f.base + '/api/store', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });
+    assert.equal((await put(store)).status, 200);
+    assert.deepEqual(JSON.parse(await readFile(join(f.dir, 'store.json'), 'utf8')), store);
+    store.packs[0].pages[0].markdown = 42;
+    assert.equal((await put(store)).status, 400);
+  } finally { await f.close(); }
+});
+
 test('refuses a symlink as the persisted store', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'gbrainx-test-'));
   try {
@@ -90,6 +106,49 @@ test('refuses a symlink as the persisted store', async () => {
     await symlink(join(dir, 'target'), join(dir, 'store.json'));
     await assert.rejects(start({ storeDir: dir, port: 0 }));
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('refuses a legacy store without overwriting it', async () => {
+  const f = await fixture();
+  try {
+    f.server.closeAllConnections(); await new Promise((done) => f.server.close(done));
+    const path = join(f.dir, 'store.json');
+    const legacy = JSON.parse(await readFile(path, 'utf8'));
+    delete legacy.rev;
+    const raw = JSON.stringify(legacy);
+    await writeFile(path, raw);
+    await assert.rejects(start({ storeDir: f.dir, port: 0 }));
+    assert.equal(await readFile(path, 'utf8'), raw);
+  } finally { await f.close(); }
+});
+
+test('prints a shell-safe move command for a legacy store without changing its bytes', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'gbrainx-test-'));
+  const dir = join(root, "space ' `literal` $(literal)\nline");
+  try {
+    await mkdir(dir);
+    const source = join(dir, 'store.json');
+    const legacy = { version: 1, brain: { pages: [] }, packs: [], wallet: {}, ledger: [], sessions: [] };
+    const raw = JSON.stringify(legacy);
+    await writeFile(source, raw);
+    const cli = spawnSync(process.execPath, [fileURLToPath(new URL('../bin/gbrainx.mjs', import.meta.url))], {
+      env: { ...process.env, GBRAINX_STORE_DIR: dir }, encoding: 'utf8', timeout: 20_000,
+    });
+    assert.equal(cli.status, 1);
+    assert.equal(cli.stdout, '');
+    const lines = cli.stderr.trimEnd().split('\n');
+    assert.equal(lines[0], `旧形式の Store: ${JSON.stringify(source)}`);
+    assert.match(lines[1], /^mv -n -- /);
+    assert.equal(lines[2], '移動後に起動し直してください。');
+    const parsed = spawnSync('/bin/zsh', ['-c', `printf '%s\\0' ${lines[1].slice('mv -n -- '.length)}`], { encoding: 'utf8' });
+    assert.equal(parsed.status, 0);
+    const [from, to, extra] = parsed.stdout.split('\0');
+    assert.equal(from, source);
+    assert.match(to, /\.legacy-[a-f0-9-]+$/);
+    assert.equal(to.slice(0, source.length), source);
+    assert.equal(extra, '');
+    assert.equal(await readFile(source, 'utf8'), raw);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
 
 test('imports a brain on first start and refuses malformed persisted data', async () => {

@@ -1,8 +1,11 @@
 {
   "name": "gbrainx",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "type": "module",
-  "scripts": { "build": "node build-core.mjs", "test": "node build-core.mjs && node --test test/server.node-test.mjs" },
-  "bin": { "gbrainx": "./bin/gbrainx.mjs" }
+  "license": "UNLICENSED",
+  "repository": { "type": "git", "url": "https://github.com/takeokunn/gbrainx.git" },
+  "engines": { "node": ">=22" },
+  "files": ["dist"],
+  "scripts": { "build": "node build-package.mjs", "test": "node build-core.mjs && node --test test/server.node-test.mjs" },
+  "bin": { "gbrainx": "./dist/gbrainx.mjs" }
 }

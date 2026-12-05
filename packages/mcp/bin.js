@@ -8,7 +8,7 @@ const base = (process.env.GBRAINX_API_URL || 'http://127.0.0.1:4747').replace(/\
 const sessionId = randomUUID();
 const matches = new Map();
 let pendingCall = Promise.resolve();
-const server = new Server({ name: 'gbrainx-mcp', version: '0.0.0' }, { capabilities: { tools: {} } });
+const server = new Server({ name: 'gbrainx-mcp', version: '0.1.0' }, { capabilities: { tools: {} } });
 const tools = [
   { name: 'gbrainx.search', description: 'Search for matching knowledge packs.', inputSchema: { type: 'object', properties: { query: { type: 'string', minLength: 1 } }, required: ['query'] } },
   { name: 'gbrainx.buy', description: 'Buy a matching pack within the configured budget.', inputSchema: { type: 'object', properties: { packId: { type: 'string', minLength: 1 } }, required: ['packId'] } },
@@ -71,4 +71,7 @@ server.setRequestHandler(CallToolRequestSchema, ({ params }) => {
   return result;
 });
 
-await server.connect(new StdioServerTransport());
+server.connect(new StdioServerTransport()).catch(() => {
+  process.stderr.write('Failed to start gbrainx MCP server\n');
+  process.exitCode = 1;
+});

@@ -1,10 +1,23 @@
 {
   "name": "gbrainx-mcp",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "license": "UNLICENSED",
+  "repository": { "type": "git", "url": "https://github.com/takeokunn/gbrainx.git" },
   "type": "module",
-  "bin": { "gbrainx-mcp": "./bin.js" },
-  "dependencies": { "@modelcontextprotocol/sdk": "1.32.2" },
-  "scripts": { "test": "node --test test/*.node-test.js" },
-  "engines": { "node": ">=20" }
+  "files": ["dist"],
+  "bin": {
+    "gbrainx-mcp": "./dist/bin.cjs"
+  },
+  "scripts": {
+    "build": "esbuild bin.js --bundle --platform=node --format=cjs --target=node20 --outfile=dist/bin.cjs",
+    "test": "node --test test/*.node-test.js",
+    "prepack": "pnpm run build"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "esbuild": "0.25.12"
+  }
 }
