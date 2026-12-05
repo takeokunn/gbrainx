@@ -2,7 +2,9 @@
 import { start } from './server.mjs';
 import { reportStartupError } from './startup-error.mjs';
 
-try {
+if (process.argv[2] === '--help' || process.argv[2] === '-h') {
+  console.log('Usage: gbrainx [brain-directory]\n\nStart the local GbrainX app on 127.0.0.1:4747.\nSet GBRAINX_STORE_DIR to choose where the local store is saved.');
+} else try {
   await start({ brainDir: process.argv[2] });
   console.log('GbrainX local is listening on 127.0.0.1:4747');
 } catch (error) {

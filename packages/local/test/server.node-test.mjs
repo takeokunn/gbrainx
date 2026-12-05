@@ -16,6 +16,23 @@ async function fixture() {
 }
 const post = (base, path, data) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
 
+test('both entry points print help without creating a store', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'gbrainx-help-'));
+  try {
+    const store = join(dir, 'not-created');
+    for (const entry of ['../bin/gbrainx.mjs', '../pack-entry.mjs']) {
+      const cli = spawnSync(process.execPath, [fileURLToPath(new URL(entry, import.meta.url)), '--help'], {
+        env: { ...process.env, GBRAINX_STORE_DIR: store }, encoding: 'utf8', timeout: 5000,
+      });
+      assert.equal(cli.status, 0);
+      assert.match(cli.stdout, /Usage: gbrainx \[brain-directory\]/);
+      assert.match(cli.stdout, /GBRAINX_STORE_DIR/);
+      assert.equal(cli.stderr, '');
+    }
+    await assert.rejects(readFile(join(store, 'store.json')), { code: 'ENOENT' });
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
 test('Claude bridge accepts a substitute and refuses an unconfigured invocation', async () => {
   const input = { prompt: 'example', schema: { type: 'object' } };
   const seen = [];

@@ -71,7 +71,11 @@ server.setRequestHandler(CallToolRequestSchema, ({ params }) => {
   return result;
 });
 
-server.connect(new StdioServerTransport()).catch(() => {
-  process.stderr.write('Failed to start gbrainx MCP server\n');
-  process.exitCode = 1;
-});
+if (process.argv[2] === '--help' || process.argv[2] === '-h') {
+  console.log('Usage: gbrainx-mcp\n\nStart the MCP server over stdio.\nStart gbrainx first; set GBRAINX_API_URL to select its local API.');
+} else {
+  server.connect(new StdioServerTransport()).catch(() => {
+    process.stderr.write('Failed to start gbrainx MCP server\n');
+    process.exitCode = 1;
+  });
+}

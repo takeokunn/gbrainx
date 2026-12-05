@@ -1,11 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { once } from 'node:events';
 
 const pack = { id: 'pack', title: 'Pack', priceUsd: 0.5, eval: { without: '0/3', with: '3/3', recorded: true } };
+
+test('help describes the stdio server and exits', () => {
+  const cli = spawnSync(process.execPath, ['bin.js', '--help'], { cwd: new URL('..', import.meta.url), encoding: 'utf8', timeout: 5000 });
+  assert.equal(cli.status, 0);
+  assert.match(cli.stdout, /Usage: gbrainx-mcp/);
+  assert.match(cli.stdout, /GBRAINX_API_URL/);
+  assert.equal(cli.stderr, '');
+});
 
 test('stdio tools enforce matching and budget and use one session', async (t) => {
   let score = 0.4, bought = false, deny = false;
