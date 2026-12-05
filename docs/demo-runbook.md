@@ -5,7 +5,7 @@
 ## 事前準備
 
 1. ブラウザを全画面、ズーム 100% にする。
-2. `https://c0mpiled15-dev.bararararatty.workers.dev/demo` を開く。英語で話すときは `/demo?lang=en` を開く。
+2. 日本語で発表するときは `https://c0mpiled15-dev.bararararatty.workers.dev/demo?lang=ja` を開く。`?lang=` を付けないと英語で表示されるので、英語で話すときは `/demo` をそのまま開く。
 3. ↻（デモを最初から）を押し、ファクトリー画面が初期表示（GBrain 未読み込み、進行バーの 1 本目だけ白、段落の判定は未表示）であることを確かめる。
 4. `./ops smoke` を実行し、`ok smoke` が出ることを確かめる。
 
