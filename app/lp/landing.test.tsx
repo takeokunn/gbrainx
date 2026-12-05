@@ -32,9 +32,11 @@ describe("Landing", () => {
     const t = getLpDict(lang);
     const html = render(lang);
     expect(html.match(/<h1[ >]/g)).toHaveLength(1);
-    expect(html).toMatch(new RegExp(`^<div class="buyer" lang="${lang}"`));
+    expect(html).toContain(`<div class="buyer" lang="${lang}"`);
     expect(html).toContain(`aria-label="${t.navLabel}"`);
-    expect(html.match(/href="https:\/\/github\.com\/garrytan\/gbrain"/g)).toHaveLength(2);
+    expect(html.match(/href="https:\/\/github\.com\/garrytan\/gbrain"/g)).toHaveLength(1);
+    expect(html).not.toContain(t.eyebrow);
+    expect(html).not.toContain(t.sub);
     for (const key of ["h1a", "h1b", "pT", "sT", "howTitle", "s1t", "s2t", "s3t", "safeTitle", "k1t", "k2t", "k3t", "footer"] as const) {
       expect(html).toContain(t[key]);
     }
@@ -47,6 +49,7 @@ describe("Landing", () => {
     for (const brain of t.brains) {
       expect(html).toContain(brain.name);
       expect(html).toContain(brain.price);
+      expect(html).toContain(`src="/avatars/${brain.name.toLowerCase()}.svg" alt="" width="48" height="48"`);
     }
     expect(html).toContain('id="safety"');
     expect(html).toContain(`href="/demo?lang=${lang}"`);

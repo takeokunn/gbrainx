@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112"><circle cx="56" cy="56" r="56" fill="#EDE7FB"/>
+<clipPath id="c"><circle cx="56" cy="56" r="56"/></clipPath><g clip-path="url(#c)"><path d="M26 86c-6-40 4-67 30-67s36 27 30 67h-9c3-22 2-38-6-46-10 6-24 7-37 4-3 12-3 26-1 42z" fill="#3A2A22"/>
+<path d="M18 112c2-20 18-30 38-30s36 10 38 30z" fill="#6B4FC8"/><rect x="49" y="70" width="14" height="14" rx="5" fill="#F5D3B5"/>
+<ellipse cx="56" cy="53" rx="24" ry="27" fill="#F5D3B5"/><circle cx="32" cy="55" r="4.5" fill="#F5D3B5"/><circle cx="80" cy="55" r="4.5" fill="#F5D3B5"/>
+<path d="M33 44c4-12 14-18 26-17 9 1 17 6 21 15-10-3-19-8-23-14-6 8-14 13-24 16z" fill="#3A2A22"/><circle cx="47" cy="53" r="2.6" fill="#1F2430"/><circle cx="65" cy="53" r="2.6" fill="#1F2430"/>
+<path d="M48 65c4 4 12 4 16 0" fill="none" stroke="#1F2430" stroke-width="2.4" stroke-linecap="round"/><g fill="none" stroke="#1F2430" stroke-width="2.2"><circle cx="47" cy="53" r="6"/><circle cx="65" cy="53" r="6"/><path d="M53 53h6"/></g>
+<circle cx="43" cy="61" r="3.5" fill="#E8826E" opacity=".25"/><circle cx="69" cy="61" r="3.5" fill="#E8826E" opacity=".25"/></g></svg>

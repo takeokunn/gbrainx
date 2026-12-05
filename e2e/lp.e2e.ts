@@ -36,7 +36,9 @@ for (const audience of ["buyer", "seller"] as const) {
         await page.goto(path);
         await expect(page.locator("html")).toHaveAttribute("lang", lang);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${t.h1a}${t.h1b}`);
-        await expect(page.getByText(t.sub, { exact: true })).toBeVisible();
+        await expect(page.getByText(t.sub, { exact: true })).toHaveCount(0);
+        const hero = page.locator(audience === "buyer" ? ".buyer-hero" : ".sell-hero");
+        await expect(hero.locator('a[href="https://github.com/garrytan/gbrain"]')).toHaveCount(0);
         await expect(page.locator("body")).not.toContainText(/装着|mount/i);
         if (audience === "buyer") await expect(page.getByRole("img", { name: "Claude Code loading an expert brain" })).toBeVisible();
         for (const text of [t.pT, t.sT, t.howTitle, t.safeTitle]) await expect(page.getByRole("heading", { name: text, exact: true })).toBeVisible();
@@ -102,7 +104,7 @@ for (const audience of ["buyer", "seller"] as const) {
       await expect(page.locator("html")).toHaveAttribute("lang", lang);
       await expect(page).toHaveTitle("GbrainX | " + copy.eyebrow);
       await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", copy.sub);
-      await expect(page.getByText(copy.sub, { exact: true })).toBeVisible();
+      await expect(page.getByText(copy.sub, { exact: true })).toHaveCount(0);
       const demo = page.locator('a[href^="/demo"]').first();
       await expect(demo).toBeVisible();
       const demoUrl = new URL((await demo.getAttribute("href"))!, page.url());
@@ -115,7 +117,7 @@ for (const audience of ["buyer", "seller"] as const) {
     const en = audience === "buyer" ? lpDict("en") : seller.en;
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(page).toHaveTitle("GbrainX | " + en.eyebrow);
-    await expect(page.getByText(en.sub, { exact: true })).toBeVisible();
+    await expect(page.getByText(en.sub, { exact: true })).toHaveCount(0);
   });
 }
 
@@ -146,6 +148,15 @@ for (const lang of ["ja", "en"] as const) {
     await expect(cards).toHaveCount(5);
     for (const [index, expected] of brainCopy[lang].entries()) {
       for (const text of expected) await expect(cards.nth(index)).toContainText(text);
+      const avatar = cards.nth(index).locator("img");
+      await expect(avatar).toHaveAttribute("alt", "");
+      await expect(avatar).toHaveAttribute("width", "48");
+      await expect(avatar).toHaveAttribute("height", "48");
+      await expect(avatar).toHaveAttribute("src", new RegExp(`/${expected[0].toLowerCase()}\\.svg$`));
+      await expect.poll(() => avatar.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+      const response = await page.request.get((await avatar.getAttribute("src"))!);
+      expect(response.status()).toBe(200);
+      expect(response.headers()["content-type"]).toContain("image/svg+xml");
     }
     const boxes = await cards.evaluateAll(nodes => nodes.map(node => {
       const r = node.getBoundingClientRect();

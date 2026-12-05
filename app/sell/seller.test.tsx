@@ -27,7 +27,9 @@ describe("seller landing page", () => {
     expect(html).not.toMatch(/装着|\bmount(?:ed|ing)?\b/i);
     expect(html).toContain(t.f3d);
     expect(html).toContain(t.gbBody);
-    expect(html.match(/href="https:\/\/github\.com\/garrytan\/gbrain"/g)).toHaveLength(2);
+    expect(html.match(/href="https:\/\/github\.com\/garrytan\/gbrain"/g)).toHaveLength(1);
+    expect(html).not.toContain(t.sub);
+    expect(html).not.toContain(t.eyebrow);
     expect(html).toContain(t.s4d);
     expect(html.match(new RegExp(`>${t.ctaVideo}</button>`, "g"))).toHaveLength(2);
     expect(html).toContain(`href="/demo?lang=${lang}"`);
