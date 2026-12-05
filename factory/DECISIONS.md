@@ -31,6 +31,8 @@
 | D18 | 15:20 | - | F の web をどこに置くか | A: 新しいルート `/app` に置き、3 画面の部品を共有し、発表用の `/demo` の再生には手を入れない、B: `/demo` 自体を F-4 どおりに実データ化する | A。発表用の再生を保つ | 15:35 |
 | D19 | 15:20 | - | `gbrainx` と `gbrainx-mcp` を npm に公開するか | A: 公開せず repo から node で起動し、`claude mcp add` に手元のパスを渡す、B: 公開する | A。公開は人が判断する。D9 を参照 | 15:35 |
 | D20 | 15:20 | - | handoff の T18〜T25 を工場では F18〜F25 と呼ぶか | A: そうする | A。工場のタスク名をそろえる | 15:35 |
+| D21 | 15:40 | - | `app/welcome/`（React Router のスターターの残りで、自分のテスト以外から参照されない）を消すか | A: 人が `rm -r app/welcome` を実行して消す、B: 残す | B。削除は hook が止める操作で、人が実行するときだけ進める | 15:55 |
+| D22 | 15:50 | - | `typeform-button.tsx` のクリックのテストに jsdom が要る。リポジトリに jsdom も testing-library も無い。どうするか | A: オーケストレーターが `jsdom` を devDependency に足し、テストは `// @vitest-environment jsdom` で書く、B: 単体テストは書かず、`e2e/typeform-browser-check.mjs` の本番ビルドへの実行だけで守る | A。クリックしてフォールバックと hidden field を見る検査は DOM なしには書けない。未設定時にボタンを出さない検査だけは jsdom 無しでも書ける | 16:05 |
 
 ## Decided
 
