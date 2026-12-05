@@ -5,20 +5,32 @@ import { FactoryView } from "../demo/factory-view";
 import { Header } from "../demo/header";
 import { useDemo } from "../demo/use-demo";
 
+export function parseDemoParams(params: URLSearchParams) {
+  const session = params.get("session") ?? "";
+  return {
+    mode: params.get("mode") === "live" ? "live" as const : "mock" as const,
+    session: /^[A-Za-z0-9_-]{1,128}$/.test(session) ? session : "demo",
+  };
+}
+
+export function demoDataAttributes(mode: "mock" | "live", source: "mock" | "live", fallback: readonly string[]) {
+  return { "data-mode": mode, "data-source": source, "data-fallback": fallback.length ? fallback.join(",") : undefined };
+}
+
 export function meta() {
   return [{ title: "GbrainX demo" }];
 }
 
 export default function Demo() {
   const [params] = useSearchParams();
-  const mode = params.get("mode") === "live" ? "live" : "mock";
-  const view = useDemo(params.get("lang") === "en" ? "en" : "ja", mode, params.get("session") || "demo");
+  const { mode, session } = parseDemoParams(params);
+  const view = useDemo(params.get("lang") === "en" ? "en" : "ja", mode, session);
   const { lang } = view.state;
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
   return (
-    <div data-mode={mode}
+    <div {...demoDataAttributes(mode, view.state.source, view.state.fallback)}
       style={{
         minHeight: "100vh",
         background: "#0B0B0C",

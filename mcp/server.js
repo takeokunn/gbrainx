@@ -26,8 +26,13 @@ const tools = [
 
 const result = (value, isError = false) => ({ content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value) }], ...(isError ? { isError: true } : {}) });
 const rpcError = (id, code, message) => ({ jsonrpc: "2.0", id, error: { code, message } });
+const errorText = (value) => typeof value === "string" ? value : JSON.stringify(value);
 
-export function createServer({ fetch: fetchImpl = globalThis.fetch, apiUrl = process.env.GBRAINX_API_URL || DEFAULT_API_URL, sessionId = process.env.GBRAINX_SESSION_ID || randomUUID() } = {}) {
+export function createServer({ fetch: fetchImpl = globalThis.fetch, apiUrl = process.env.GBRAINX_API_URL || DEFAULT_API_URL, sessionId = process.env.GBRAINX_SESSION_ID } = {}) {
+  if (!sessionId) {
+    sessionId = randomUUID();
+    process.stderr.write(`Generated session ID: ${sessionId}\n`);
+  }
   const predictions = new Map();
   const base = `${apiUrl.replace(/\/+$/, "")}/api`;
 
@@ -36,22 +41,22 @@ export function createServer({ fetch: fetchImpl = globalThis.fetch, apiUrl = pro
     if (!args || typeof args !== "object" || Array.isArray(args)) return result("Arguments must be an object", true);
     if ((name === "search" || name === "simulate") && typeof args.errorSignature !== "string") return result("errorSignature must be a string", true);
     if (name === "search" && (!args.repoContext || typeof args.repoContext !== "object" || Array.isArray(args.repoContext))) return result("repoContext must be an object", true);
-    if (name !== "search" && (typeof args.packId !== "string" || !args.packId)) return result("packId must be a nonempty string", true);
+    if (name !== "search" && (typeof args.packId !== "string" || !/^[\w-]+$/.test(args.packId))) return result("packId must contain only letters, digits, underscores, or hyphens", true);
     if (name === "buy" && args.sessionId !== undefined && args.sessionId !== sessionId) return result("sessionId must match the configured session", true);
     if (name === "buy" && predictions.get(args.packId) === false) return result("Purchase refused: simulate returned shouldBuy: false for this pack", true);
 
-    let url;
-    let options;
-    if (name === "search") {
-      const query = new URLSearchParams({ errorSignature: args.errorSignature, sessionId });
-      if (args.repoContext !== undefined) query.set("repoContext", JSON.stringify(args.repoContext));
-      url = `${base}/packs/search?${query}`;
-    } else {
-      url = `${base}/packs/${encodeURIComponent(args.packId)}/${name}`;
-      if (name === "mount") url += `?${new URLSearchParams({ sessionId })}`;
-      else options = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(name === "simulate" ? { errorSignature: args.errorSignature, sessionId } : { sessionId }) };
-    }
     try {
+      let url;
+      let options = { signal: AbortSignal.timeout(15000) };
+      if (name === "search") {
+        const query = new URLSearchParams({ errorSignature: args.errorSignature, sessionId });
+        query.set("repoContext", JSON.stringify(args.repoContext));
+        url = `${base}/packs/search?${query}`;
+      } else {
+        url = `${base}/packs/${encodeURIComponent(args.packId)}/${name}`;
+        if (name === "mount") url += `?${new URLSearchParams({ sessionId })}`;
+        else options = { ...options, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(name === "simulate" ? { errorSignature: args.errorSignature, sessionId } : { sessionId }) };
+      }
       const response = await fetchImpl(url, options);
       let data;
       try {
@@ -61,13 +66,14 @@ export function createServer({ fetch: fetchImpl = globalThis.fetch, apiUrl = pro
         return result(`Exchange API returned invalid JSON (${response.status})`, true);
       }
       if (!response.ok) {
-        if (name === "mount" && response.status === 402) return result(`Purchase required before mounting: ${data.error ?? "not purchased"}`, true);
-        return result(`Exchange API error (${response.status}): ${data.error ?? JSON.stringify(data)}`, true);
+        if (name === "mount" && response.status === 402) return result(`Purchase required before mounting: ${errorText(data.error ?? "not purchased")}`, true);
+        return result(`Exchange API error (${response.status}): ${errorText(data.error ?? data)}`, true);
       }
-      if (name === "simulate" && data.shouldBuy === false) predictions.set(args.packId, false);
+      if (name === "simulate") predictions.set(args.packId, data.shouldBuy === true);
       return result(data);
     } catch (error) {
-      return result(`Exchange API request failed: ${error instanceof Error ? error.message : String(error)}`, true);
+      const code = error?.cause?.code;
+      return result(`Exchange API request failed: ${error instanceof Error ? error.message : String(error)}${code ? ` (${code})` : ""}`, true);
     }
   }
 

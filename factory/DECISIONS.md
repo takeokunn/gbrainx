@@ -18,6 +18,7 @@
 | D5 | 14:20 | - | レベル B の永続化（SPEC B-3）をどうするか | A: Worker のメモリ保持（再起動で消える、デモ中は十分）、B: Cloudflare KV か D1 を足す | A。B は課金と束縛の設定が人の作業になる | 14:35 |
 | D6 | 14:20 | - | live の Claude API キー（`ANTHROPIC_API_KEY`）を、deploy した dev の Worker にも置くか | A: 手元の `.dev.vars` だけ（deploy 先は mock のまま）、B: dev の Worker secret にも置く（人が `wrangler secret put`） | A。B は人が登録したときだけ live になる | 14:35 |
 | D7 | 14:20 | - | E2E の道具と回す段階 | A: `@playwright/test` を devDependency に足し、ship のあとに公開 URL に対して回す、B: 手動確認だけ | A | 14:35 |
+| D8 | 14:41 | - | live の購入ボタンをどうするか | A: 何もしない。購入は MCP の buy が行い、画面は session SSE に追従する、B: live でもボタンから API の buy を呼ぶ | A。購入を MCP に任せる設計に合わせる | 14:56 |
 
 ## Decided
 

@@ -1,7 +1,7 @@
 import { MEMORY_PAGES } from "../model";
 import type { SessionEvent } from "../../server/types";
 
-export type Source = Pick<EventSource, "onmessage" | "onerror" | "close">;
+export type Source = Pick<EventSource, "onopen" | "onmessage" | "onerror" | "close">;
 export interface LiveDependencies {
   fetch: typeof fetch;
   eventSource: (url: string) => Source;
@@ -30,7 +30,7 @@ export function createLiveClient(deps: LiveDependencies) {
     }
   }
 
-  function stream(path: string, onEvent: (value: unknown) => boolean, onFailure: () => void, timeoutMs: number) {
+  function stream(path: string, onEvent: (value: unknown) => boolean, onFailure: () => void, timeoutMs: number, idleTimeout: boolean) {
     let source: Source;
     let timeout: ReturnType<typeof setTimeout>;
     let closed = false;
@@ -39,12 +39,17 @@ export function createLiveClient(deps: LiveDependencies) {
       closed = true; clearTimeout(timeout); timers.delete(timeout);
       source.close(); streams.delete(source);
     };
-    const fail = () => { close(); if (!disposed) onFailure(); };
+    const fail = () => { if (closed || disposed) return; close(); onFailure(); };
+    const clear = () => { clearTimeout(timeout); timers.delete(timeout); };
+    const arm = () => { clear(); timeout = setTimeout(fail, timeoutMs); timers.add(timeout); };
     try {
       source = deps.eventSource(`/api${path}`);
       streams.add(source);
       timeout = setTimeout(fail, timeoutMs); timers.add(timeout);
+      source.onopen = () => { if (!idleTimeout) clear(); };
       source.onmessage = (event) => {
+        if (closed || disposed) return;
+        if (idleTimeout) arm(); else clear();
         try { if (onEvent(JSON.parse(event.data))) close(); } catch { fail(); }
       };
       source.onerror = fail;
@@ -58,8 +63,8 @@ export function createLiveClient(deps: LiveDependencies) {
     compile: () => request("/packs/compile", "POST"),
     publish: (id: string) => request(`/packs/${encodeURIComponent(id)}/publish`, "POST"),
     reset: () => request("/demo/reset", "POST"),
-    job: (id: string, onEvent: (value: unknown) => boolean, onFailure: () => void) => stream(`/jobs/${encodeURIComponent(id)}/events`, onEvent, onFailure, 15000),
-    session: (id: string, onEvent: (event: SessionEvent) => void, onFailure: () => void) => stream(`/sessions/${encodeURIComponent(id)}/events`, (value) => { onEvent(value as SessionEvent); return false; }, onFailure, 30000),
+    job: (id: string, onEvent: (value: unknown) => boolean, onFailure: () => void) => stream(`/jobs/${encodeURIComponent(id)}/events`, onEvent, onFailure, 60000, true),
+    session: (id: string, onEvent: (event: SessionEvent) => void, onFailure: () => void) => stream(`/sessions/${encodeURIComponent(id)}/events`, (value) => { onEvent(value as SessionEvent); return false; }, onFailure, 30000, false),
     dispose: () => { disposed = true; requests.forEach((request) => request.abort()); streams.forEach((source) => source.close()); streams.clear(); timers.forEach(clearTimeout); timers.clear(); },
   };
 }

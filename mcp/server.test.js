@@ -64,16 +64,17 @@ describe("MCP JSON-RPC", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it("continues to refuse a pack after a later positive simulation", async () => {
+  it("allows a pack after a later positive simulation", async () => {
     const fetch = vi.fn()
       .mockResolvedValueOnce(Response.json({ prediction: 0.7, reason: "below threshold", shouldBuy: false }))
-      .mockResolvedValueOnce(Response.json({ prediction: 0.9, reason: "match", shouldBuy: true }));
+      .mockResolvedValueOnce(Response.json({ prediction: 0.9, reason: "match", shouldBuy: true }))
+      .mockResolvedValueOnce(Response.json({ transactionId: "tx" }));
     const server = createServer({ fetch, apiUrl: "https://example.test", sessionId: "session-1" });
     await call(server, 1, "simulate", { packId: "pack-1", errorSignature: "first" });
     await call(server, 2, "simulate", { packId: "pack-1", errorSignature: "second" });
     const result = await call(server, 3, "buy", { packId: "pack-1" });
-    expect(result.result.isError).toBe(true);
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(result.result.isError).toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 
   it("returns a purchase-required tool error for mount HTTP 402", async () => {
@@ -90,5 +91,57 @@ describe("MCP JSON-RPC", () => {
     expect(failed.result.isError).toBe(true);
     expect(failed.result.content[0].text).toContain("connection failed");
     expect(content(await call(server, 2, "search", { errorSignature: "x", repoContext: {} }))).toEqual({ candidates: [] });
+  });
+
+  it("rejects invalid inputs without calling the API", async () => {
+    const fetch = vi.fn();
+    const server = createServer({ fetch, apiUrl: "https://example.test", sessionId: "session-1" });
+    for (const [name, args] of [["unknown", {}], ["search", null], ["search", { errorSignature: 1, repoContext: {} }], ["search", { errorSignature: "x", repoContext: [] }], ["simulate", { packId: "x", errorSignature: 1 }], ["buy", { packId: "../x" }], ["buy", { packId: "x", sessionId: "other" }], ["mount", { packId: "\ud800" }]]) {
+      expect((await call(server, 1, name, args)).result.isError).toBe(true);
+    }
+    expect(fetch).not.toHaveBeenCalled();
+    expect((await server.handle(request(2, "missing"))).error.code).toBe(-32601);
+    expect((await server.handle({ id: 3 })).error.code).toBe(-32600);
+  });
+
+  it("returns HTTP, structured API and network errors and supplies a timeout signal", async () => {
+    const timeoutSignal = vi.spyOn(AbortSignal, "timeout");
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({ error: { reason: "funds" } }, { status: 402 }))
+      .mockRejectedValueOnce(new Error("fetch failed", { cause: { code: "ECONNREFUSED" } }))
+      .mockRejectedValueOnce(new DOMException("timed out", "TimeoutError"));
+    const server = createServer({ fetch, apiUrl: "https://example.test", sessionId: "session-1" });
+    const buy = await call(server, 1, "buy", { packId: "p" });
+    expect(buy.result.isError).toBe(true);
+    expect(buy.result.content[0].text).toContain('{"reason":"funds"}');
+    const network = await call(server, 2, "buy", { packId: "p" });
+    expect(network.result.content[0].text).toContain("ECONNREFUSED");
+    const timeout = await call(server, 3, "buy", { packId: "p" });
+    expect(timeout.result.isError).toBe(true);
+    expect(fetch.mock.calls.every(([, options]) => options.signal instanceof AbortSignal)).toBe(true);
+    expect(timeoutSignal).toHaveBeenCalledWith(15000);
+    timeoutSignal.mockRestore();
+  });
+
+  it("uses the default API and generated session when environment variables are absent", async () => {
+    const oldApi = process.env.GBRAINX_API_URL;
+    const oldSession = process.env.GBRAINX_SESSION_ID;
+    delete process.env.GBRAINX_API_URL;
+    delete process.env.GBRAINX_SESSION_ID;
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      const fetch = vi.fn(async () => Response.json({ candidates: [] }));
+      const server = createServer({ fetch });
+      await call(server, 1, "search", { errorSignature: "x", repoContext: {} });
+      const url = new URL(fetch.mock.calls[0][0]);
+      expect(url.origin).toBe("https://c0mpiled15-dev.bararararatty.workers.dev");
+      expect(url.pathname).toBe("/api/packs/search");
+      expect(url.searchParams.get("sessionId")).toMatch(/^[\da-f-]{36}$/);
+      expect(stderr).toHaveBeenCalledWith(expect.stringContaining(url.searchParams.get("sessionId")));
+    } finally {
+      stderr.mockRestore();
+      if (oldApi === undefined) delete process.env.GBRAINX_API_URL; else process.env.GBRAINX_API_URL = oldApi;
+      if (oldSession === undefined) delete process.env.GBRAINX_SESSION_ID; else process.env.GBRAINX_SESSION_ID = oldSession;
+    }
   });
 });

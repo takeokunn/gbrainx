@@ -11,7 +11,7 @@ function setup(mode: "live" | "mock" = "live") {
     return Response.json({ ok: true });
   });
   const createClient = vi.fn(() => createLiveClient({ fetch: fetcher, eventSource: (url) => {
-    const source: Source & { url: string } = { url, onmessage: null, onerror: null, close: vi.fn() };
+    const source: Source & { url: string } = { url, onopen: null, onmessage: null, onerror: null, close: vi.fn() };
     sources.push(source);
     return source;
   } }));
@@ -83,6 +83,7 @@ describe("demo live connection", () => {
     sources[0].onerror?.call(sources[0] as EventSource, new Event("error"));
     controller.actions.buy();
     expect(controller.getSnapshot()).toMatchObject({ fPhase: 1, aPhase: "mounting" });
+    expect(controller.getSnapshot()).toMatchObject({ source: "mock", fallback: ["job", "session"] });
     await vi.advanceTimersByTimeAsync(4200);
     expect(controller.getSnapshot()).toMatchObject({ fPhase: 5, aPhase: "solved" });
     controller.dispose();
@@ -101,5 +102,59 @@ describe("demo live connection", () => {
     controller.dispose();
     expect(sources[1].close).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("restarts both streams and ignores stale events and delayed responses", async () => {
+    const { controller, sources, fetcher, createClient } = setup();
+    let resolveUpload!: (response: Response) => void;
+    fetcher.mockImplementationOnce(() => new Promise((resolve) => { resolveUpload = resolve; }));
+    controller.start();
+    controller.actions.upload();
+    controller.actions.compile();
+    resolveUpload(Response.json({ pages: MEMORY_PAGES.map(({ id }) => ({ id, keep: false })) }));
+    await settle();
+    expect(sources).toHaveLength(2);
+    let resolveLate!: (response: Response) => void;
+    fetcher.mockImplementationOnce(() => new Promise((resolve) => { resolveLate = resolve; }));
+    controller.actions.upload();
+    controller.actions.restart();
+    expect(sources[0].close).toHaveBeenCalledOnce();
+    expect(sources[1].close).toHaveBeenCalledOnce();
+    await settle();
+    expect(createClient).toHaveBeenCalledTimes(2);
+    expect(sources).toHaveLength(3);
+    resolveLate(Response.json({ pages: MEMORY_PAGES.map(({ id }) => ({ id, keep: false })) }));
+    send(sources[0], { type: "solved" });
+    await settle();
+    expect(controller.getSnapshot().aPhase).toBe("stuck");
+    expect(controller.getSnapshot().keep[MEMORY_PAGES[0].id]).toBe(MEMORY_PAGES[0].expertise);
+    controller.dispose();
+  });
+
+  it("records memory and publish failures as component fallbacks", async () => {
+    const { controller, fetcher } = setup();
+    controller.start();
+    fetcher.mockResolvedValueOnce(new Response(null, { status: 500 }));
+    controller.actions.upload();
+    await settle();
+    expect(controller.getSnapshot().fallback).toEqual(["memory"]);
+    fetcher.mockResolvedValueOnce(new Response(null, { status: 500 }));
+    controller.actions.publish();
+    await settle();
+    expect(controller.getSnapshot().fallback).toEqual(["memory", "publish"]);
+    controller.dispose();
+  });
+
+  it("does not update state when a response arrives after disposal", async () => {
+    const { controller, fetcher } = setup();
+    let resolve!: (response: Response) => void;
+    fetcher.mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
+    controller.start();
+    controller.actions.upload();
+    const before = controller.getSnapshot();
+    controller.dispose();
+    resolve(Response.json({ pages: MEMORY_PAGES.map(({ id }) => ({ id, keep: false })) }));
+    await settle();
+    expect(controller.getSnapshot()).toBe(before);
   });
 });

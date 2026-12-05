@@ -8,7 +8,7 @@ function fixture() {
   const client = createLiveClient({
     fetch: fetcher,
     eventSource: (url) => {
-      const source: Source & { url: string } = { url, onmessage: null, onerror: null, close: vi.fn() };
+      const source: Source & { url: string } = { url, onopen: null, onmessage: null, onerror: null, close: vi.fn() };
       sources.push(source);
       return source;
     },
@@ -95,5 +95,31 @@ describe("live API client", () => {
     client.dispose();
     await assertion;
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("keeps an established session open and resets the job idle deadline", async () => {
+    const { client, sources } = fixture();
+    const failure = vi.fn();
+    client.session("demo", vi.fn(), failure);
+    message(sources[0], { type: "loop" });
+    client.job("job", () => false, failure);
+    await vi.advanceTimersByTimeAsync(45000);
+    message(sources[1], { phase: 2 });
+    await vi.advanceTimersByTimeAsync(45000);
+    expect(failure).not.toHaveBeenCalled();
+    expect(sources[0].close).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(failure).toHaveBeenCalledOnce();
+    client.dispose();
+  });
+
+  it("accepts an open event as session establishment", async () => {
+    const { client, sources } = fixture();
+    const failure = vi.fn();
+    client.session("demo", vi.fn(), failure);
+    sources[0].onopen?.call(sources[0] as EventSource, new Event("open"));
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(failure).not.toHaveBeenCalled();
+    client.dispose();
   });
 });

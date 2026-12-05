@@ -68,9 +68,9 @@ describe("demo controller", () => {
     actions.publish();
     actions.setLang("en");
     actions.restart();
-    expect(getSnapshot()).toEqual(initialState("en"));
+    expect(getSnapshot()).toEqual({ ...initialState("en"), source: "mock", fallback: [] });
     vi.runAllTimers();
-    expect(getSnapshot()).toEqual(initialState("en"));
+    expect(getSnapshot()).toEqual({ ...initialState("en"), source: "mock", fallback: [] });
   });
 
   it("resets only the agent timeline and preserves factory and publication", () => {
@@ -102,7 +102,7 @@ describe("demo controller", () => {
 
   it("publishes to agent and changes language without disturbing state or timers", () => {
     const { actions, getSnapshot } = createDemoController("en");
-    expect(getSnapshot()).toEqual(initialState("en"));
+    expect(getSnapshot()).toEqual({ ...initialState("en"), source: "mock", fallback: [] });
     actions.upload();
     actions.setView("agent");
     actions.compile();

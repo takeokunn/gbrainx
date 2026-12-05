@@ -14,8 +14,12 @@ for await (const line of lines) {
       process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })}\n`);
       return;
     }
-    const response = await server.handle(message);
-    if (response !== undefined) process.stdout.write(`${JSON.stringify(response)}\n`);
+    try {
+      const response = await server.handle(message);
+      if (response !== undefined) process.stdout.write(`${JSON.stringify(response)}\n`);
+    } catch {
+      process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id: message?.id ?? null, error: { code: -32603, message: "Internal error" } })}\n`);
+    }
   });
 }
 await pending;
