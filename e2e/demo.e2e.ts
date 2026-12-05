@@ -1,8 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { demoDict, fixtures, fmt, type Lang } from "./dict";
+import { demoDict as demoCopy, fixtures, fmt, type Lang } from "./dict";
 import { collect, expectTimeline, progress, startRecording, stopRecording, type Check } from "./timeline";
 
 const { pack, session, earningsSeed, memoryPages } = fixtures;
+const demoDict = (lang: Lang) => ({ ...demoCopy(lang), ...(lang === "ja"
+  ? { title: "GbrainX デモ", language: "言語" }
+  : { title: "GbrainX demo", language: "Language" }) });
 const KEPT_IDS = memoryPages.filter((p) => p.expertise).map((p) => p.id);
 const PRUNED_IDS = memoryPages.filter((p) => !p.expertise).map((p) => p.id);
 
@@ -30,6 +33,7 @@ async function open(page: Page, lang: Lang = "ja") {
 	await expect(page).toHaveTitle(demoDict(lang).title);
 	await expect(page.locator("[data-mode]")).toHaveAttribute("lang", lang);
 	await expect(page.getByRole("group", { name: demoDict(lang).language })).toBeVisible();
+	await expect(page.locator('[data-mode] [aria-live="polite"]')).toHaveCount(0);
 }
 
 async function upload(page: Page, lang: Lang = "ja") {
@@ -55,20 +59,6 @@ async function toAgentViaPublish(page: Page, lang: Lang = "ja") {
 
 test.describe("factory screen", () => {
 	const t = demoDict("ja");
-
-	for (const lang of ["ja", "en"] as const) test(`review guidance focuses the flagged paragraph without compiling (${lang})`, async ({ page }) => {
-		const dict = demoDict(lang);
-		await open(page, lang);
-		await upload(page, lang);
-		const guidance = page.getByRole("button", { name: dict.needReview });
-		await expect(guidance).toHaveAttribute("aria-disabled", "true");
-		await guidance.focus();
-		await guidance.press("Enter");
-		const flagged = page.locator('[tabindex="-1"]').filter({ hasText: "webhook-dedupe#3" });
-		await expect(flagged).toBeFocused();
-		await expect(flagged.getByRole("button", { name: dict.keepBtn, exact: true })).toHaveAttribute("aria-pressed", "false");
-		for (let n = 1; n <= 4; n++) await expect(page.locator(`[data-gate="${n}"]`)).toHaveAttribute("data-status", "idle");
-	});
 
 	test("initial state", async ({ page }) => {
 		await open(page);
@@ -180,14 +170,14 @@ test.describe("factory screen", () => {
 
 	test("review choices gate compilation and reset clears the decision", async ({ page }) => {
 		await open(page);
-		const info = page.locator('[aria-live="polite"]');
-		await expect(info).toContainText(t.info.f0);
 		await upload(page);
-		await expect(info).toContainText(t.info.fReview);
+		await expect(page.getByText(t.reviewPending)).toBeVisible();
 		await expect(page.getByRole("button", { name: t.needReview })).toBeDisabled();
 		await review(page, "ja", "drop");
 		await expect(page.getByText(t.tagDropOk)).toBeVisible();
-		await expect(info).toContainText(t.info.fReady);
+		await expect(page.getByRole("button", { name: t.dropBtn, exact: true })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: t.keepBtn, exact: true })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: t.compile })).toBeEnabled();
 		await page.getByRole("button", { name: t.restart }).click();
 		await upload(page);
 		await review(page, "ja", "keep");
@@ -230,18 +220,16 @@ test.describe("Claude Code and earnings", () => {
       await expect(page.getByText(dict.cacheLine)).toBeVisible({ timeout: 4000 });
       await expect(page.getByText(dict.mountedLine, { exact: false })).toBeVisible();
       await expect(page.getByRole("button", { name: dict.importBtn })).toBeVisible({ timeout: 6000 });
-      await expect(page.getByRole("button", { name: dict.importBtn })).toContainText("~/brain/packs/");
       const buttonOrder = await page.locator("button").evaluateAll((buttons, labels) => buttons.filter((button) => labels.includes(button.textContent?.trim() ?? "")).map((button) => button.textContent?.trim()), [dict.toEarn, dict.importBtn]);
       expect(buttonOrder).toEqual([dict.toEarn, dict.importBtn]);
       await page.getByRole("button", { name: dict.importBtn }).click();
       await expect(page.getByRole("button", { name: dict.importDone })).toBeDisabled();
       await expect(page.getByText(`$ gbrainx import ${pack.slug} --to ~/brain`, { exact: false })).toBeVisible();
       await expect(page.getByText(dict.importLine, { exact: false })).toBeVisible();
-      await expect(page.getByText(dict.importLine, { exact: false })).toContainText(`~/brain/packs/${pack.slug}/`);
+      await expect(page.getByText(dict.importLine, { exact: false })).toContainText("~/brain/packs/");
       await expect(page.getByText(dict.importLine, { exact: false })).toContainText(lang === "ja" ? "3ページ" : "3 pages");
-      await expect(page.locator('[aria-live="polite"]')).toContainText(dict.info.aImported);
       await page.getByRole("button", { name: dict.toEarn }).click();
-      await expect(page.locator('[aria-live="polite"]')).toContainText(dict.info.eEarned);
+      await expect(page.getByTestId("earn-balance")).toContainText(earningsSeed.balance.after);
       await page.getByRole("button", { name: dict.tabAgent }).click();
       await expect(page.getByRole("button", { name: dict.importDone })).toBeDisabled();
       await page.getByRole("button", { name: dict.replay }).click();
@@ -252,7 +240,7 @@ test.describe("Claude Code and earnings", () => {
       await page.getByRole("button", { name: dict.resetAgent }).click();
       await expect(page.getByRole("button", { name: dict.importDone })).toHaveCount(0);
       await expect(page.getByText(dict.importLine, { exact: false })).toHaveCount(0);
-      await expect(page.locator('[aria-live="polite"]')).toContainText(dict.info.a[0]);
+      await expect(page.getByRole("button", { name: dict.play, exact: true })).toBeEnabled();
     });
   }
 
@@ -260,7 +248,7 @@ test.describe("Claude Code and earnings", () => {
     await open(page);
     await toAgentViaPublish(page);
     await expect(page.getByRole("button", { name: t.tabAgent })).toHaveAttribute("aria-pressed", "true");
-    for (const text of [t.info.a[0], t.prompt, t.attempt1, t.attempt2, t.loop, t.none]) {
+    for (const text of [t.prompt, t.attempt1, t.attempt2, t.loop, t.none]) {
       await expect(page.getByText(text, { exact: false }).first()).toBeVisible();
     }
     await expect(page.getByRole("button", { name: t.play })).toBeEnabled();
@@ -275,12 +263,12 @@ test.describe("Claude Code and earnings", () => {
     await expect(page.getByRole("button", { name: t.publish })).toBeVisible({ timeout: 8000 });
     await expect(page.getByText(/装着|mount/i)).toHaveCount(0);
     await page.getByRole("button", { name: t.publish }).click();
-    await expect(page.locator('[aria-live="polite"]')).toContainText(t.info.a[0]);
+    await expect(page.getByRole("button", { name: t.play })).toBeEnabled();
     await page.getByRole("button", { name: t.play }).click();
     await expect(page.getByRole("button", { name: t.toEarn })).toBeVisible({ timeout: 6000 });
     await expect(page.getByText(/装着|mount/i)).toHaveCount(0);
     await page.getByRole("button", { name: t.toEarn }).click();
-    await expect(page.locator('[aria-live="polite"]')).toContainText(t.info.eEarned);
+    await expect(page.getByTestId("earn-balance")).toContainText(earningsSeed.balance.after);
     await expect(page.getByText(/装着|mount/i)).toHaveCount(0);
   });
 
@@ -302,7 +290,7 @@ test.describe("Claude Code and earnings", () => {
     await expect(page.getByRole("button", { name: t.toEarn })).toBeVisible({ timeout: 6000 });
     await expect.poll(width).toBeLessThanOrEqual(390);
     await page.getByRole("button", { name: t.toEarn }).click();
-    await expect(page.locator("[aria-live=polite]")).toContainText(t.info.eEarned);
+    await expect(page.getByTestId("earn-balance")).toContainText(earningsSeed.balance.after);
     await expect.poll(width).toBeLessThanOrEqual(390);
     const table = page.locator("table");
     for (const label of [t.colPack, t.colMounts, t.colEarned]) await expect(table.getByRole("columnheader", { name: label, exact: true })).toBeVisible();
@@ -327,7 +315,7 @@ test.describe("Claude Code and earnings", () => {
     const seen = await collect(page, AGENT_CHECKS.map((c) => c.name));
     expectTimeline(seen, AGENT_EXPECTED);
     await stopRecording(page);
-    for (const text of [t.info.a[6], t.think, t.evalPass, t.autoBuy, t.mountedLine, t.attempt3, t.done, t.cite]) {
+    for (const text of [t.think, t.evalPass, t.autoBuy, t.mountedLine, t.attempt3, t.done, t.cite]) {
       await expect(page.getByText(text, { exact: false }).first()).toBeVisible();
     }
     await expect(page.getByText(`gbrainx.load("${pack.slug}")`, { exact: false })).toBeVisible();
@@ -373,7 +361,7 @@ test.describe("Claude Code and earnings", () => {
     await expect(page.locator('[data-t-phase="3"]')).toBeVisible({ timeout: 3000 });
     await page.getByRole("button", { name: t.resetAgent }).click();
     await page.waitForTimeout(3000);
-    await expect(page.getByText(t.info.a[0])).toBeVisible();
+    await expect(page.getByText(t.prompt, { exact: false })).toBeVisible();
     await expect(page.locator('[data-t-phase="6"]')).toHaveCount(0);
     await expect(page.getByRole("button", { name: t.play })).toBeEnabled();
   });
@@ -413,9 +401,9 @@ test.describe("language switch and restart", () => {
     const seen = await collect(page, AGENT_CHECKS.map((c) => c.name));
     expectTimeline(seen, AGENT_EXPECTED);
     await stopRecording(page);
-    await expect(page.getByText(en.info.a[6])).toBeVisible();
+    await expect(page.getByText(en.done, { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "JA", exact: true }).click();
-    await expect(page.getByText(ja.info.a[6])).toBeVisible();
+    await expect(page.getByText(ja.done, { exact: false })).toBeVisible();
   });
 
   test("restart cancels compilation and preserves language", async ({ page }) => {

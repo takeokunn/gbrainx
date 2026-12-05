@@ -129,8 +129,6 @@
     "noPack": "デモのパックは未出品です。",
     "pagesSub": "解決に使われた回数",
     "splitFee": "90% があなた、10% は手数料",
-    "title": "GbrainX デモ",
-    "language": "言語",
     "paraTitle": "段落の判定",
     "reviewPending": "要確認 1件",
     "reviewDone": "要確認 0件",
@@ -205,37 +203,10 @@
     ],
     "evalMetaDone": "合格",
     "evalShort": "実行（記録）",
-    "info": {
-      "stepF": "ファクトリー",
-      "stepA": "Claude Code",
-      "stepE": "収益",
-      "f0": "専門家の GBrain を読み込みます。端末の外には出ません。",
-      "fReview": "自動で分類しました。迷う段落だけ人が決めます。",
-      "fReady": "コンパイルで 4つのゲートが順に走ります。",
-      "fGate": [
-        "枝刈り：外す段落を除いています",
-        "蒸留：出典付きの手順にまとめています",
-        "秘密除去：鍵や社名を伏せ字にしています",
-        "効果測定：パックあり・なしで比べています"
-      ],
-      "fDone": "合格。出品すると Claude Code が買えます。",
-      "a": [
-        "Claude Code が 2回失敗して止まっています。",
-        "MCP でパックを検索中",
-        "価格と検証結果を確認中",
-        "予算内なので自動購入。作者に $0.45",
-        "パックの要約を読み込みました",
-        "パックの手順で修正中",
-        "人の操作なしで解決しました"
-      ],
-      "e0": "出品者の画面です（テストデータ）",
-      "eEarned": "今の購入で +$0.45",
-      "aImported": "自分の GBrain に取り込みました。次に出品者の収益を確認できます。"
-    },
     "cacheLine": "キャッシュに保存 · 詳細は必要なときに",
-    "importBtn": "~/brain/packs/ に取り込む",
+    "importBtn": "GBrain に取り込む",
     "importDone": "取り込み済み ✓",
-    "importLine": "~/brain/packs/stripe-double-charge-prevention/ に 3ページ追加"
+    "importLine": "~/brain/packs/ に 3ページ追加"
   },
   "en": {
     "ext": "Extension for GBrain",
@@ -367,8 +338,6 @@
     "noPack": "The demo pack is not listed yet.",
     "pagesSub": "Times used in a fix",
     "splitFee": "90% to you, 10% fee",
-    "title": "GbrainX demo",
-    "language": "Language",
     "paraTitle": "Paragraph review",
     "reviewPending": "1 to review",
     "reviewDone": "0 to review",
@@ -443,36 +412,9 @@
     ],
     "evalMetaDone": "passed",
     "evalShort": "run (recorded)",
-    "info": {
-      "stepF": "Factory",
-      "stepA": "Claude Code",
-      "stepE": "Earnings",
-      "f0": "Load an expert’s GBrain. Nothing leaves the machine.",
-      "fReview": "Auto-classified. A person decides only the unclear paragraph.",
-      "fReady": "Compile runs the four gates in order.",
-      "fGate": [
-        "Prune: removing dropped paragraphs",
-        "Distill: writing cited steps",
-        "Scrub: redacting keys and names",
-        "Effect check: comparing with and without"
-      ],
-      "fDone": "Passed. Once listed, Claude Code can buy it.",
-      "a": [
-        "Claude Code failed twice and stalled.",
-        "Searching packs over MCP",
-        "Checking price and verification",
-        "Within budget, bought automatically. $0.45 to the author",
-        "Pack summary loaded",
-        "Fixing it the pack’s way",
-        "Solved with no human action"
-      ],
-      "e0": "The author’s dashboard (test data)",
-      "eEarned": "+$0.45 from this purchase",
-      "aImported": "Imported into your GBrain. Next, see the author's earnings."
-    },
     "cacheLine": "cached · details on demand",
-    "importBtn": "Import to ~/brain/packs/",
+    "importBtn": "Import to GBrain",
     "importDone": "Imported ✓",
-    "importLine": "3 pages added to ~/brain/packs/stripe-double-charge-prevention/"
+    "importLine": "3 pages added to ~/brain/packs/"
   }
 }

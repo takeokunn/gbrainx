@@ -27,7 +27,7 @@ export function demoTerminalData(t: Dict, phase: TerminalPhase, imported = false
       { phase: 4, content: <><span style={{ color: palette.cyan }}>gbrainx.load("{PACK.slug}")</span><div>⎿ {t.mountedLine} · {PACK.nodes.map(id => `[[${id}]]`).join(" ")}</div><div style={{ color: palette.mutedOnNavy }}>⎿ {t.cacheLine}</div></> },
       { phase: 5, content: <>● {t.attempt3}<div style={{ background: palette.navyPanel, padding: 12, borderRadius: 8 }}>{SESSION.diff.map(item => <div key={item.file}>{item.file}<br /><span style={{ color: palette.mint }}>{item.line}</span></div>)}</div></> },
       { phase: 6, content: <span style={{ color: palette.mint }}>⎿ ✓ {t.done}<div>{t.cite}</div></span> },
-      ...(imported ? [{ phase: 6 as const, content: <><div><span style={{ color: palette.cyan }}>$</span> gbrainx import {PACK.slug} --to ~/brain</div><div style={{ color: palette.mint }}>⎿ {t.importLine}</div></> }] : []),
+      ...(imported ? [{ phase: 6 as const, content: <><div style={{ marginTop: 10 }}><span style={{ color: palette.cyan }}>$</span> gbrainx import {PACK.slug} --to ~/brain</div><div style={{ color: palette.mint }}>⎿ {t.importLine}</div></> }] : []),
     ],
     budget: phase >= 3 ? SESSION.budget.after : SESSION.budget.before,
     budgetLimit: SESSION.budget.before,

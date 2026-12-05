@@ -13,16 +13,16 @@ it("provides the same dictionary keys in both languages", () => {
 });
 
 it("uses English for missing Japanese entries, including nested entries", () => {
-  const ja = dict.ja as unknown as { title?: string; info: { stepF?: string } };
-  const title = ja.title;
-  const step = ja.info.stepF;
+  const ja = dict.ja as unknown as { memTitle?: string; dist: (string | undefined)[][] };
+  const title = ja.memTitle;
+  const field = ja.dist[0][0];
   try {
-    delete ja.title;
-    delete ja.info.stepF;
-    expect(getDict("ja").title).toBe(dict.en.title);
-    expect(getDict("ja").info.stepF).toBe(dict.en.info.stepF);
+    delete ja.memTitle;
+    ja.dist[0][0] = undefined;
+    expect(getDict("ja").memTitle).toBe(dict.en.memTitle);
+    expect(getDict("ja").dist[0][0]).toBe(dict.en.dist[0][0]);
   } finally {
-    ja.title = title;
-    ja.info.stepF = step;
+    ja.memTitle = title;
+    ja.dist[0][0] = field;
   }
 });

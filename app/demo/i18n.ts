@@ -1,7 +1,12 @@
 import type { Lang } from "./model";
 import dict from "./data/i18n.demo.json";
 
-export type Dict = (typeof dict)["ja"];
+const accessibility = {
+  ja: { title: "GbrainX デモ", language: "言語" },
+  en: { title: "GbrainX demo", language: "Language" },
+} as const;
+
+export type Dict = (typeof dict)["ja"] & { title: string; language: string };
 
 function withFallback(fallback: unknown, value: unknown): unknown {
   if (value == null) return fallback;
@@ -16,7 +21,8 @@ function withFallback(fallback: unknown, value: unknown): unknown {
 }
 
 export function getDict(lang: Lang): Dict {
-  return lang === "en" ? dict.en : withFallback(dict.en, dict.ja) as Dict;
+  const copy = lang === "en" ? dict.en : withFallback(dict.en, dict.ja) as (typeof dict)["ja"];
+  return { ...copy, ...accessibility[lang] };
 }
 
 // Fills "{n}" and "{id}" in a dictionary string.
