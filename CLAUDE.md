@@ -54,7 +54,7 @@
 | ゲート | 時刻 | 承認の形 |
 | --- | --- | --- |
 | G1 アイデアの確定 | 12:30 | 人が Reinloom で送った文面を、オーケストレーターが一字も変えずに `spec/SPEC.md` の先頭（利用者と課題）と `factory/profile.json` の `product` に書き写す。その 1 通を承認とする |
-| G2 公開 | 遅くとも 20:00 に始める | AI が `./ops publish push` で履歴を 1 commit に置き換え、Terraform の apply で repo を public にする。どちらも人が権限の確認で承認する。提出する URL は人が決める（`publish-submission`） |
+| G2 公開 | 遅くとも 20:00 に始める | AI は走査（`./ops publish scan`）までを担う。P2（`./ops publish push`）と Terraform の apply による public への変更は人が実行する。公開 main の履歴はオペレーターが元に戻した。提出する URL は人が決める（`publish-submission`） |
 
 次の操作は `.claude/settings.json` の `ask` に当たり、権限の確認が出る。`bypassPermissions` のセッションでも出る。`claude -p` では確認を出せないので拒否になる。builder（`FACTORY_ROLE=builder`）からは `guard.sh` が止める。
 
