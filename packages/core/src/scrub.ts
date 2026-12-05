@@ -208,50 +208,52 @@ function replaceTerm(text: string, term: string, replace: () => string): string 
 
 // Capitalised at the start of a sentence, a list item or a heading, or anywhere on a heading line, only because
 // of where they stand: function words, section labels, and the nouns, verbs and adjectives that open lines in
-// runbooks. A word that is also a common person or company name (Will, May, Grace, Honey, Stripe, Apple) must not
-// be listed. A listed word anywhere else in a sentence, and any unlisted word, stays a term.
+// runbooks. A word that is plausibly also a person, company or product name (Will, Low, Draft, Workers, Pages,
+// Checkout, Stripe) must not be listed: a name standing only at a start would be lost, and over-redaction is the
+// safe side. A listed word anywhere else in a sentence, and any unlisted word, stays a term.
 const ORDINARY_WORDS = new Set([
   // Function words and sentence adverbs.
   'The', 'This', 'That', 'These', 'Those', 'There', 'Then', 'When', 'Where', 'What', 'Which', 'While', 'Who', 'Why', 'How',
   'And', 'But', 'For', 'From', 'With', 'Without', 'Not', 'Its', 'Our', 'Your', 'Their', 'Also', 'Each', 'Any', 'All', 'Some',
   'After', 'Before', 'Because', 'Since', 'Until', 'Once', 'Use', 'Using', 'Do', 'Does', 'Did', 'Are', 'Was', 'Were', 'Has',
   'Have', 'Had', 'Can', 'Could', 'Should', 'Would', 'Must', 'Only', 'Both', 'Either', 'Neither', 'Here', 'Note', 'See', 'Let',
-  'However', 'Otherwise', 'Instead', 'First', 'Second', 'Third', 'Next', 'Finally', 'Always', 'Never', 'Every', 'Most', 'Many',
-  'Other', 'Another', 'Such', 'Even', 'Still', 'Today', 'Yesterday', 'Tomorrow', 'Usually', 'Sometimes', 'Often', 'Rarely',
-  'Nothing', 'Everything', 'Something', 'Anything', 'Nobody', 'Everyone', 'Someone', 'None', 'Few', 'More', 'Less',
-  'Please', 'Yes', 'Again', 'Already', 'Currently', 'Previously', 'Later', 'Now', 'Soon', 'Thus', 'Therefore', 'Although',
-  'Unless', 'Whether', 'Within', 'During', 'Between', 'Against', 'Into', 'Over', 'Under', 'About', 'Above', 'Below',
+  'However', 'Otherwise', 'Instead', 'Second', 'Third', 'Finally', 'Never', 'Many',
+  'Other', 'Another', 'Such', 'Even', 'Still', 'Usually', 'Sometimes', 'Often', 'Rarely',
+  'Nothing', 'Everything', 'Something', 'Anything', 'Nobody', 'Everyone', 'Someone', 'None', 'Few', 'Less',
+  'Please', 'Again', 'Already', 'Currently', 'Previously', 'Later', 'Thus', 'Therefore', 'Although',
+  'Unless', 'Whether', 'Within', 'During', 'Between', 'Against', 'Into', 'Over', 'About', 'Above', 'Below',
   // Section labels.
-  'Symptom', 'Symptoms', 'Cause', 'Causes', 'Fix', 'Fixes', 'Avoid', 'Verify', 'Verification', 'Related', 'Summary', 'Context',
-  'Background', 'Problem', 'Problems', 'Solution', 'Notes', 'Steps', 'Example', 'Examples', 'Overview', 'Details', 'Result',
-  'Results', 'Impact', 'Workaround', 'Resolution', 'Status', 'Decision', 'Outcome', 'Question', 'Questions', 'Answer', 'Tags',
-  'Links', 'References', 'Source', 'Sources', 'Update', 'Updates', 'Warning', 'Tip', 'Important', 'Requirements', 'Setup',
-  'Usage', 'Description', 'Goal', 'Goals', 'Scope', 'Risk', 'Risks', 'Mitigation', 'Timeline', 'Incident', 'Incidents', 'Todo',
-  'Owner', 'Owners', 'Contact', 'Appendix', 'Introduction', 'Conclusion', 'Prerequisites', 'Checklist', 'Postmortem', 'Lessons',
-  'Followup', 'Actions', 'Action', 'Findings', 'Observations', 'Assumptions', 'Constraints', 'Glossary', 'Changelog', 'Paragraph',
-  'Section', 'Synthetic', 'Sample', 'Draft', 'Done', 'Pending', 'Open', 'Closed', 'Fixed', 'Resolved', 'Detection', 'Diagnosis',
-  'Recovery', 'Prevention', 'Remediation', 'Trigger', 'Triggers', 'Expected', 'Actual', 'Reproduce', 'Reproduction',
+  'Symptom', 'Symptoms', 'Cause', 'Causes', 'Fix', 'Fixes', 'Avoid', 'Verification', 'Related', 'Summary',
+  'Background', 'Problem', 'Problems', 'Solution', 'Steps', 'Example', 'Examples', 'Overview', 'Details', 'Result',
+  'Results', 'Workaround', 'Resolution', 'Decision', 'Outcome', 'Question', 'Questions', 'Answer', 'Tags',
+  'References', 'Update', 'Updates', 'Warning', 'Tip', 'Important', 'Requirements', 'Setup',
+  'Usage', 'Description', 'Goals', 'Risk', 'Risks', 'Mitigation', 'Incident', 'Incidents', 'Todo',
+  'Owners', 'Contact', 'Appendix', 'Introduction', 'Conclusion', 'Prerequisites', 'Checklist', 'Postmortem', 'Lessons',
+  'Followup', 'Findings', 'Observations', 'Assumptions', 'Constraints', 'Glossary', 'Paragraph',
+  'Section', 'Synthetic', 'Sample', 'Done', 'Pending', 'Closed', 'Fixed', 'Resolved', 'Detection', 'Diagnosis',
+  'Recovery', 'Prevention', 'Remediation', 'Expected', 'Actual', 'Reproduce', 'Reproduction',
   // Technical nouns.
   'Request', 'Requests', 'Response', 'Responses', 'Error', 'Errors', 'Retry', 'Retries', 'Deploy', 'Deploys', 'Deployment',
-  'Deployments', 'Config', 'Configuration', 'User', 'Users', 'Call', 'Calls', 'Log', 'Logs', 'Logging', 'Test', 'Tests', 'Testing',
-  'Job', 'Jobs', 'Query', 'Queries', 'Write', 'Writes', 'Reads', 'Message', 'Messages', 'Event', 'Events', 'Customer',
-  'Customers', 'Account', 'Accounts', 'Database', 'Databases', 'Payment', 'Payments', 'Timeout', 'Timeouts', 'Worker', 'Workers',
-  'Queue', 'Queues', 'Cache', 'Caches', 'Monitoring', 'Alert', 'Alerts', 'Alerting', 'Rollback', 'Rollbacks', 'Webhook',
-  'Webhooks', 'Checkout', 'Billing', 'Latency', 'Throughput', 'Migration', 'Migrations', 'Schema', 'Schemas', 'Server',
-  'Servers', 'Client', 'Clients', 'Service', 'Services', 'Endpoint', 'Endpoints', 'Token', 'Tokens', 'Secret',
-  'Secrets', 'Health', 'Metrics', 'Dashboard', 'Dashboards', 'Build', 'Builds', 'Release', 'Releases', 'Version', 'Versions',
-  'Branch', 'Commit', 'Patch', 'Bug', 'Bugs', 'Feature', 'Features', 'Flag', 'Flags', 'Data', 'File', 'Files', 'Pages',
-  'Table', 'Tables', 'Index', 'Indexes', 'Network', 'Traffic', 'Load', 'Memory', 'Disk', 'Storage', 'Backup', 'Backups', 'Restore',
-  'Failure', 'Failures', 'Outage', 'Outages', 'Duplicate', 'Duplicates', 'Order', 'Orders', 'Charge', 'Charges', 'Refund',
-  'Refunds', 'Invoice', 'Invoices', 'Session', 'Sessions', 'Connection', 'Connections', 'Handler', 'Handlers', 'Pipeline', 'Script',
+  'Deployments', 'User', 'Users', 'Call', 'Calls', 'Log', 'Logs', 'Logging', 'Test', 'Tests', 'Testing',
+  'Job', 'Query', 'Queries', 'Write', 'Writes', 'Reads', 'Message', 'Event', 'Events', 'Customer',
+  'Customers', 'Account', 'Accounts', 'Database', 'Databases', 'Payment', 'Payments', 'Timeout', 'Timeouts',
+  'Monitoring', 'Alert', 'Alerts', 'Alerting', 'Rollback', 'Rollbacks', 'Webhook',
+  'Webhooks', 'Billing', 'Latency', 'Throughput', 'Migration', 'Migrations', 'Schema', 'Schemas', 'Server',
+  'Servers', 'Client', 'Clients', 'Service', 'Services', 'Endpoint', 'Endpoints',
+  'Health', 'Metrics', 'Dashboard', 'Dashboards', 'Release', 'Releases', 'Version', 'Versions',
+  'Bug', 'Bugs', 'Feature', 'Features', 'Flag', 'Flags', 'File',
+  'Table', 'Tables', 'Indexes', 'Network', 'Traffic', 'Load', 'Memory', 'Disk', 'Storage', 'Backup', 'Backups', 'Restore',
+  'Failure', 'Failures', 'Outage', 'Outages', 'Duplicate', 'Duplicates', 'Order', 'Orders', 'Refund',
+  'Refunds', 'Invoice', 'Invoices', 'Session', 'Sessions', 'Connection', 'Connections', 'Handler', 'Handlers', 'Script',
   'Scripts', 'Command', 'Commands', 'Input', 'Output', 'Production', 'Staging', 'Environment', 'Limit', 'Limits', 'Threshold',
   // Verbs and adjectives that open instructions and observations.
-  'Make', 'Run', 'Check', 'Add', 'Remove', 'Keep', 'Set', 'Restart', 'Increase', 'Reduce', 'Enable', 'Disable', 'Ensure',
-  'Confirm', 'Rotate', 'Revert', 'Roll', 'Wait', 'Stop', 'Start', 'Try', 'Ask',
+  'Run', 'Add', 'Remove', 'Set', 'Restart', 'Increase', 'Reduce', 'Enable', 'Disable', 'Ensure',
+  'Confirm', 'Rotate', 'Revert', 'Wait', 'Stop', 'Start', 'Try',
   'Create', 'Delete', 'Replace', 'Monitor', 'Investigate', 'Escalate', 'Document', 'Review', 'Compare', 'Inspect',
-  'Flush', 'Drain', 'Pin', 'Upgrade', 'Downgrade', 'Install', 'Configure', 'Report', 'Track', 'Record',
-  'Fail', 'Fails', 'Failed', 'Failing', 'Works', 'Worked', 'Broken', 'Slow', 'Fast', 'Intermittent', 'Random', 'Manual',
-  'Automatic', 'Critical', 'Minor', 'Known', 'Unknown', 'Same', 'Different', 'New', 'Old', 'Large', 'Small', 'High', 'Low',
+  'Flush', 'Drain', 'Upgrade', 'Downgrade', 'Install', 'Configure', 'Report', 'Track', 'Record',
+  'Fail', 'Fails', 'Failed', 'Failing', 'Works', 'Worked', 'Broken', 'Slow', 'Intermittent', 'Random', 'Manual',
+  'Automatic', 'Critical', 'Known', 'Unknown', 'Same', 'Different', 'New', 'Old', 'Large', 'Small', 'High',
+
 ]);
 // After a line break or sentence punctuation, optionally behind list or heading markers. Only the text just before
 // the word is looked at, so a marker run longer than the window counts as mid-sentence, which keeps the term.

@@ -225,6 +225,22 @@ describe('layered scrubbing', () => {
     expect(dictionary.shared).toEqual(expect.arrayContaining(['Will', 'Grace', 'Stripe', 'Honey', 'Misty', 'Umbrella']));
   });
 
+  it.each([
+    ['Low Wei wrote the post.', 'Low'],
+    ['Draft acquired Acme.', 'Draft'],
+    ['Workers run at the edge.', 'Workers'],
+    ['Pages deploys static sites.', 'Pages'],
+    ['## Checkout\n\nThe team shipped it.', 'Checkout'],
+  ])('keeps a name that only starts a sentence or a heading of an excluded page: %j', (markdown, name) => {
+    const page: Page = { id: 'private-note', title: 'private note', markdown, links: [], class: 'personal', keep: false };
+    const kept = `We moved to ${name} last year.`;
+    const dictionary = buildForbiddenDictionary([page], [kept]);
+    expect(dictionary.shared).toContain(name);
+    const result = scrubDetailed(kept, dictionary);
+    expect(result.markdown).not.toContain(name);
+    expect(result.remaining).toBe(0);
+  });
+
   it('scrubs with the dictionary as it is now, even when its terms change after an earlier scrub', () => {
     const dictionary = { terms: ['Foo'], shared: [] as string[] };
     expect(scrubOnly('Foo', dictionary).markdown).toBe('[REDACTED_NAME_1]');
