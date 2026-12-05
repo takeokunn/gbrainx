@@ -32,7 +32,7 @@ export default function Gbrainx() {
     <div aria-live="polite" style={{ background: "#EAF1FA", padding: "12px 24px", color: palette.navy }}><strong>{tabs.find(([id]) => id === view)?.[1]}</strong> · {info}</div>
     {app.message && <p role="status">{app.message}</p>}
     <div role="tabpanel" id="panel-factory" aria-labelledby="tab-factory" hidden={view !== "factory"}><FactoryScreen factory={factory} ready={app.ready} publish={() => app.publish(factory.state.draft, factory.state.pages)} /></div>
-    <div role="tabpanel" id="panel-agent" aria-labelledby="tab-agent" hidden={view !== "agent"}><MarketScreen query={app.query} setQuery={app.setQuery} searched={app.searched} search={() => app.setSearched(true)} results={app.results} ready={app.ready} sessionId={app.sessionId} buy={app.buy} download={(pack) => app.download(pack.id, "skill")} /></div>
+    <div role="tabpanel" id="panel-agent" aria-labelledby="tab-agent" hidden={view !== "agent"}><MarketScreen query={app.query} setQuery={app.setQuery} searched={app.searched} search={() => app.setSearched(true)} results={app.results} store={app.store} ready={app.ready} sessionId={app.sessionId} buy={app.buy} download={app.download} markResult={app.markResult} /></div>
     <div role="tabpanel" id="panel-earnings" aria-labelledby="tab-earnings" hidden={view !== "earnings"}><EarningsScreen store={app.store} /></div>
   </main>;
 }

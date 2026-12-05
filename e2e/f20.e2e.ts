@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 
 async function preparePack(page: Page) {
   await page.getByRole("button", { name: "サンプルの GBrain で試す" }).click();
@@ -70,12 +71,30 @@ test("sample pack can be published, found, purchased, and earned from", async ({
   await expect(secondEarnings).toHaveText(expectedEarnings, { timeout: 1000 });
   expect(performance.now() - started).toBeLessThanOrEqual(1000);
   await expect(result.getByRole("button", { name: "スキルを書き出す" })).toBeEnabled();
+  const outcome = result.getByTestId("transaction-result");
+  await expect(outcome).toContainText("実行中");
+  await outcome.getByRole("button", { name: "解決", exact: true }).click();
+  await expect(outcome.getByRole("button", { name: "解決", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("status")).toHaveText("利用結果を保存しました。");
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("gbrainx:v1")!).ledger.find((tx: { packId: string }) => tx.packId === "e2e-duplicate-charge-prevention")?.result)).toBe("solved");
+  const brainZipPromise = page.waitForEvent("download");
+  await result.getByRole("button", { name: "自分の GBrain に取り込む" }).click();
+  const brainZip = await brainZipPromise;
+  expect(brainZip.suggestedFilename()).toBe("e2e-duplicate-charge-prevention-gbrain.zip");
+  expect(await brainZip.failure()).toBeNull();
+  const archive = await brainZip.path();
+  const entries = execFileSync("unzip", ["-Z1", archive], { encoding: "utf8" }).trim().split("\n");
+  expect(entries).toContain("e2e-duplicate-charge-prevention/index.md");
+  expect(entries.length).toBeGreaterThan(1);
+  const index = execFileSync("unzip", ["-p", archive, "e2e-duplicate-charge-prevention/index.md"], { encoding: "utf8" });
+  expect(index).toContain("source: gbrainx");
+  expect(index).toContain("license: personal-use");
   const downloadPromise = page.waitForEvent("download");
   await result.getByRole("button", { name: "スキルを書き出す" }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe("e2e-duplicate-charge-prevention.zip");
   expect(await download.failure()).toBeNull();
-  await expect(page.getByRole("status")).toHaveText("E2E Duplicate Charge Prevention を購入しました。");
+  await expect(page.getByRole("status")).toHaveText("利用結果を保存しました。");
   await page.getByRole("tab", { name: "収益" }).click();
   const after = await earnings.textContent();
   expect(after).toMatch(/^作者収益 \$\d+\.\d{2}$/);
@@ -84,15 +103,23 @@ test("sample pack can be published, found, purchased, and earned from", async ({
   await page.reload();
   await page.getByRole("tab", { name: "収益" }).click();
   await expect(earnings).toHaveText(after!);
+  await page.getByRole("tab", { name: "Claude Code" }).click();
+  await page.getByLabel("検索", { exact: true }).fill("duplicate charge");
+  await page.getByRole("button", { name: "検索する" }).click();
+  await expect(result.getByTestId("transaction-result").getByRole("button", { name: "解決", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("invalid stored data is not overwritten", async ({ page }) => {
+test("invalid stored data is backed up before recovery and remains available after a new publish", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("gbrainx:v1", "invalid store"));
   await page.goto("/app?lang=ja");
-  await expect(page.getByRole("status")).toHaveText("保存データを読み込めませんでした。保存は停止しています。");
-  await expect(page.getByRole("button", { name: "初期状態に戻す" })).toBeDisabled();
+  await expect(page.getByRole("status")).toHaveText("以前の保存データを退避し、初期状態から始めました。");
+  await expect(page.getByRole("button", { name: "初期状態に戻す" })).toBeEnabled();
+  expect(await page.evaluate(() => localStorage.getItem("gbrainx:v1:backup:1"))).toBe("invalid store");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("gbrainx:v1")!).packs)).toBeInstanceOf(Array);
   await preparePack(page);
   await page.getByRole("button", { name: "パックを作る" }).click();
-  await expect(page.getByRole("button", { name: "出品する" })).toBeDisabled();
-  expect(await page.evaluate(() => localStorage.getItem("gbrainx:v1"))).toBe("invalid store");
+  await page.getByRole("button", { name: "出品する" }).click();
+  await expect(page.getByRole("status")).toHaveText("パックを出品しました。");
+  expect(await page.evaluate(() => localStorage.getItem("gbrainx:v1:backup:1"))).toBe("invalid store");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("gbrainx:v1")!).packs.some((p: { author: string }) => p.author === "you"))).toBe(true);
 });
