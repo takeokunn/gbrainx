@@ -27,6 +27,7 @@ include wrangler.json
 include worker-configuration.d.ts
 include DEPLOY.md
 include ops
+include ops-export.test.js
 include ops-denylist.test.js
 include guard-denylist.test.js
 include .github/workflows/deploy.yml
