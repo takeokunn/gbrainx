@@ -12,9 +12,11 @@ export function demoFactoryData(view: DemoView): FactoryData {
     keptLabel: fmt(view.t.kept, { n: keptCount(view.state.keep, MEMORY_PAGES) }),
     packLift: view.t.packLift,
     packScrub: view.t.packScrub,
-    graphMeta: view.t.graphMeta,
     scrubMeta: view.t.scrubMeta,
-    results: resultView(view.state.fPhase, PACK.eval.with),
+    distilled: view.t.dist,
+    evalStages: view.t.evalStages,
+    scrubLayers: view.t.scrubLayers,
+    results: resultView(view.state.fPhase),
   };
 }
 

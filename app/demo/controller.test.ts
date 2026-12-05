@@ -10,6 +10,11 @@ describe("demo controller", () => {
     const controller = createDemoController("ja");
     const { actions, getSnapshot } = controller;
     actions.compile();
+    expect(getSnapshot()).toMatchObject({ loaded: true, review: null, fPhase: 0 });
+    actions.compile();
+    expect(getSnapshot().fPhase).toBe(0);
+    actions.reviewParagraph("keep");
+    actions.compile();
     actions.play();
     expect(getSnapshot()).toMatchObject({ loaded: true, fPhase: 1, tPhase: 1 });
     let elapsed = 0;
@@ -33,6 +38,8 @@ describe("demo controller", () => {
     const id = MEMORY_PAGES[0].id;
     actions.toggleKeep(id);
     expect(getSnapshot().keep[id]).toBe(false);
+    actions.upload();
+    actions.reviewParagraph("drop");
     actions.compile();
     for (const delay of [0, 1000, 1000, 1100]) {
       vi.advanceTimersByTime(delay);
@@ -53,6 +60,8 @@ describe("demo controller", () => {
 
   it("restarts everything except language and cancels both timelines", () => {
     const { actions, getSnapshot } = createDemoController("ja");
+    actions.upload();
+    actions.reviewParagraph("keep");
     actions.compile();
     actions.play();
     actions.publish();
@@ -65,6 +74,8 @@ describe("demo controller", () => {
 
   it("resets only the agent timeline and preserves factory and publication", () => {
     const { actions, getSnapshot } = createDemoController("ja");
+    actions.upload();
+    actions.reviewParagraph("keep");
     actions.compile();
     actions.publish();
     actions.play();
@@ -95,6 +106,7 @@ describe("demo controller", () => {
     const { actions, getSnapshot } = createDemoController("en");
     expect(getSnapshot()).toEqual({ ...initialState("en"), source: "mock", fallback: [] });
     actions.upload();
+    actions.reviewParagraph("keep");
     actions.setView("agent");
     actions.compile();
     actions.play();
@@ -127,6 +139,9 @@ describe("demo controller", () => {
     const controller = createDemoController("ja");
     const listener = vi.fn();
     const unsubscribe = controller.subscribe(listener);
+    controller.actions.upload();
+    controller.actions.reviewParagraph("keep");
+    listener.mockClear();
     controller.actions.compile();
     expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();

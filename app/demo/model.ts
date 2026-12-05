@@ -12,6 +12,7 @@ export interface DemoState {
   lang: Lang; // initial: ?lang=en, else "ja". The restart button never changes it.
   view: View; // initial "factory"
   loaded: boolean; // initial false
+  review: null | "keep" | "drop";
   keep: Record<string, boolean>; // initial: only the expertise pages are true
   fPhase: FactoryPhase; // initial 0
   published: boolean; // initial false
@@ -37,6 +38,7 @@ export function initialState(lang: Lang): DemoState {
     lang,
     view: "factory",
     loaded: false,
+    review: null,
     keep: defaultKeep(),
     fPhase: 0,
     published: false,
@@ -50,6 +52,7 @@ export interface DemoActions {
   setView(view: View): void;
   restart(): void; // everything except lang back to initial; stops all timers
   upload(): void; // loaded = true
+  reviewParagraph(decision: "keep" | "drop"): void;
   toggleKeep(id: string): void; // no-op while fPhase is 1..4
   compile(): void; // uploads first when not loaded; replays from the start when finished
   publish(): void; // published = true and view = "agent"

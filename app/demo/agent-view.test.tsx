@@ -10,7 +10,7 @@ function render(lang: Lang, tPhase: 0 | 1 | 2 | 3 | 4 | 5 | 6, customRows = fals
   const view: DemoView = {
     state: { ...initialState(lang), view: "agent", tPhase },
     t: getDict(lang),
-    actions: { setLang: noop, setView: noop, restart: noop, upload: noop, toggleKeep: noop, compile: noop, publish: noop, play: noop, resetAgent: noop },
+    actions: { setLang: noop, setView: noop, restart: noop, upload: noop, toggleKeep: noop, reviewParagraph: noop, compile: noop, publish: noop, play: noop, resetAgent: noop },
   };
   const data = demoTerminalData(view.t, tPhase);
   if (customRows) data.rows = [{ phase: 0, content: "A live session line" }];
@@ -26,7 +26,6 @@ describe.each(["ja", "en"] as const)("Claude Code session (%s)", (lang) => {
   });
   it.each([0, 1, 2, 3, 4, 5, 6] as const)("renders only rows reached at phase %i", (phase) => {
     const html = render(lang, phase);
-    expect(html).toContain(phase === 6 ? t.hintSolved : t.hintStuck);
     for (const text of [t.termTitle, t.prompt, t.attempt1, t.attempt2, t.fail, t.loop, t.resetAgent]) expect(html).toContain(text);
     for (let row = 1; row <= 6; row++) expect(html.includes(`data-t-phase="${row}"`)).toBe(row <= phase);
     expect(html).toContain(phase >= 3 ? SESSION.budget.after : SESSION.budget.before);

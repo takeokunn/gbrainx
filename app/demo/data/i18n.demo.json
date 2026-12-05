@@ -24,12 +24,12 @@
       "枝刈り",
       "蒸留",
       "秘密除去",
-      "効果検証"
+      "効果測定"
     ],
     "stats": [
-      "{n}件保持",
-      "3ノード",
-      "3件除去",
+      "{n}ページ保持",
+      "出典 100%",
+      "4件除去",
       "合格"
     ],
     "running": "実行中…",
@@ -37,20 +37,14 @@
     "verifying": "検証中…",
     "again": "もう一度実行",
     "verifiedPack": "検証済みの Expert brain",
-    "packLift": "効果検証 合格（0/3 → 3/3）",
-    "packScrub": "秘密 3件除去",
+    "packLift": "知識テスト 合格 · 実行テスト（記録）",
+    "packScrub": "秘密 4件除去 · 出典 100%",
     "perMount": "/ 回",
     "publish": "出品してライブへ",
     "packPlaceholder": "Expert brain",
-    "graphTitle": "ナレッジグラフ",
-    "graphMeta": "3ノード · 5リンク",
     "scrubTitle": "秘密情報の除去",
     "scrubMeta": "再スキャン 0件",
-    "evalTitle": "効果検証",
-    "without": "Brainなし",
-    "with": "Brainあり",
-    "hintStuck": "Claude Code は一般的な修正を 2回試して止まっています。再生すると、ここから自分で専門知識を探して買います。",
-    "hintSolved": "人は何も操作していません。Claude Code が自分で探し、予算内で買い、読み込んで解決しました。",
+    "evalTitle": "効果測定",
     "termTitle": "claude · ~/acme-checkout",
     "prompt": "注文 #1042 の二重課金を直して",
     "attempt1": "試行 1 · 決済ボタンの連打を防ぐ",
@@ -58,7 +52,7 @@
     "fail": "テスト失敗",
     "loop": "まだ二重課金",
     "think": "一般的な修正では直らない。決済の専門知識が必要と判断し、GbrainX を検索",
-    "evalPass": "効果検証 3/3",
+    "evalPass": "知識テスト合格 · 実行テスト（記録）",
     "secrets0": "秘密 0件",
     "autoBuy": "予算内（1回の上限 $1.00）なので自動で購入",
     "mountedLine": "読み込み完了 · +412 トークン",
@@ -92,7 +86,7 @@
     "splitTitle": "1回 $0.50 の内訳",
     "splitYou": "あなた",
     "colSolved": "解決",
-    "colEval": "効果検証",
+    "colEval": "検証",
     "actArea": "決済",
     "actPages": "使われたページ",
     "privacy": "利用者の名前・コード・リポジトリはあなたに共有されません。分かるのは分野と結果、使われたページだけです。",
@@ -136,7 +130,107 @@
     "pagesSub": "解決に使われた回数。次に書き足すページの目安になります。",
     "splitFee": "1回の利用料のうち 90% があなたへ。10% は検証と配信の手数料。",
     "title": "GbrainX デモ",
-    "language": "言語"
+    "language": "言語",
+    "paraTitle": "段落の判定",
+    "reviewPending": "要確認 1件",
+    "reviewDone": "要確認 0件",
+    "keepBtn": "残す",
+    "dropBtn": "外す",
+    "tagDropAuto": "外す · 自動",
+    "tagKeepAuto": "残す · 自動",
+    "tagAsk": "要確認",
+    "tagDropOk": "外す · 確認済み",
+    "tagKeepOk": "残す · 確認済み",
+    "para1": "顧客名（Acme Corp）を含む",
+    "para2": "社内の障害対応の記録で、社外の人には意味が通りにくい。確信度 0.62",
+    "para3": "一般的なリトライの手順。確信度 0.94",
+    "needReview": "要確認の段落を先に判断",
+    "distTitle": "蒸留",
+    "distMeta": "5項目 · 出典 100%",
+    "dist": [
+      [
+        "症状",
+        "リトライで同じ注文に 2回請求される",
+        "stripe-idempotency#1"
+      ],
+      [
+        "原因",
+        "リトライが別のリクエストとして扱われる",
+        "stripe-idempotency#2"
+      ],
+      [
+        "直し方",
+        "orderKey(order) を Idempotency-Key に使う",
+        "payment-retries#2"
+      ],
+      [
+        "避ける",
+        "Webhook を event.id の確認なしで処理しない",
+        "webhook-dedupe#1"
+      ],
+      [
+        "確認",
+        "同じ注文で 2回呼んでも課金は 1件",
+        "payment-retries#3"
+      ]
+    ],
+    "denyTag": "禁止語辞書",
+    "scrubLayers": [
+      "形で検出",
+      "禁止語辞書",
+      "攻撃役の確認",
+      "人の確認"
+    ],
+    "evalStages": [
+      [
+        "静的な検査",
+        "形式・出典・丸写しなし",
+        "0回"
+      ],
+      [
+        "合言葉チェック",
+        "orderKey · event.id",
+        "0回"
+      ],
+      [
+        "知識テスト（Haiku）",
+        "なし ✗ → あり ✓",
+        "1回"
+      ],
+      [
+        "実行テスト",
+        "あり 12/12 · 記録",
+        "記録"
+      ]
+    ],
+    "evalMetaDone": "合格",
+    "evalShort": "実行（記録）",
+    "info": {
+      "stepF": "ファクトリー",
+      "stepA": "Claude Code",
+      "stepE": "収益",
+      "f0": "専門家が自分の GBrain（~/brain の Markdown）を読み込みます。中身は端末の外に出ません。",
+      "fReview": "ページと段落を自動で分類しました。迷う段落だけ、人が「残す / 外す」を決めます。",
+      "fReady": "コンパイルすると、枝刈り → 蒸留 → 秘密除去 → 効果測定の順に自動で進みます。",
+      "fGate": [
+        "枝刈り：外すと決めたページと段落を取り除いています。",
+        "蒸留：残した段落を「症状・原因・直し方」などの手順にまとめ、各文に出典を付けています。",
+        "秘密除去：鍵・社内ホスト・メール・社名を伏せ字にし、もう一度スキャンしています。",
+        "効果測定：パックなしとありで同じ問題を解かせ、ありの時だけ正解に届くかを確かめています。"
+      ],
+      "fDone": "検証に通りました。出品すると、Claude Code が検索して買えるようになります。",
+      "a": [
+        "Claude Code が一般的な修正を 2回試して止まっています。再生すると、ここから自分で専門知識を探します。",
+        "GbrainX の MCP で、エラーの内容に合うパックを検索しています。",
+        "見つかったパックの価格と検証結果を確かめています。",
+        "予算内なので、人の確認なしで購入しました。作者に $0.45 が入ります。",
+        "パックを読み込みました。中身は「参考情報」としてコンテキストに入ります。",
+        "パックの手順（orderKey と event.id）で修正しています。",
+        "人は何も操作していません。Claude Code が自分で探し、予算内で買い、読み込んで解決しました。"
+      ],
+      "e0": "出品者のダッシュボードです。数字はデモ用のテストデータです。",
+      "eEarned": "今の購入で +$0.45 が入りました。どのページが解決に使われたかも分かります。"
+    }
   },
   "en": {
     "ext": "Extension for GBrain",
@@ -163,12 +257,12 @@
       "Prune",
       "Distill",
       "Scrub",
-      "Verify"
+      "Effect check"
     ],
     "stats": [
-      "{n} kept",
-      "3 nodes",
-      "3 removed",
+      "{n} pages kept",
+      "100% cited",
+      "4 removed",
       "passed"
     ],
     "running": "Running…",
@@ -176,20 +270,14 @@
     "verifying": "Verifying…",
     "again": "Run again",
     "verifiedPack": "Verified expert brain",
-    "packLift": "Eval passed (0/3 → 3/3)",
-    "packScrub": "3 secrets removed",
+    "packLift": "Knowledge test passed · run test (recorded)",
+    "packScrub": "4 secrets removed · 100% cited",
     "perMount": "/ use",
     "publish": "Publish and go live",
     "packPlaceholder": "Expert brain",
-    "graphTitle": "Knowledge graph",
-    "graphMeta": "3 nodes · 5 links",
     "scrubTitle": "Secrets removed",
     "scrubMeta": "rescan: 0",
     "evalTitle": "Effect check",
-    "without": "without",
-    "with": "with",
-    "hintStuck": "Claude Code tried two generic fixes and stalled. Press play: from here it finds and buys the expertise on its own.",
-    "hintSolved": "No one touched anything. Claude Code searched, bought within budget, loaded the brain and fixed it.",
     "termTitle": "claude · ~/acme-checkout",
     "prompt": "Fix the double charge on order #1042",
     "attempt1": "Attempt 1 · block double clicks",
@@ -197,7 +285,7 @@
     "fail": "tests failed",
     "loop": "still double-charged",
     "think": "Generic fixes do not work. This needs payments expertise, so searching GbrainX",
-    "evalPass": "eval 3/3",
+    "evalPass": "knowledge test passed · run test (recorded)",
     "secrets0": "0 secrets",
     "autoBuy": "within budget ($1.00 per purchase), bought automatically",
     "mountedLine": "loaded · +412 tokens",
@@ -231,7 +319,7 @@
     "splitTitle": "Where each $0.50 goes",
     "splitYou": "You",
     "colSolved": "Solved",
-    "colEval": "Eval",
+    "colEval": "Verified",
     "actArea": "payments",
     "actPages": "pages used",
     "privacy": "Buyers’ names, code and repositories are never shared with you. You see only the domain, the result and the pages used.",
@@ -275,6 +363,106 @@
     "pagesSub": "How often each page was used in a fix. A hint for what to write next.",
     "splitFee": "90% of each use goes to you. 10% covers verification and delivery.",
     "title": "GbrainX demo",
-    "language": "Language"
+    "language": "Language",
+    "paraTitle": "Paragraph review",
+    "reviewPending": "1 to review",
+    "reviewDone": "0 to review",
+    "keepBtn": "Keep",
+    "dropBtn": "Drop",
+    "tagDropAuto": "drop · auto",
+    "tagKeepAuto": "keep · auto",
+    "tagAsk": "review",
+    "tagDropOk": "drop · reviewed",
+    "tagKeepOk": "keep · reviewed",
+    "para1": "Mentions a customer (Acme Corp)",
+    "para2": "An internal incident log that makes little sense outside the company. Confidence 0.62",
+    "para3": "A general retry procedure. Confidence 0.94",
+    "needReview": "Review the flagged paragraph first",
+    "distTitle": "Distill",
+    "distMeta": "5 fields · 100% cited",
+    "dist": [
+      [
+        "Symptom",
+        "A retry charges the same order twice",
+        "stripe-idempotency#1"
+      ],
+      [
+        "Cause",
+        "Each retry is treated as a new request",
+        "stripe-idempotency#2"
+      ],
+      [
+        "Fix",
+        "Use orderKey(order) as the Idempotency-Key",
+        "payment-retries#2"
+      ],
+      [
+        "Avoid",
+        "Never process a webhook without checking event.id",
+        "webhook-dedupe#1"
+      ],
+      [
+        "Verify",
+        "Two calls for one order make one charge",
+        "payment-retries#3"
+      ]
+    ],
+    "denyTag": "deny list",
+    "scrubLayers": [
+      "pattern scan",
+      "deny list",
+      "adversarial check",
+      "human review"
+    ],
+    "evalStages": [
+      [
+        "Static checks",
+        "format · sources · no copied answers",
+        "0 calls"
+      ],
+      [
+        "Keyword check",
+        "orderKey · event.id",
+        "0 calls"
+      ],
+      [
+        "Knowledge test (Haiku)",
+        "without ✗ → with ✓",
+        "1 call"
+      ],
+      [
+        "Run test",
+        "with 12/12 · recorded",
+        "recorded"
+      ]
+    ],
+    "evalMetaDone": "passed",
+    "evalShort": "run (recorded)",
+    "info": {
+      "stepF": "Factory",
+      "stepA": "Claude Code",
+      "stepE": "Earnings",
+      "f0": "An expert loads their own GBrain (Markdown in ~/brain). Nothing leaves their machine.",
+      "fReview": "Pages and paragraphs were classified automatically. A person decides only the unclear paragraph.",
+      "fReady": "Compiling runs prune → distill → scrub → effect check, in that order.",
+      "fGate": [
+        "Prune: removing the pages and paragraphs marked to drop.",
+        "Distill: turning the kept paragraphs into symptom, cause and fix steps, each sentence with a source.",
+        "Scrub: redacting keys, internal hosts, emails and company names, then scanning again.",
+        "Effect check: solving the same problem without and with the pack, to see that only \"with\" gets it right."
+      ],
+      "fDone": "Verified. Once listed, Claude Code can find and buy it.",
+      "a": [
+        "Claude Code tried two generic fixes and stalled. Press play: from here it looks for the expertise on its own.",
+        "Searching GbrainX over MCP for a pack that matches the error.",
+        "Checking the price and verification of the pack it found.",
+        "Within budget, so it bought it with no human approval. The author gets $0.45.",
+        "Pack loaded. Its content enters the context as reference material.",
+        "Fixing it the pack’s way (orderKey and event.id).",
+        "No one touched anything. Claude Code searched, bought within budget, loaded the brain and fixed it."
+      ],
+      "e0": "The author’s dashboard. Numbers are demo test data.",
+      "eEarned": "This purchase just added +$0.45. You can also see which pages helped."
+    }
   }
 }

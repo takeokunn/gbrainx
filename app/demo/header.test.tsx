@@ -6,7 +6,7 @@ import { getDict } from "./i18n";
 import { initialState, type DemoActions, type DemoState, type DemoView } from "./model";
 
 const actions: DemoActions = {
-  setLang() {}, setView() {}, restart() {}, upload() {}, toggleKeep() {},
+  setLang() {}, setView() {}, restart() {}, upload() {}, toggleKeep() {}, reviewParagraph() {},
   compile() {}, publish() {}, play() {}, resetAgent() {},
 };
 

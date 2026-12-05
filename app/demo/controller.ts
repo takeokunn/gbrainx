@@ -81,6 +81,7 @@ export function createDemoController(initialLang: Lang, options: { mode?: "mock"
       if (active) start(true);
     },
     upload: () => { pendingUpload = upload(); },
+    reviewParagraph: (review) => { if (!(state.fPhase > 0 && state.fPhase < 5)) update({ review }); },
     toggleKeep: (id) => {
       if (state.fPhase > 0 && state.fPhase < 5) return;
       keepVersion++;
@@ -92,6 +93,8 @@ export function createDemoController(initialLang: Lang, options: { mode?: "mock"
     },
     compile: () => {
       if (state.fPhase > 0 && state.fPhase < 5) return;
+      if (!state.loaded) { pendingUpload = upload(); return; }
+      if (state.review === null) return;
       if (!client || state.fallback.includes("job")) { mockCompile(); return; }
       const uploaded = state.loaded ? (pendingUpload ?? Promise.resolve()) : upload();
       clear(factoryTimers); closeJob?.(); update({ loaded: true, fPhase: 1 });

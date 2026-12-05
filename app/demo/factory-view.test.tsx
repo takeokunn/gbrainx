@@ -16,6 +16,7 @@ function makeView(patch: Partial<DemoState> = {}, lang: "ja" | "en" = "ja"): Dem
       restart: noop,
       upload: noop,
       toggleKeep: noop,
+      reviewParagraph: noop,
       compile: noop,
       publish: noop,
       play: noop,
@@ -25,7 +26,7 @@ function makeView(patch: Partial<DemoState> = {}, lang: "ja" | "en" = "ja"): Dem
 }
 
 const render = (patch: Partial<DemoState> = {}, lang: "ja" | "en" = "ja") =>
-  renderToStaticMarkup(<FactoryView view={makeView(patch, lang)} data={demoFactoryData(makeView(patch, lang))} />);
+  renderToStaticMarkup(<FactoryView view={makeView({ ...(patch.fPhase ? { review: "keep" } : {}), ...patch }, lang)} data={demoFactoryData(makeView({ ...(patch.fPhase ? { review: "keep" } : {}), ...patch }, lang))} />);
 
 const t = getDict("ja");
 const card = (html: string, name: string) =>
@@ -69,7 +70,7 @@ describe("FactoryView before upload", () => {
 describe("FactoryView after upload", () => {
   const html = render({ loaded: true });
   it("shows eight chips with aria-pressed and the kept count", () => {
-    expect(html.match(/aria-pressed="/g)).toHaveLength(8);
+    expect(html.match(/class="fv-chip" aria-pressed="/g)).toHaveLength(8);
     expect(html).toContain("3 / 8 件を保持");
     expect(html).not.toContain("~/brain");
     for (const page of MEMORY_PAGES) expect(html).toContain(`>${page.id}</button>`);
@@ -112,7 +113,7 @@ describe("FactoryView after upload", () => {
     expect(html.match(/<button[^>]*aria-pressed[^>]*>/g)?.some((c) => c.includes("disabled"))).toBe(
       false,
     );
-    expect(html).not.toContain('disabled=""');
+    expect(html).toContain(t.needReview);
   });
 });
 
@@ -130,13 +131,12 @@ describe("FactoryView during verification", () => {
   it("fPhase 1: no passed gate, bar at 3px, placeholder score", () => {
     const html = render({ loaded: true, fPhase: 1 });
     expect([1, 2, 3, 4].map((i) => gate(html, i))).toEqual(["running", "idle", "idle", "idle"]);
-    expect(html).toContain('data-eval-bar="3"');
-    expect(html).toContain(">…<");
+    expect(html).toContain(t.evalStages[0][0]);
   });
   it("fPhase 2: gate 1 passed with kept count", () => {
     const html = render({ loaded: true, fPhase: 2 });
     expect([1, 2].map((i) => gate(html, i))).toEqual(["passed", "running"]);
-    expect(html).toContain("3件保持");
+    expect(html).toContain("3ページ保持");
     expect(card(html, "graph")).toContain("opacity:0.35");
   });
   it("fPhase 3: graph card at 100%, other cards still dim", () => {
@@ -144,15 +144,15 @@ describe("FactoryView during verification", () => {
     expect(card(html, "graph")).toContain("opacity:1");
     expect(card(html, "scrub")).toContain("opacity:0.35");
     expect(card(html, "eval")).toContain("opacity:0.35");
-    expect(html).toContain("3ノード</span>");
+    expect(html).toContain(t.distMeta);
   });
   it("fPhase 4: scrub and eval cards at 100%, bar still 3px", () => {
     const html = render({ loaded: true, fPhase: 4 });
     expect(card(html, "scrub")).toContain("opacity:1");
     expect(card(html, "eval")).toContain("opacity:1");
     expect(gate(html, 4)).toBe("running");
-    expect(html).toContain('data-eval-bar="3"');
-    expect(html).toContain("3件除去");
+    expect(html).toContain(t.evalStages[3][0]);
+    expect(html).toContain("4件除去");
   });
 });
 
@@ -160,7 +160,7 @@ describe("FactoryView after verification (fPhase 5)", () => {
   const html = render({ loaded: true, fPhase: 5 });
   it("shows all gates passed with stats and the again button", () => {
     expect([1, 2, 3, 4].map((i) => gate(html, i))).toEqual(Array(4).fill("passed"));
-    for (const stat of ["3件保持", "3ノード", "3件除去", "合格"]) expect(html).toContain(stat);
+    for (const stat of ["3ページ保持", "出典 100%", "4件除去", "合格"]) expect(html).toContain(stat);
     expect(html).toContain(t.again);
     expect(html).not.toContain(t.running);
   });
@@ -175,21 +175,18 @@ describe("FactoryView after verification (fPhase 5)", () => {
     expect(html).toMatch(new RegExp(`<button[^>]*>${t.publish}</button>`));
     expect(html).not.toContain('data-pack="placeholder"');
   });
-  it("grows the bar to 88px and shows 3/3", () => {
-    expect(html).toContain('data-eval-bar="88"');
-    expect(html).toContain(">3/3<");
-    expect(html).toContain(">0/3<");
-    expect(html).not.toContain(">…<");
+  it("shows the four completed evaluation stages", () => {
+    for (const stage of t.evalStages) expect(html).toContain(stage[0]);
+    expect(html).toContain(t.evalMetaDone);
   });
   it("renders the graph tree and the scrubbed rows", () => {
-    expect(html).toContain("[[stripe-idempotency]]");
-    expect(html).toContain("└ <span");
-    expect(html).toContain("[[webhook-dedupe]]");
+    for (const row of t.dist) expect(html).toContain(row[2]);
     for (const row of PACK.scrubbed) {
       expect(html).toContain(row.before);
       expect(html).toContain(row.after);
     }
-    expect(html).toContain(`${PACK.eval.without} → ${PACK.eval.with}`);
+    for (const layer of t.scrubLayers) expect(html).toContain(layer);
+    expect(html).toContain(t.denyTag);
   });
 });
 
@@ -199,6 +196,6 @@ describe("FactoryView language", () => {
     expect(html).toContain("Publish and go live");
     expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*>.*?stripe-idempotency<\/button>/);
     expect(html).toContain("3 / 8 kept");
-    expect(html).toContain(">without<");
+    expect(html).toContain(getDict("en").evalMetaDone);
   });
 });

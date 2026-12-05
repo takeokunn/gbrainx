@@ -54,6 +54,7 @@ describe("demo live connection", () => {
     controller.actions.toggleKeep(MEMORY_PAGES[0].id);
     await settle();
     expect(fetcher).toHaveBeenCalledWith(`/api/memory/${MEMORY_PAGES[0].id}`, expect.objectContaining({ method: "PATCH", body: JSON.stringify({ keep: true }) }));
+    controller.actions.reviewParagraph("keep");
     controller.actions.compile();
     await settle();
     expect(sources[1].url).toBe("/api/jobs/job/events");
@@ -79,6 +80,8 @@ describe("demo live connection", () => {
   it("falls back to mock timelines after job and session stream failure", async () => {
     const { controller, sources } = setup();
     controller.start();
+    controller.actions.upload();
+    controller.actions.reviewParagraph("keep");
     controller.actions.compile();
     await settle();
     sources[1].onerror?.call(sources[1] as EventSource, new Event("error"));
@@ -112,6 +115,7 @@ describe("demo live connection", () => {
     fetcher.mockImplementationOnce(() => new Promise((resolve) => { resolveUpload = resolve; }));
     controller.start();
     controller.actions.upload();
+    controller.actions.reviewParagraph("keep");
     controller.actions.compile();
     resolveUpload(Response.json({ pages: MEMORY_PAGES.map(({ id }) => ({ id, keep: false })) }));
     await settle();

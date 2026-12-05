@@ -37,9 +37,17 @@ async function upload(page: Page, lang: Lang = "ja") {
 	await expect(chip(page, KEPT_IDS[0])).toBeVisible();
 }
 
+async function review(page: Page, lang: Lang = "ja", choice: "keep" | "drop" = "keep") {
+	const t = demoDict(lang);
+	await expect(page.getByRole("button", { name: t.needReview })).toBeDisabled();
+	await page.getByRole("button", { name: choice === "keep" ? t.keepBtn : t.dropBtn, exact: true }).click();
+	await expect(page.getByText(t.reviewDone)).toBeVisible();
+}
+
 async function toAgentViaPublish(page: Page, lang: Lang = "ja") {
 	const t = demoDict(lang);
 	await upload(page, lang);
+	await review(page, lang);
 	await page.getByRole("button", { name: t.compile }).click();
 	await expect(page.getByRole("button", { name: t.publish })).toBeVisible({ timeout: 8_000 });
 	await page.getByRole("button", { name: t.publish }).click();
@@ -52,7 +60,7 @@ test.describe("factory screen", () => {
 		await open(page);
 		await expect(page.locator("html")).toHaveAttribute("lang", "ja");
 		await expect(page.getByRole("heading", { name: t.memTitle })).toBeVisible();
-		await expect(page.getByText("~/brain")).toBeVisible();
+		await expect(page.getByText("~/brain", { exact: true })).toBeVisible();
 		for (let n = 1; n <= 4; n++) await expect(page.locator(`[data-gate="${n}"]`)).toHaveAttribute("data-status", "idle");
 		await expect(page.locator('[data-pack="placeholder"]')).toContainText(t.packPlaceholder);
 		await expect(page.getByRole("button", { name: t.compile })).toBeEnabled();
@@ -63,6 +71,10 @@ test.describe("factory screen", () => {
 	test("upload shows 8 chips (3 kept / 5 pruned) and chips toggle the kept count", async ({ page }) => {
 		await open(page);
 		await upload(page);
+		await expect(page.getByText(t.paraTitle)).toBeVisible();
+		await expect(page.getByText(t.reviewPending)).toBeVisible();
+		await expect(page.getByText(t.tagDropAuto)).toBeVisible();
+		await expect(page.getByText(t.tagKeepAuto)).toBeVisible();
 		for (const id of KEPT_IDS) await expect(chip(page, id)).toHaveAttribute("aria-pressed", "true");
 		for (const id of PRUNED_IDS) await expect(chip(page, id)).toHaveAttribute("aria-pressed", "false");
 		for (const id of KEPT_IDS) await expect(chip(page, id)).toHaveAttribute("aria-label", fmt(t.prune, { id }));
@@ -90,6 +102,7 @@ test.describe("factory screen", () => {
 	test("compile runs the 4 gates on the A-3 timetable and offers the pack", async ({ page }) => {
 		await open(page);
 		await upload(page);
+		await review(page);
 		await startRecording(page, FACTORY_CHECKS);
 		await page.getByRole("button", { name: t.compile }).click();
 
@@ -115,9 +128,15 @@ test.describe("factory screen", () => {
 		await expect(card.getByRole("button", { name: t.publish })).toBeVisible();
 
 		for (const card of ["graph", "scrub", "eval"]) await expect(page.locator(`[data-card="${card}"]`)).toHaveCSS("opacity", "1");
-		await expect(page.locator('[data-card="eval"]')).toContainText(pack.eval.with);
-		for (const row of pack.scrubbed) await expect(page.locator('[data-card="scrub"]')).toContainText(row.after);
-		for (const node of pack.nodes) await expect(page.locator('[data-card="graph"]')).toContainText(`[[${node}]]`);
+		await expect(page.locator('[data-card="eval"]')).toContainText(t.evalMetaDone);
+		for (const row of t.evalStages) await expect(page.locator('[data-card="eval"]')).toContainText(row[0]);
+		for (const row of pack.scrubbed) {
+			await expect(page.locator('[data-card="scrub"]')).toContainText(row.before);
+			await expect(page.locator('[data-card="scrub"]')).toContainText(row.after);
+		}
+		for (const row of t.dist) await expect(page.locator('[data-card="graph"]')).toContainText(row[2]);
+		for (const layer of t.scrubLayers) await expect(page.locator('[data-card="scrub"]')).toContainText(layer);
+		await expect(page.locator('[data-card="scrub"]')).toContainText(t.denyTag);
 
 		await expect(page.getByRole("button", { name: t.again })).toBeEnabled();
 		await expect.poll(() => progress(page, t.progressLabel)).toEqual({ current: 1, green: 1 });
@@ -126,6 +145,7 @@ test.describe("factory screen", () => {
 	test("kept count flows into the gate-1 stat", async ({ page }) => {
 		await open(page);
 		await upload(page);
+		await review(page, "ja", "drop");
 		await chip(page, PRUNED_IDS[0]).click();
 		await page.getByRole("button", { name: t.compile }).click();
 		await expect(page.locator('[data-gate="1"]')).toContainText(fmt(t.stats[0], { n: 4 }), { timeout: 8_000 });
@@ -140,7 +160,24 @@ test.describe("factory screen", () => {
 		await open(page);
 		await page.getByRole("button", { name: t.compile }).click();
 		await expect(chip(page, KEPT_IDS[0])).toBeVisible();
-		await expect(page.locator('[data-gate="1"]')).toHaveAttribute("data-status", "running");
+		await expect(page.locator('[data-gate="1"]')).toHaveAttribute("data-status", "idle");
+		await expect(page.getByRole("button", { name: t.needReview })).toBeDisabled();
+	});
+
+	test("review choices gate compilation and reset clears the decision", async ({ page }) => {
+		await open(page);
+		const info = page.locator('[aria-live="polite"]');
+		await expect(info).toContainText(t.info.f0);
+		await upload(page);
+		await expect(info).toContainText(t.info.fReview);
+		await expect(page.getByRole("button", { name: t.needReview })).toBeDisabled();
+		await review(page, "ja", "drop");
+		await expect(page.getByText(t.tagDropOk)).toBeVisible();
+		await expect(info).toContainText(t.info.fReady);
+		await page.getByRole("button", { name: t.restart }).click();
+		await upload(page);
+		await review(page, "ja", "keep");
+		await expect(page.getByText(t.tagKeepOk)).toBeVisible();
 	});
 });
 
@@ -151,11 +188,28 @@ test.describe("Claude Code and earnings", () => {
     await open(page);
     await toAgentViaPublish(page);
     await expect(page.getByRole("button", { name: t.tabAgent })).toHaveAttribute("aria-pressed", "true");
-    for (const text of [t.hintStuck, t.prompt, t.attempt1, t.attempt2, t.loop, t.none]) {
+    for (const text of [t.info.a[0], t.prompt, t.attempt1, t.attempt2, t.loop, t.none]) {
       await expect(page.getByText(text, { exact: false }).first()).toBeVisible();
     }
     await expect(page.getByRole("button", { name: t.play })).toBeEnabled();
     await expect.poll(() => progress(page, t.progressLabel)).toEqual({ current: 2, green: 2 });
+  });
+
+  test("the six-click presentation reaches earnings without mount terminology", async ({ page }) => {
+    await open(page);
+    await upload(page);
+    await review(page);
+    await page.getByRole("button", { name: t.compile }).click();
+    await expect(page.getByRole("button", { name: t.publish })).toBeVisible({ timeout: 8000 });
+    await expect(page.getByText(/装着|mount/i)).toHaveCount(0);
+    await page.getByRole("button", { name: t.publish }).click();
+    await expect(page.locator('[aria-live="polite"]')).toContainText(t.info.a[0]);
+    await page.getByRole("button", { name: t.play }).click();
+    await expect(page.getByRole("button", { name: t.toEarn })).toBeVisible({ timeout: 6000 });
+    await expect(page.getByText(/装着|mount/i)).toHaveCount(0);
+    await page.getByRole("button", { name: t.toEarn }).click();
+    await expect(page.locator('[aria-live="polite"]')).toContainText(t.info.eEarned);
+    await expect(page.getByText(/装着|mount/i)).toHaveCount(0);
   });
 
   test("session phases follow the timetable and update earnings once", async ({ page }) => {
@@ -175,7 +229,7 @@ test.describe("Claude Code and earnings", () => {
     const seen = await collect(page, AGENT_CHECKS.map((c) => c.name));
     expectTimeline(seen, AGENT_EXPECTED);
     await stopRecording(page);
-    for (const text of [t.hintSolved, t.think, t.evalPass, t.autoBuy, t.mountedLine, t.attempt3, t.done, t.cite]) {
+    for (const text of [t.info.a[6], t.think, t.evalPass, t.autoBuy, t.mountedLine, t.attempt3, t.done, t.cite]) {
       await expect(page.getByText(text, { exact: false }).first()).toBeVisible();
     }
     await expect(page.getByText(`gbrainx.load("${pack.slug}")`, { exact: false })).toBeVisible();
@@ -221,7 +275,7 @@ test.describe("Claude Code and earnings", () => {
     await expect(page.locator('[data-t-phase="3"]')).toBeVisible({ timeout: 3000 });
     await page.getByRole("button", { name: t.resetAgent }).click();
     await page.waitForTimeout(3000);
-    await expect(page.getByText(t.hintStuck)).toBeVisible();
+    await expect(page.getByText(t.info.a[0])).toBeVisible();
     await expect(page.locator('[data-t-phase="6"]')).toHaveCount(0);
     await expect(page.getByRole("button", { name: t.play })).toBeEnabled();
   });
@@ -233,6 +287,7 @@ test.describe("language switch and restart", () => {
     const en = demoDict("en");
     await open(page);
     await upload(page);
+    await review(page);
     await startRecording(page, FACTORY_CHECKS);
     await page.getByRole("button", { name: ja.compile }).click();
     await expect(page.locator('[data-gate="2"]')).toHaveAttribute("data-status", "running", { timeout: 3000 });
@@ -260,15 +315,16 @@ test.describe("language switch and restart", () => {
     const seen = await collect(page, AGENT_CHECKS.map((c) => c.name));
     expectTimeline(seen, AGENT_EXPECTED);
     await stopRecording(page);
-    await expect(page.getByText(en.hintSolved)).toBeVisible();
+    await expect(page.getByText(en.info.a[6])).toBeVisible();
     await page.getByRole("button", { name: "JA", exact: true }).click();
-    await expect(page.getByText(ja.hintSolved)).toBeVisible();
+    await expect(page.getByText(ja.info.a[6])).toBeVisible();
   });
 
   test("restart cancels compilation and preserves language", async ({ page }) => {
     const en = demoDict("en");
     await open(page, "en");
     await upload(page, "en");
+    await review(page, "en");
     await page.getByRole("button", { name: en.compile }).click();
     await expect(page.locator('[data-gate="2"]')).toHaveAttribute("data-status", "running", { timeout: 3000 });
     await page.getByRole("button", { name: en.restart }).click();

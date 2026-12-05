@@ -37,14 +37,14 @@ describe("gates", () => {
 
   it("shows dash, running label, or the stat value", () => {
     expect(gateViews(at(0), t).map((g) => g.stat)).toEqual(["—", "—", "—", "—"]);
-    expect(gateViews(at(2), t).map((g) => g.stat)).toEqual(["3件保持", t.running, "—", "—"]);
-    expect(gateViews(at(5), t).map((g) => g.stat)).toEqual(["3件保持", "3ノード", "3件除去", "合格"]);
+    expect(gateViews(at(2), t).map((g) => g.stat)).toEqual(["3ページ保持", t.running, "—", "—"]);
+    expect(gateViews(at(5), t).map((g) => g.stat)).toEqual(["3ページ保持", "出典 100%", "4件除去", "合格"]);
   });
 
   it("fills {n} with the kept count", () => {
     const state = at(5, { keep: { ...initialState("ja").keep, "standup-notes": true } });
     expect(keptCount(state.keep)).toBe(4);
-    expect(gateViews(state, t)[0].stat).toBe("4件保持");
+    expect(gateViews(state, t)[0].stat).toBe("4ページ保持");
   });
 
   it("turns a connector green when the gate to its right has started", () => {
@@ -97,7 +97,7 @@ describe("compile button", () => {
 describe("result cards", () => {
   it("raises opacity as gates pass", () => {
     const ops = ([0, 1, 2, 3, 4, 5] as const).map((p) => {
-      const r = resultView(p, "3/3");
+      const r = resultView(p);
       return [r.distillOpacity, r.scrubOpacity, r.evalOpacity];
     });
     expect(ops).toEqual([
@@ -110,8 +110,4 @@ describe("result cards", () => {
     ]);
   });
 
-  it("grows the bar and fills the score only when finished", () => {
-    expect(resultView(4, "3/3")).toMatchObject({ evalWith: "…", evalBarHeight: 3 });
-    expect(resultView(5, "3/3")).toMatchObject({ evalWith: "3/3", evalBarHeight: 88 });
-  });
 });

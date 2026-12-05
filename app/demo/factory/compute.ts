@@ -36,12 +36,7 @@ export interface ResultView {
   distillOpacity: number;
   scrubOpacity: number;
   evalOpacity: number;
-  evalWith: string;
-  evalBarHeight: number;
 }
-
-export const EVAL_BAR_MIN_PX = 3;
-export const EVAL_BAR_MAX_PX = 88;
 
 export function isBusy(fPhase: FactoryPhase): boolean {
   return fPhase > 0 && fPhase < 5;
@@ -110,13 +105,10 @@ export function compileButton(fPhase: FactoryPhase, t: Dict): CompileButtonView 
   };
 }
 
-export function resultView(fPhase: FactoryPhase, evalWith: string): ResultView {
-  const done = fPhase >= 5;
+export function resultView(fPhase: FactoryPhase): ResultView {
   return {
     distillOpacity: fPhase >= 3 ? 1 : 0.35,
     scrubOpacity: fPhase >= 4 ? 1 : 0.35,
     evalOpacity: fPhase >= 4 ? 1 : 0.35,
-    evalWith: done ? evalWith : "…",
-    evalBarHeight: done ? EVAL_BAR_MAX_PX : EVAL_BAR_MIN_PX,
   };
 }

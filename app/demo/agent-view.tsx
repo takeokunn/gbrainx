@@ -8,7 +8,7 @@ export function AgentView({ view, data }: { view: DemoView; data: TerminalData }
   const running = phase > 0 && phase < 6;
   const button = { border: 0, borderRadius: 999, padding: "12px 20px", cursor: "pointer", fontWeight: 600 } as const;
   return <section style={{ maxWidth: 1000, margin: "0 auto", padding: "30px 24px 48px" }}>
-    <style>{`@keyframes demo-cursor { 50% { opacity: 0; } }`}</style><p style={{ color: palette.muted, fontSize: 14 }}>{phase === 6 ? t.hintSolved : t.hintStuck}</p>
+    <style>{`@keyframes demo-cursor { 50% { opacity: 0; } }`}</style>
     <div style={{ background: palette.navy, color: palette.textOnNavy, borderRadius: 16, overflow: "hidden", fontFamily: '"JetBrains Mono", monospace', fontSize: 13, lineHeight: 1.9 }}>
       <div style={{ padding: "12px 20px", borderBottom: `1px solid ${palette.navyBorder}` }}>● ● ● <span style={{ marginLeft: 16 }}>{t.termTitle}</span></div>
       <div style={{ padding: "22px 24px", overflowWrap: "anywhere" }}>

@@ -140,8 +140,6 @@ function ResultCard({
   );
 }
 
-const TREE_INDENT = [0, 18, 36];
-
 export interface FactoryData {
   pack: typeof PACK;
   chips: ChipView[];
@@ -149,8 +147,10 @@ export interface FactoryData {
   keptLabel: string;
   packLift: string;
   packScrub: string;
-  graphMeta: string;
   scrubMeta: string;
+  distilled: string[][];
+  evalStages: string[][];
+  scrubLayers: string[];
   results: ResultView;
 }
 
@@ -160,6 +160,7 @@ export function FactoryView({ view, data }: { view: DemoView; data: FactoryData 
   const busy = state.fPhase > 0 && state.fPhase < 5;
   const done = state.fPhase >= 5;
   const button = compileButton(state.fPhase, t);
+  const reviewNeeded = state.loaded && state.review === null;
 
   return (
     <div
@@ -247,6 +248,15 @@ export function FactoryView({ view, data }: { view: DemoView; data: FactoryData 
                   <Dot color={palette.borderStrong} />
                   {t.legendPrune}
                 </span>
+              </div>
+              <div style={{ border: `1px solid ${palette.border}`, borderRadius: 12, padding: 12 }}>
+                <strong>{t.paraTitle}</strong> · {state.review === null ? t.reviewPending : t.reviewDone}
+                <div><code>stripe-idempotency#4</code> · {t.tagDropAuto}<br />{t.para1}</div>
+                <div style={{ background: palette.yellowPale, padding: 8, margin: "8px 0" }}>
+                  <code>webhook-dedupe#3</code> · {state.review === null ? t.tagAsk : state.review === "keep" ? t.tagKeepOk : t.tagDropOk}<br />{t.para2}
+                  <div><button type="button" disabled={busy} aria-pressed={state.review === "keep"} onClick={() => actions.reviewParagraph("keep")}>{t.keepBtn}</button>{" "}<button type="button" disabled={busy} aria-pressed={state.review === "drop"} onClick={() => actions.reviewParagraph("drop")}>{t.dropBtn}</button></div>
+                </div>
+                <div><code>payment-retries#2</code> · {t.tagKeepAuto}<br />{t.para3}</div>
               </div>
             </>
           ) : (
@@ -379,7 +389,7 @@ export function FactoryView({ view, data }: { view: DemoView; data: FactoryData 
           <button
             type="button"
             className="fv-btn"
-            disabled={button.disabled}
+            disabled={button.disabled || reviewNeeded}
             onClick={actions.compile}
             style={{
               ...solidButton,
@@ -393,7 +403,7 @@ export function FactoryView({ view, data }: { view: DemoView; data: FactoryData 
               opacity: button.opacity,
             }}
           >
-            {button.label}
+            {reviewNeeded ? t.needReview : button.label}
           </button>
         </section>
 
@@ -492,100 +502,15 @@ export function FactoryView({ view, data }: { view: DemoView; data: FactoryData 
           gap: 20,
         }}
       >
-          <ResultCard
-            card="graph"
-            opacity={results.distillOpacity}
-            title={t.graphTitle}
-            meta={data.graphMeta}
-            metaColor={palette.muted}
-          >
-            <div style={{ fontFamily: MONO, fontSize: 13, lineHeight: 2.1, color: palette.muted }}>
-              {pack.nodes.map((node, i) => (
-                <div key={node} style={{ paddingLeft: TREE_INDENT[i] }}>
-                  {i > 0 && "└ "}
-                  <span style={{ color: palette.navy }}>{`[[${node}]]`}</span>
-                </div>
-              ))}
-            </div>
+          <ResultCard card="graph" opacity={results.distillOpacity} title={t.distTitle} meta={t.distMeta} metaColor={palette.muted}>
+            {data.distilled.map(([label, value, source]) => <div key={source}><strong>{label}</strong> · {value} <code>{source}</code></div>)}
           </ResultCard>
-          <ResultCard
-            card="scrub"
-            opacity={results.scrubOpacity}
-            title={t.scrubTitle}
-            meta={data.scrubMeta}
-            metaColor={palette.greenText}
-          >
-            <div style={{ fontFamily: MONO, fontSize: 12.5, lineHeight: 2.1, color: palette.muted }}>
-              {pack.scrubbed.map((row) => (
-                <div key={row.after}>
-                  <span style={{ color: palette.redText, textDecoration: "line-through" }}>
-                    {row.before}
-                  </span>
-                  {" → "}
-                  <span style={{ color: palette.navy }}>{row.after}</span>
-                </div>
-              ))}
-            </div>
+          <ResultCard card="scrub" opacity={results.scrubOpacity} title={t.scrubTitle} meta={data.scrubMeta} metaColor={palette.greenText}>
+            {pack.scrubbed.map((row) => <div key={row.after}><span style={{ color: palette.redText, textDecoration: "line-through" }}>{row.before}</span>{" → "}<span>{row.after}</span>{row.layer === "denyList" && <small> · {t.denyTag}</small>}</div>)}
+            <div>{data.scrubLayers.map(layer => <span key={layer} style={{ display: "inline-block", padding: 4, background: palette.bluePale, borderRadius: 6, marginRight: 4 }}>{layer}</span>)}</div>
           </ResultCard>
-          <ResultCard
-            card="eval"
-            opacity={results.evalOpacity}
-            title={t.evalTitle}
-            meta={`${pack.eval.without} → ${pack.eval.with}`}
-            metaColor={palette.greenText}
-            metaSize={13}
-          >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "flex-end",
-                justifyContent: "center",
-                gap: 48,
-                height: 120,
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  gap: 6,
-                  height: "100%",
-                  justifyContent: "flex-end",
-                }}
-              >
-                <span style={{ fontFamily: MONO, fontSize: 13, color: palette.redText }}>
-                  {pack.eval.without}
-                </span>
-                <div style={{ width: 48, height: 2, background: palette.redText }} />
-                <span style={{ fontSize: 12, color: palette.muted }}>{t.without}</span>
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  gap: 6,
-                  height: "100%",
-                  justifyContent: "flex-end",
-                }}
-              >
-                <span style={{ fontFamily: MONO, fontSize: 13, color: palette.greenText }}>
-                  {results.evalWith}
-                </span>
-                <div
-                  data-eval-bar={results.evalBarHeight}
-                  style={{
-                    width: 48,
-                    height: results.evalBarHeight,
-                    background: palette.greenText,
-                    borderRadius: "3px 3px 0 0",
-                    transition: "height 1000ms cubic-bezier(.2,.8,.2,1)",
-                  }}
-                />
-                <span style={{ fontSize: 12, color: palette.muted }}>{t.with}</span>
-              </div>
-            </div>
+          <ResultCard card="eval" opacity={results.evalOpacity} title={t.evalTitle} meta={done ? t.evalMetaDone : "—"} metaColor={palette.greenText}>
+            {data.evalStages.map(([label, detail, calls]) => <div key={label}><strong>{done ? "✓ " : ""}{label}</strong> · {detail} · {calls}</div>)}
           </ResultCard>
       </div>
     </div>
