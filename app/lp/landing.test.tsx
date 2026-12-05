@@ -40,10 +40,18 @@ describe("Landing", () => {
     }
     expect(html).not.toContain("undefined");
     expect(html).toContain('id="how"');
+    expect(html).toContain('id="brains"');
+    expect(t.brains).toHaveLength(5);
+    expect(t.brains.map(brain => brain.name)).toEqual(["Ken", "Aiko", "Daniel", "Yui", "Leo"]);
+    expect(html.match(/class="buyer-card buyer-brain"/g)).toHaveLength(5);
+    for (const brain of t.brains) {
+      expect(html).toContain(brain.name);
+      expect(html).toContain(brain.price);
+    }
     expect(html).toContain('id="safety"');
     expect(html).toContain(`href="/demo?lang=${lang}"`);
     expect(html).toContain(`href="/sell?lang=${lang}"`);
-    expect(html).toContain("claude mcp add gbrainx -- npx -y gbrainx-mcp");
+    expect(html).toContain("claude mcp add gbrainx -- npx -y @takeokunn/gbrainx-mcp");
     expect(html).toContain("Stripe Double-Charge Prevention");
     expect(html).toContain("$0.50");
   });
@@ -60,12 +68,12 @@ describe("Landing", () => {
   it("attributes the English GBrain source in the rendered copy", () => {
     const html = render("en");
     expect(html).toContain("From the official GBrain README, by Garry Tan");
-    expect(html).toContain("GBrain is the open-source memory published by Garry Tan.");
+    expect(html).toContain("GBrain is Garry Tan’s open-source memory.");
   });
 
   it("attributes the Japanese GBrain source in the rendered copy", () => {
     const html = render("ja");
     expect(html).toContain("GBrain 公式リポジトリ（Garry Tan 氏作）の README より");
-    expect(html).toContain("GBrain は Garry Tan 氏が公開したオープンソースのメモリ。");
+    expect(html).toContain("GBrain は Garry Tan 氏のオープンソースのメモリ。");
   });
 });

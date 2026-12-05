@@ -45,6 +45,8 @@ for (const audience of ["buyer", "seller"] as const) {
         const formButtons = page.getByRole("button", { name: t.ctaForm, exact: true });
         const formNote = page.getByText(t.formNote, { exact: true });
         const formCount = await formButtons.count();
+        if (audience === "buyer" && process.env.E2E_EXPECT_BUYER_FORM === "present") expect(formCount).toBe(3);
+        if (audience === "buyer" && process.env.E2E_EXPECT_BUYER_FORM === "absent") expect(formCount).toBe(0);
         if (audience === "seller" || formCount === 0) {
           expect(formCount).toBe(0);
           await expect(formNote).toHaveCount(0);
@@ -123,3 +125,80 @@ for (const audience of ["buyer", "seller"] as const) {
     await expect(page.getByText(en.sub, { exact: true })).toBeVisible();
   });
 }
+
+const brainCopy = {
+  ja: [
+    ["Ken", "元アクセラレーター パートナー", "最初の 10人のユーザーをどう集める？"],
+    ["Aiko", "決済エンジニア", "リトライで二重課金するのはなぜ？"],
+    ["Daniel", "データベース運用", "ロックせずにカラムを足すには？"],
+    ["Yui", "iOS リリース", "審査リジェクトをどう直す？"],
+    ["Leo", "セキュリティ・規制対応", "SOC 2 で最初に揃える証跡は？"],
+  ],
+  en: [
+    ["Ken", "Former accelerator partner", "How do I find my first 10 users?"],
+    ["Aiko", "Payments engineer", "Why does a retry charge twice?"],
+    ["Daniel", "Database reliability", "Add a column without locking?"],
+    ["Yui", "iOS releases", "How to fix an App Review rejection?"],
+    ["Leo", "Security & compliance", "First evidence to gather for SOC 2?"],
+  ],
+} as const;
+
+for (const lang of ["ja", "en"] as const) {
+  test(`buyer expert brains have five localized cards in three desktop columns (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/?lang=${lang}`);
+    const section = page.locator("#brains");
+    await expect(section).toBeVisible();
+    const cards = section.locator(".buyer-brain");
+    await expect(cards).toHaveCount(5);
+    for (const [index, expected] of brainCopy[lang].entries()) {
+      for (const text of expected) await expect(cards.nth(index)).toContainText(text);
+    }
+    const boxes = await cards.evaluateAll(nodes => nodes.map(node => {
+      const r = node.getBoundingClientRect();
+      return { top: r.top, left: r.left };
+    }));
+    expect(boxes[0].top).toBe(boxes[1].top);
+    expect(boxes[1].top).toBe(boxes[2].top);
+    expect(boxes[0].left).toBeLessThan(boxes[1].left);
+    expect(boxes[1].left).toBeLessThan(boxes[2].left);
+    expect(boxes[3].top).toBeGreaterThan(boxes[0].top);
+  });
+}
+
+test("buyer mobile hides desktop navigation and scrolls the brain cards horizontally", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?lang=en");
+  await expect(page.locator(".buyer-nav")).toBeHidden();
+  for (const arrow of await page.locator(".buyer-arrow").all()) await expect(arrow).toBeHidden();
+  const headerForm = page.locator(".buyer-head > .buyer-form");
+  if (await headerForm.count()) await expect(headerForm).toBeHidden();
+  const languageButtons = await page.locator(".buyer-lang button").allTextContents();
+  expect(languageButtons).toEqual(["EN", "JA"]);
+  const command = page.locator(".buyer-command");
+  await expect(command).toHaveText("$ claude mcp add gbrainx -- npx -y @takeokunn/gbrainx-mcp");
+  const commandGeometry = await command.evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const box = el.getBoundingClientRect();
+    return { left: box.left, right: box.right, client: el.clientWidth, scroll: el.scrollWidth, lines: range.getClientRects().length };
+  });
+  expect(commandGeometry.left).toBeGreaterThanOrEqual(0);
+  expect(commandGeometry.right).toBeLessThanOrEqual(390);
+  expect(commandGeometry.scroll).toBeLessThanOrEqual(commandGeometry.client);
+  expect(commandGeometry.lines).toBeGreaterThan(1);
+  const grid = page.locator("#brains .buyer-brains-grid");
+  const dimensions = await grid.evaluate(el => ({ client: el.clientWidth, scroll: el.scrollWidth }));
+  expect(dimensions.scroll).toBeGreaterThan(dimensions.client);
+  await grid.scrollIntoViewIfNeeded();
+  const box = await grid.boundingBox();
+  expect(box).not.toBeNull();
+  const session = await page.context().newCDPSession(page);
+  await session.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const y = box!.y + box!.height / 2;
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box!.x + box!.width - 30, y }] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: box!.x + 30, y }] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect.poll(() => grid.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

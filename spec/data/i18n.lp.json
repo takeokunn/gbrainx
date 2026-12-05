@@ -3,25 +3,25 @@
     "navLabel": "ページ内",
     "footer": "GbrainX · c0mpiled ハッカソン作品 · 2026",
     "gbSrc": "GBrain 公式リポジトリ（Garry Tan 氏作）の README より",
-    "gbNote": "GbrainX は GBrain の形式を使う独立したハッカソン作品で、GBrain の公式製品ではありません。",
-    "gbBody": "GBrain は Garry Tan 氏が公開したオープンソースのメモリ。メモは Markdown のまま保存され、[[wikilink]] で知識グラフになり、答えには出典が付く。GbrainX はその上に「専門知識の出品と購入」を足す拡張です。",
+    "gbNote": "GBrain の公式製品ではない、独立したハッカソン作品です。",
+    "gbBody": "GBrain は Garry Tan 氏のオープンソースのメモリ。GbrainX はその上に専門知識の売買を足す拡張です。",
     "navHow": "使い方",
     "navSafety": "安全性",
     "navOther": "出品者の方へ",
     "eyebrow": "GBrain の拡張 · Claude Code 対応",
     "h1a": "Work with an expert brain.",
     "h1b": "Ship like an expert.",
-    "sub": "GbrainX は GBrain の拡張です。汎用 AI が知らない深い専門知識を、その領域の専門家が GBrain に貯めた記録から買い、Claude Code に読み込んで、専門家と同じやり方で仕事を進めます。",
+    "sub": "汎用 AI が知らない専門知識を、専門家の GBrain から買って Claude Code に読み込む。GBrain の拡張です。",
     "f1t": "専門家の GBrain",
-    "f1d": "その領域の専門家が積み上げた知識と手順。Markdown と [[リンク]] と出典。",
+    "f1d": "その領域の専門家の知識と手順。",
     "f2t": "GbrainX",
-    "f2d": "専門知識だけを切り出し、秘密を消し、効くかを確かめて出品する。",
+    "f2d": "専門知識だけを切り出し、秘密を消して出品。",
     "f3t": "あなたの Claude Code",
-    "f3d": "専門知識が要る場面で自分で探して買い、読み込んで進める。",
-    "flowNote": "GBrain が記憶を、GbrainX がその記憶の流通を担う。",
+    "f3d": "必要な場面で自分で買って読み込む。",
+    "flowNote": "GBrain が記憶を、GbrainX が流通を担う。",
     "pK": "よくある場面",
     "pT": "汎用 AI は、深い専門領域でつまずく。",
-    "pD": "Claude Code は一般的なコードには強い。でも決済の二重課金、規制対応、組み込み、大規模なデータ移行のように、経験者しか知らない知識が要る領域では、一般論の修正を繰り返して止まってしまう。",
+    "pD": "決済の二重課金や規制対応のように、経験者しか知らない領域では、一般論の修正を繰り返して止まる。",
     "tStuck": "つまずき",
     "tA1": "試行 1 · 決済ボタンの連打を防ぐ",
     "tA2": "試行 2 · リトライ回数を減らす",
@@ -29,56 +29,174 @@
     "tA3": "試行 3 · 専門知識がなく進めない",
     "sK": "GbrainX があると",
     "sT": "その領域の専門家の脳と、一緒に働ける。",
-    "sD": "Expert brain は、専門家の GBrain から切り出した知識のパック。何が起きていて、なぜそうなり、どう進め、何を避けるかが、出典つきで入っている。",
+    "sD": "専門家の GBrain から切り出した知識のパック。原因と直し方が出典つきで入っている。",
     "b1t": "専門家の実体験から",
-    "b1d": "その領域で実際に仕事をしてきた人の記録が元になっている。",
+    "b1d": "実際にその仕事をしてきた人の記録から。",
     "b2t": "効果を検証済み",
-    "b2d": "Brain あり・なしで同じ課題を解かせ、合格数が増えたものだけ。",
+    "b2d": "パックあり・なしで比べて、効いたものだけ。",
     "b3t": "秘密は除去済み",
-    "b3d": "鍵・社内ホスト・個人情報は伏せ字にして再確認してある。",
+    "b3d": "鍵や個人情報は伏せ字に。",
     "howTitle": "設定は一度。あとは Claude Code が自分でやる。",
-    "howSub": "人が操作するのは最初の 2つだけ。専門知識が要る場面での検索・購入・読み込みは自動で進む。",
+    "howSub": "人が操作するのは最初の 2つだけ。",
     "s1t": "MCP を追加",
-    "s1d": "claude mcp add gbrainx -- npx -y gbrainx-mcp を 1回実行する。",
+    "s1d": "claude mcp add gbrainx -- npx -y gbrainx-mcp を 1回実行。",
     "s2t": "予算を決める",
-    "s2d": "1回 $1.00・1セッション $3.00 が初期値。超える購入はあなたに確認する。",
+    "s2d": "既定は 1回 $1・1セッション $3。",
     "s3t": "必要なときに自動で読み込む",
-    "s3d": "専門知識が要る場面を検知すると検索し、解決予測が高ければ購入して読み込む。",
+    "s3d": "必要な場面で検索し、買って読み込む。",
     "safeTitle": "任せて大丈夫な理由",
     "k1t": "効くものだけ",
-    "k1d": "効果が確認できなかった知識は出品されない。",
+    "k1d": "効果を確認できない知識は出品されない。",
     "k2t": "他人の秘密は入っていない",
-    "k2d": "出品前に秘密を伏せ字にし、再スキャンで 0件を確認する。",
+    "k2d": "出品前に伏せ字にし、再スキャンで 0件を確認。",
     "k3t": "上限を超えない",
-    "k3d": "自動で買えるのは決めた上限まで。同じパックを 2回は買わない。",
+    "k3d": "自動購入は上限まで。同じパックは 2回買わない。",
     "endSub": "専門性の高い仕事も、エージェントに任せられる。",
     "ctaForm": "早期アクセスに登録",
     "ctaDemo": "デモを見る",
-    "formNote": "Typeform が開きます · 質問は 4つ"
+    "formNote": "Typeform が開きます · 質問は 4つ",
+    "brK": "EXPERT BRAINS",
+    "brT": "こんな専門家の脳と働ける。",
+    "brSub": "掲載イメージ（モック）",
+    "brQ": "聞けること",
+    "brBadge": "知識テスト合格",
+    "brPer": "/ 回",
+    "brains": [
+      {
+        "ini": "K",
+        "name": "Ken",
+        "role": "元アクセラレーター パートナー",
+        "tags": [
+          {
+            "n": "オフィスアワー"
+          },
+          {
+            "n": "資金調達"
+          }
+        ],
+        "qs": [
+          {
+            "q": "最初の 10人のユーザーをどう集める？"
+          },
+          {
+            "q": "このピッチのどこを削る？"
+          }
+        ],
+        "price": "$1.00"
+      },
+      {
+        "ini": "A",
+        "name": "Aiko",
+        "role": "決済エンジニア",
+        "tags": [
+          {
+            "n": "Stripe"
+          },
+          {
+            "n": "二重課金"
+          }
+        ],
+        "qs": [
+          {
+            "q": "リトライで二重課金するのはなぜ？"
+          },
+          {
+            "q": "Webhook の重複をどう防ぐ？"
+          }
+        ],
+        "price": "$0.50"
+      },
+      {
+        "ini": "D",
+        "name": "Daniel",
+        "role": "データベース運用",
+        "tags": [
+          {
+            "n": "Postgres"
+          },
+          {
+            "n": "移行"
+          }
+        ],
+        "qs": [
+          {
+            "q": "ロックせずにカラムを足すには？"
+          },
+          {
+            "q": "巨大テーブルの移行手順は？"
+          }
+        ],
+        "price": "$0.80"
+      },
+      {
+        "ini": "Y",
+        "name": "Yui",
+        "role": "iOS リリース",
+        "tags": [
+          {
+            "n": "App Store"
+          },
+          {
+            "n": "審査"
+          }
+        ],
+        "qs": [
+          {
+            "q": "審査リジェクトをどう直す？"
+          },
+          {
+            "q": "サブスクで落ちやすい点は？"
+          }
+        ],
+        "price": "$0.50"
+      },
+      {
+        "ini": "L",
+        "name": "Leo",
+        "role": "セキュリティ・規制対応",
+        "tags": [
+          {
+            "n": "SOC 2"
+          },
+          {
+            "n": "監査証跡"
+          }
+        ],
+        "qs": [
+          {
+            "q": "SOC 2 で最初に揃える証跡は？"
+          },
+          {
+            "q": "ログはどれだけ残す？"
+          }
+        ],
+        "price": "$1.00"
+      }
+    ]
   },
   "en": {
     "navLabel": "On this page",
     "footer": "GbrainX · built at the c0mpiled hackathon · 2026",
     "gbSrc": "From the official GBrain README, by Garry Tan",
-    "gbNote": "GbrainX is an independent hackathon project built on the GBrain format. It is not an official GBrain product.",
-    "gbBody": "GBrain is the open-source memory published by Garry Tan. Notes stay Markdown, [[wikilinks]] turn them into a knowledge graph, and answers come with sources. GbrainX adds listing and buying expertise on top of it.",
+    "gbNote": "Independent hackathon project, not an official GBrain product.",
+    "gbBody": "GBrain is Garry Tan’s open-source memory. GbrainX adds buying and selling expertise on top.",
     "navHow": "How it works",
     "navSafety": "Safety",
     "navOther": "For authors",
     "eyebrow": "An extension for GBrain · works with Claude Code",
     "h1a": "Work with an expert brain.",
     "h1b": "Ship like an expert.",
-    "sub": "GbrainX is an extension for GBrain. When a task needs deep domain expertise a general AI lacks, Claude Code buys it from an expert’s GBrain, loads it, and works the way that expert would.",
+    "sub": "Claude Code buys the expertise a general AI lacks from an expert’s GBrain, and loads it. An extension for GBrain.",
     "f1t": "An expert’s GBrain",
-    "f1d": "Know-how an expert built up in their domain, in Markdown with [[links]] and sources.",
+    "f1d": "An expert’s know-how, with links and sources.",
     "f2t": "GbrainX",
-    "f2d": "Cuts out only the expertise, removes secrets, proves it helps, and lists it.",
+    "f2d": "Keeps only the expertise, removes secrets, proves it helps.",
     "f3t": "Your Claude Code",
-    "f3d": "When a task needs expertise, it finds, buys and loads it, then carries on.",
-    "flowNote": "GBrain keeps the memory. GbrainX moves it to where it is needed.",
+    "f3d": "Finds, buys and loads it when needed.",
+    "flowNote": "GBrain keeps the memory. GbrainX moves it.",
     "pK": "THE SITUATION",
     "pT": "General AI stalls where deep expertise is needed.",
-    "pD": "Claude Code is strong at everyday code. In areas like double charges in payments, compliance, embedded systems or large data migrations, where only experienced people know the answer, it keeps trying generic fixes and stalls.",
+    "pD": "In payments, compliance or data migrations, where only experienced people know the answer, it loops on generic fixes and stalls.",
     "tStuck": "stalled",
     "tA1": "Attempt 1 · block double clicks",
     "tA2": "Attempt 2 · fewer retries",
@@ -86,31 +204,149 @@
     "tA3": "Attempt 3 · no expertise to go on",
     "sK": "WITH GBRAINX",
     "sT": "It works with the brain of an expert in that domain.",
-    "sD": "An expert brain is a knowledge pack cut from an expert’s GBrain: what is happening, why, how to proceed and what to avoid, with sources.",
+    "sD": "A knowledge pack cut from an expert’s GBrain: cause and fix, with sources.",
     "b1t": "From real experience",
-    "b1d": "Built from the records of someone who has done this work.",
+    "b1d": "From people who have done the work.",
     "b2t": "Proven to help",
-    "b2d": "Listed only if it passes more tasks than without the brain.",
+    "b2d": "Listed only if it beats no brain.",
     "b3t": "Secrets removed",
-    "b3d": "Keys, internal hosts and personal data are redacted and re-checked.",
+    "b3d": "Keys and personal data redacted.",
     "howTitle": "Set it up once. Claude Code does the rest.",
-    "howSub": "You do the first two steps. When a task needs expertise, search, purchase and loading happen on their own.",
+    "howSub": "You do two steps. The rest is automatic.",
     "s1t": "Add the MCP server",
     "s1d": "Run claude mcp add gbrainx -- npx -y gbrainx-mcp once.",
     "s2t": "Set a budget",
-    "s2d": "$1.00 per purchase and $3.00 per session by default. Above that, it asks you.",
+    "s2d": "$1 per buy, $3 per session by default. Above that, it asks.",
     "s3t": "Auto-load when needed",
-    "s3d": "When a task needs expertise it searches, and buys when the predicted fix is high.",
+    "s3d": "When expertise is needed, it searches, buys and loads.",
     "safeTitle": "Why it is safe to let it buy",
     "k1t": "Only what works",
-    "k1d": "Knowledge without a proven effect is never listed.",
+    "k1d": "No proven effect, no listing.",
     "k2t": "No one else’s secrets",
-    "k2d": "Secrets are redacted and re-scanned to zero before listing.",
+    "k2d": "Redacted and re-scanned to zero before listing.",
     "k3t": "Never over budget",
-    "k3d": "Auto-buy stops at your cap, and never buys the same pack twice.",
+    "k3d": "Stops at your cap. Never buys the same pack twice.",
     "endSub": "Even deep-domain work can be left to your agent.",
     "ctaForm": "Join early access",
     "ctaDemo": "Watch the demo",
-    "formNote": "Opens in Typeform · 4 questions"
+    "formNote": "Opens in Typeform · 4 questions",
+    "brK": "EXPERT BRAINS",
+    "brT": "Brains you can work with.",
+    "brSub": "Example listings (mock)",
+    "brQ": "Ask about",
+    "brBadge": "knowledge test passed",
+    "brPer": "/ use",
+    "brains": [
+      {
+        "ini": "K",
+        "name": "Ken",
+        "role": "Former accelerator partner",
+        "tags": [
+          {
+            "n": "Office hours"
+          },
+          {
+            "n": "Fundraising"
+          }
+        ],
+        "qs": [
+          {
+            "q": "How do I find my first 10 users?"
+          },
+          {
+            "q": "What should I cut from this pitch?"
+          }
+        ],
+        "price": "$1.00"
+      },
+      {
+        "ini": "A",
+        "name": "Aiko",
+        "role": "Payments engineer",
+        "tags": [
+          {
+            "n": "Stripe"
+          },
+          {
+            "n": "Double charges"
+          }
+        ],
+        "qs": [
+          {
+            "q": "Why does a retry charge twice?"
+          },
+          {
+            "q": "How to dedupe webhooks?"
+          }
+        ],
+        "price": "$0.50"
+      },
+      {
+        "ini": "D",
+        "name": "Daniel",
+        "role": "Database reliability",
+        "tags": [
+          {
+            "n": "Postgres"
+          },
+          {
+            "n": "Migrations"
+          }
+        ],
+        "qs": [
+          {
+            "q": "Add a column without locking?"
+          },
+          {
+            "q": "Steps to migrate a huge table?"
+          }
+        ],
+        "price": "$0.80"
+      },
+      {
+        "ini": "Y",
+        "name": "Yui",
+        "role": "iOS releases",
+        "tags": [
+          {
+            "n": "App Store"
+          },
+          {
+            "n": "Review"
+          }
+        ],
+        "qs": [
+          {
+            "q": "How to fix an App Review rejection?"
+          },
+          {
+            "q": "Where do subscriptions get rejected?"
+          }
+        ],
+        "price": "$0.50"
+      },
+      {
+        "ini": "L",
+        "name": "Leo",
+        "role": "Security & compliance",
+        "tags": [
+          {
+            "n": "SOC 2"
+          },
+          {
+            "n": "Audit trails"
+          }
+        ],
+        "qs": [
+          {
+            "q": "First evidence to gather for SOC 2?"
+          },
+          {
+            "q": "How long to keep logs?"
+          }
+        ],
+        "price": "$1.00"
+      }
+    ]
   }
 }

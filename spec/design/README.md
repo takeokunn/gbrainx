@@ -22,3 +22,4 @@
 - `<sc-if value="{{cond}}">`: 条件表示。`<sc-for list="{{items}}">`: 繰り返し。
 - 末尾の `<script type="text/x-dc">` の `renderVals()`、`_compile()`、`_play()`: 状態の計算とタイミングの参照実装。SPEC A-3 の表と一致している。
 - `href="Main.dc.html"` は `/demo`、`href="LP.dc.html"` は `/`、`href="LPSell.dc.html"` は `/sell` へのリンク。
+- MCP のコマンドは実際のパッケージ名を優先する。
