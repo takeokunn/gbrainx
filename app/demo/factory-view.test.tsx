@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { FactoryView } from "./factory-view";
 import { getDict } from "./i18n";
+import { demoFactoryData } from "./display-data";
 import { initialState, MEMORY_PAGES, PACK, type DemoState, type DemoView } from "./model";
 
 function makeView(patch: Partial<DemoState> = {}, lang: "ja" | "en" = "ja"): DemoView {
@@ -24,13 +25,24 @@ function makeView(patch: Partial<DemoState> = {}, lang: "ja" | "en" = "ja"): Dem
 }
 
 const render = (patch: Partial<DemoState> = {}, lang: "ja" | "en" = "ja") =>
-  renderToStaticMarkup(<FactoryView view={makeView(patch, lang)} />);
+  renderToStaticMarkup(<FactoryView view={makeView(patch, lang)} data={demoFactoryData(makeView(patch, lang))} />);
 
 const t = getDict("ja");
 const card = (html: string, name: string) =>
   html.match(new RegExp(`<section data-card="${name}"[^>]*>`))?.[0] ?? "";
 const gate = (html: string, i: number) =>
   html.match(new RegExp(`data-gate="${i}" data-status="(\\w+)"`))?.[1];
+
+it("renders supplied chips and gate results", () => {
+  const view = makeView({ loaded: true, fPhase: 5 });
+  const data = demoFactoryData(view);
+  data.chips = [{ ...data.chips[0], id: "custom-page" }];
+  data.gates = data.gates.map((item, index) => index === 0 ? { ...item, stat: "custom-result" } : item);
+  const html = renderToStaticMarkup(<FactoryView view={view} data={data} />);
+  expect(html).toContain("custom-page");
+  expect(html).toContain("custom-result");
+  expect(html).not.toContain(`aria-label="${MEMORY_PAGES[1].id} を枝刈り"`);
+});
 
 describe("FactoryView before upload", () => {
   const html = render();

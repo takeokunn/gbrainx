@@ -1,4 +1,4 @@
-import { EARNINGS, PACK, type DemoView } from "./model";
+import type { DemoView } from "./model";
 import { palette } from "./palette";
 
 const card = {
@@ -6,12 +6,24 @@ const card = {
   borderRadius: 14, padding: 22,
 } as const;
 
-export function EarningsView({ view }: { view: DemoView }) {
-  const { state, t, actions } = view;
-  const paid = state.tPhase >= 3;
-  const solved = state.tPhase >= 6;
-  const uses = paid ? EARNINGS.uses30d.after : EARNINGS.uses30d.before;
-  const resolved = solved ? EARNINGS.solved30d.after : EARNINGS.solved30d.before;
+export interface EarningsData {
+  balance: string;
+  recentAmount: string | null;
+  uses: number;
+  solveRate: number;
+  earned30: string;
+  dailyUses: number[];
+  dailyMax: number;
+  highlightToday: boolean;
+  showNoPack: boolean;
+  packs: { title: string; meta: string; price: string; uses: number; solved: number; eval: string; earned: string; status: string; highlight: boolean }[];
+  activity: { description: string; pages: string[] }[];
+  pages: { name: string; count: number }[];
+  pageMax: number;
+}
+
+export function EarningsView({ view, data }: { view: DemoView; data: EarningsData }) {
+  const { t, actions } = view;
   const columns = [t.colPack, t.colPrice, t.colMounts, t.colSolved, t.colEval, t.colEarned, t.colStatus];
 
   return (
@@ -28,23 +40,22 @@ export function EarningsView({ view }: { view: DemoView }) {
         <div style={{ ...card, background: palette.navy, color: palette.white }}>
           <div>{t.balance}</div>
           <strong data-testid="earn-balance" style={{ fontSize: 38 }}>
-            {paid ? EARNINGS.balance.after : EARNINGS.balance.before}
+            {data.balance}
           </strong>
-          {paid && <span style={{ color: palette.mint }}> +{PACK.authorShare} · {t.justNow}</span>}
+          {data.recentAmount && <span style={{ color: palette.mint }}> +{data.recentAmount} · {t.justNow}</span>}
           <p>{t.payoutNext}</p><small>{t.paidOut}</small>
         </div>
         <div style={card}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
-            <div>{t.mounts}<h2 data-testid="earn-uses">{uses}</h2></div>
-            <div>{t.solveRate}<h2 data-testid="earn-solve-rate">{Math.round(resolved / uses * 100)}%</h2></div>
-            <div>{t.earned30}<h2 data-testid="earn-30d">{paid ? EARNINGS.earned30d.after : EARNINGS.earned30d.before}</h2></div>
+            <div>{t.mounts}<h2 data-testid="earn-uses">{data.uses}</h2></div>
+            <div>{t.solveRate}<h2 data-testid="earn-solve-rate">{data.solveRate}%</h2></div>
+            <div>{t.earned30}<h2 data-testid="earn-30d">{data.earned30}</h2></div>
           </div>
           <div aria-label={t.chartLabel} style={{ height: 66, display: "flex", alignItems: "end", gap: 3 }}>
-            {EARNINGS.dailyUses30d.map((n, i) => {
-              const count = n + (paid && i === 29 ? 1 : 0);
+            {data.dailyUses.map((count, i) => {
               return <div key={i} title={t.dayTip.replace("{n}", String(count))} style={{
-                flex: 1, height: Math.max(3, count / 8 * 66), borderRadius: 3,
-                background: i === 29 ? (paid ? palette.green : palette.blue) : palette.border,
+                flex: 1, height: Math.max(3, data.dailyMax ? count / data.dailyMax * 66 : 0), borderRadius: 3,
+                background: i === data.dailyUses.length - 1 ? (data.highlightToday ? palette.green : palette.blue) : palette.border,
               }} />;
             })}
           </div>
@@ -55,39 +66,34 @@ export function EarningsView({ view }: { view: DemoView }) {
         <table style={{ width: "100%", textAlign: "left", borderCollapse: "collapse", minWidth: 700 }}>
           <thead><tr>{columns.map(x => <th key={x} style={{ padding: 8 }}>{x}</th>)}</tr></thead>
           <tbody>
-            {EARNINGS.packs.map((pack, i) => (i > 0 || state.published) && (
-              <tr key={pack.title} style={{ background: i === 0 ? palette.greenPale : undefined }}>
-                <td style={{ padding: 8 }}><strong>{pack.title}</strong><br /><small>{t.seedMeta[i]}</small></td>
-                <td>{pack.price}</td><td>{i === 0 && paid ? 1 : pack.uses}</td>
-                <td>{i === 0 && solved ? 1 : pack.solved}</td><td>3/3</td>
-                <td>{i === 0 && paid ? PACK.authorShare : pack.earned}</td><td>{t.statusLive}</td>
+            {data.packs.map((pack) => (
+              <tr key={pack.title} style={{ background: pack.highlight ? palette.greenPale : undefined }}>
+                <td style={{ padding: 8 }}><strong>{pack.title}</strong><br /><small>{pack.meta}</small></td>
+                <td>{pack.price}</td><td>{pack.uses}</td>
+                <td>{pack.solved}</td><td>{pack.eval}</td>
+                <td>{pack.earned}</td><td>{pack.status}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        {!state.published && <p>{t.noPack} <button type="button" onClick={() => actions.setView("factory")}>{t.goFactoryBtn}</button></p>}
+        {data.showNoPack && <p>{t.noPack} <button type="button" onClick={() => actions.setView("factory")}>{t.goFactoryBtn}</button></p>}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 16, marginTop: 16 }}>
         <div style={card}>
           <h2>{t.activityTitle}</h2>
-          {paid && <p>
-            {t.actWhat} · {t.actArea} · {t.justNow} · {solved ? t.resOk : t.resRun} · +{PACK.authorShare}<br />
-            [[stripe-idempotency]] [[webhook-dedupe]]
-          </p>}
-          {EARNINGS.recentUses.map((use, i) => <p key={i}>
-            {t.seedActs[i].join(" · ")} · {use.solved ? t.resOk : t.resNg} · {use.amount}<br />
+          {data.activity.map((use, i) => <p key={i}>
+            {use.description}<br />
             {use.pages.map(id => `[[${id}]]`).join(" ")}
           </p>)}
           <small>{t.privacy}</small>
         </div>
         <div style={card}>
           <h2>{t.pagesTitle}</h2><p>{t.pagesSub}</p>
-          {EARNINGS.pageUses.map(([name, n]) => {
-            const count = Number(n) + (solved && (name === "stripe-idempotency" || name === "webhook-dedupe") ? 1 : 0);
+          {data.pages.map(({name, count}) => {
             return <div key={name} style={{ marginBottom: 12 }}>
               <div>{name} · {t.pageUses.replace("{n}", String(count))}</div>
               <div style={{ background: palette.border, height: 6, borderRadius: 4 }}>
-                <div style={{ width: `${count / 41 * 100}%`, height: 6, background: palette.blue, borderRadius: 4 }} />
+                <div style={{ width: `${data.pageMax ? count / data.pageMax * 100 : 0}%`, height: 6, background: palette.blue, borderRadius: 4 }} />
               </div>
             </div>;
           })}

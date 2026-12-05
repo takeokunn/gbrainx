@@ -2,20 +2,28 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { AgentView } from "./agent-view";
 import { getDict } from "./i18n";
+import { demoTerminalData } from "./terminal-data";
 import { PACK, SESSION, initialState, type DemoView, type Lang } from "./model";
 
-function render(lang: Lang, tPhase: 0 | 1 | 2 | 3 | 4 | 5 | 6) {
+function render(lang: Lang, tPhase: 0 | 1 | 2 | 3 | 4 | 5 | 6, customRows = false) {
   const noop = vi.fn();
   const view: DemoView = {
     state: { ...initialState(lang), view: "agent", tPhase },
     t: getDict(lang),
     actions: { setLang: noop, setView: noop, restart: noop, upload: noop, toggleKeep: noop, compile: noop, publish: noop, play: noop, resetAgent: noop },
   };
-  return renderToStaticMarkup(<AgentView view={view} />).replaceAll("&amp;", "&");
+  const data = demoTerminalData(view.t, tPhase);
+  if (customRows) data.rows = [{ phase: 0, content: "A live session line" }];
+  return renderToStaticMarkup(<AgentView view={view} data={data} />).replaceAll("&amp;", "&");
 }
 
 describe.each(["ja", "en"] as const)("Claude Code session (%s)", (lang) => {
   const t = getDict(lang);
+  it("renders supplied session rows instead of fixed demo rows", () => {
+    const html = render(lang, 0, true);
+    expect(html).toContain("A live session line");
+    expect(html).not.toContain(SESSION.searchQuery);
+  });
   it.each([0, 1, 2, 3, 4, 5, 6] as const)("renders only rows reached at phase %i", (phase) => {
     const html = render(lang, phase);
     expect(html).toContain(phase === 6 ? t.hintSolved : t.hintStuck);

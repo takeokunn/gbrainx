@@ -47,8 +47,8 @@ export function isBusy(fPhase: FactoryPhase): boolean {
   return fPhase > 0 && fPhase < 5;
 }
 
-export function keptCount(keep: DemoState["keep"]): number {
-  return MEMORY_PAGES.filter((page) => keep[page.id]).length;
+export function keptCount(keep: DemoState["keep"], pages = MEMORY_PAGES): number {
+  return pages.filter((page) => keep[page.id]).length;
 }
 
 export function gateStatus(fPhase: FactoryPhase, index: number): GateStatus {
@@ -62,8 +62,8 @@ const GATE_CIRCLE: Record<GateStatus, GateView["circle"]> = {
   idle: { background: palette.white, color: palette.mutedLight, border: palette.border },
 };
 
-export function gateViews(state: DemoState, t: Dict): GateView[] {
-  const kept = keptCount(state.keep);
+export function gateViews(state: DemoState, t: Dict, pages = MEMORY_PAGES): GateView[] {
+  const kept = keptCount(state.keep, pages);
   return t.gates.map((label, i) => {
     const index = (i + 1) as GateView["index"];
     const status = gateStatus(state.fPhase, index);
@@ -85,8 +85,8 @@ export function gateViews(state: DemoState, t: Dict): GateView[] {
   });
 }
 
-export function chipViews(state: DemoState): ChipView[] {
-  return MEMORY_PAGES.map(({ id }) => {
+export function chipViews(state: DemoState, pages = MEMORY_PAGES): ChipView[] {
+  return pages.map(({ id }) => {
     const keep = !!state.keep[id];
     return {
       id,

@@ -1,15 +1,11 @@
 import { palette } from "./palette";
 import type { CSSProperties, ReactNode } from "react";
 import {
-  chipViews,
   compileButton,
-  gateViews,
-  keptCount,
-  resultView,
-  type GateView,
+  type GateView, type ChipView, type ResultView,
 } from "./factory/compute";
 import { fmt } from "./i18n";
-import { PACK, type DemoView } from "./model";
+import type { DemoView, PACK } from "./model";
 
 const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
@@ -146,13 +142,24 @@ function ResultCard({
 
 const TREE_INDENT = [0, 18, 36];
 
-export function FactoryView({ view }: { view: DemoView }) {
+export interface FactoryData {
+  pack: typeof PACK;
+  chips: ChipView[];
+  gates: GateView[];
+  keptLabel: string;
+  packLift: string;
+  packScrub: string;
+  graphMeta: string;
+  scrubMeta: string;
+  results: ResultView;
+}
+
+export function FactoryView({ view, data }: { view: DemoView; data: FactoryData }) {
   const { state, t, actions } = view;
+  const { pack, chips, gates, keptLabel, results } = data;
   const busy = state.fPhase > 0 && state.fPhase < 5;
   const done = state.fPhase >= 5;
-  const gates = gateViews(state, t);
   const button = compileButton(state.fPhase, t);
-  const results = resultView(state.fPhase, PACK.eval.with);
 
   return (
     <div
@@ -183,7 +190,7 @@ export function FactoryView({ view }: { view: DemoView }) {
             <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{t.memTitle}</h2>
             {state.loaded && (
               <span style={{ fontFamily: MONO, fontSize: 12, color: palette.greenText }}>
-                {fmt(t.kept, { n: keptCount(state.keep) })}
+                {keptLabel}
               </span>
             )}
           </div>
@@ -193,7 +200,7 @@ export function FactoryView({ view }: { view: DemoView }) {
                 className="fv-fade"
                 style={{ display: "flex", flexWrap: "wrap", gap: 8, alignContent: "flex-start" }}
               >
-                {chipViews(state).map((chip) => (
+                {chips.map((chip) => (
                   <button
                     key={chip.id}
                     type="button"
@@ -419,10 +426,10 @@ export function FactoryView({ view }: { view: DemoView }) {
                 <Brain color={palette.mint} />
                 {t.verifiedPack}
               </span>
-              <span style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.35 }}>{PACK.title}</span>
+              <span style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.35 }}>{pack.title}</span>
               <div style={{ fontFamily: MONO, fontSize: 12, lineHeight: 1.9, color: palette.textOnNavy }}>
-                <div>{t.packLift}</div>
-                <div>{t.packScrub}</div>
+                <div>{data.packLift}</div>
+                <div>{data.packScrub}</div>
               </div>
               <div style={{ flex: "1 1 auto" }} />
               <div
@@ -433,7 +440,7 @@ export function FactoryView({ view }: { view: DemoView }) {
                   letterSpacing: "-0.02em",
                 }}
               >
-                {PACK.price}
+                {pack.price}
                 <span style={{ fontSize: 13, color: palette.muted }}> {t.perMount}</span>
               </div>
               <button
@@ -489,11 +496,11 @@ export function FactoryView({ view }: { view: DemoView }) {
             card="graph"
             opacity={results.distillOpacity}
             title={t.graphTitle}
-            meta={t.graphMeta}
+            meta={data.graphMeta}
             metaColor={palette.muted}
           >
             <div style={{ fontFamily: MONO, fontSize: 13, lineHeight: 2.1, color: palette.muted }}>
-              {PACK.nodes.map((node, i) => (
+              {pack.nodes.map((node, i) => (
                 <div key={node} style={{ paddingLeft: TREE_INDENT[i] }}>
                   {i > 0 && "└ "}
                   <span style={{ color: palette.navy }}>{`[[${node}]]`}</span>
@@ -505,11 +512,11 @@ export function FactoryView({ view }: { view: DemoView }) {
             card="scrub"
             opacity={results.scrubOpacity}
             title={t.scrubTitle}
-            meta={t.scrubMeta}
+            meta={data.scrubMeta}
             metaColor={palette.greenText}
           >
             <div style={{ fontFamily: MONO, fontSize: 12.5, lineHeight: 2.1, color: palette.muted }}>
-              {PACK.scrubbed.map((row) => (
+              {pack.scrubbed.map((row) => (
                 <div key={row.after}>
                   <span style={{ color: palette.redText, textDecoration: "line-through" }}>
                     {row.before}
@@ -524,7 +531,7 @@ export function FactoryView({ view }: { view: DemoView }) {
             card="eval"
             opacity={results.evalOpacity}
             title={t.evalTitle}
-            meta={`${PACK.eval.without} → ${PACK.eval.with}`}
+            meta={`${pack.eval.without} → ${pack.eval.with}`}
             metaColor={palette.greenText}
             metaSize={13}
           >
@@ -548,7 +555,7 @@ export function FactoryView({ view }: { view: DemoView }) {
                 }}
               >
                 <span style={{ fontFamily: MONO, fontSize: 13, color: palette.redText }}>
-                  {PACK.eval.without}
+                  {pack.eval.without}
                 </span>
                 <div style={{ width: 48, height: 2, background: palette.redText }} />
                 <span style={{ fontSize: 12, color: palette.muted }}>{t.without}</span>

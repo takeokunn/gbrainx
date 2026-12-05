@@ -2,20 +2,35 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { EarningsView } from "./earnings-view";
 import { getDict } from "./i18n";
+import { demoEarningsData } from "./display-data";
 import { PACK, initialState, type DemoView, type Lang } from "./model";
 
-function render(lang: Lang, tPhase: 0 | 3 | 6, published = false) {
+function render(lang: Lang, tPhase: 0 | 3 | 6, published = false, custom = false) {
   const noop = vi.fn();
   const view: DemoView = {
     state: { ...initialState(lang), view: "earnings", tPhase, published },
     t: getDict(lang),
     actions: { setLang: noop, setView: noop, restart: noop, upload: noop, toggleKeep: noop, compile: noop, publish: noop, play: noop, resetAgent: noop },
   };
-  return renderToStaticMarkup(<EarningsView view={view} />);
+  const data = demoEarningsData(view);
+  if (custom) {
+    data.balance = "$99.00";
+    data.pages = [{ name: "custom-page", count: 7 }];
+    data.activity = [{ description: "custom activity", pages: ["custom-page"] }];
+    data.packs = [];
+  }
+  return renderToStaticMarkup(<EarningsView view={view} data={data} />);
 }
 
 describe.each(["ja", "en"] as const)("earnings (%s)", (lang) => {
   const t = getDict(lang);
+  it("renders supplied earnings rather than the seed", () => {
+    const html = render(lang, 0, true, true);
+    expect(html).toContain("$99.00");
+    expect(html).toContain("custom-page");
+    expect(html).toContain("custom activity");
+    expect(html).not.toContain(PACK.title);
+  });
   it.each([
     [0, "$13.36", "86", "91%", "$47.88"],
     [3, "$13.81", "87", "90%", "$48.33"],

@@ -6,6 +6,8 @@ import { EarningsView } from "../demo/earnings-view";
 import { FactoryView } from "../demo/factory-view";
 import { Header } from "../demo/header";
 import { useDemo } from "../demo/use-demo";
+import { demoTerminalData } from "../demo/terminal-data";
+import { demoEarningsData, demoFactoryData } from "../demo/display-data";
 
 export function parseDemoParams(params: URLSearchParams) {
   const session = params.get("session") ?? "";
@@ -43,7 +45,7 @@ export default function Demo() {
     >
       <Header view={view} />
       <main style={{ maxWidth: 1320, margin: "0 auto" }}>
-        {view.state.view === "factory" ? <FactoryView view={view} /> : view.state.view === "agent" ? <AgentView view={view} /> : <EarningsView view={view} />}
+        {view.state.view === "factory" ? <FactoryView view={view} data={demoFactoryData(view)} /> : view.state.view === "agent" ? <AgentView view={view} data={demoTerminalData(view.t, view.state.tPhase)} /> : <EarningsView view={view} data={demoEarningsData(view)} />}
       </main>
     </div>
   );
