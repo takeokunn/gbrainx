@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parse } from '../src';
 import { classifyParagraphs } from '../src/prune';
-import { checkDistillation, distill, distilledMarkdown, evaluateKeywords, evaluateStatic, largestConnectedComponent } from '../src/distill';
+import { checkDistillation, distill, distilledMarkdown, evaluateKeywords, evaluateStatic } from '../src/distill';
 
 const pages = parse([
   { name: 'first.md', markdown: '## 症状\nPayment failed 123 src/log. Retry failed. Duplicate request.\n\n## 原因\nThe key differs.\n\n## 直し方\nUse orderKey. [[second]]' },
@@ -47,17 +47,14 @@ describe('distillation', () => {
     expect(evaluateStatic({ pack, testNames: [], testCode: [] }).isolatedPageIds).toEqual(['isolated']);
   });
 
-  it('suggests the largest component without changing the isolated-node gate', () => {
-    const nodes = [
-      { id: 'other', links: ['missing'] }, { id: 'path/a', links: ['b'] },
-      { id: 'path/b', links: ['c'] }, { id: 'path/c', links: [] },
-      { id: 'second-a', links: ['second-b'] }, { id: 'second-b', links: [] },
+  it('accepts independent linked pairs without isolated pages', () => {
+    const pack = example();
+    pack.nodes = [
+      { id: 'a', links: ['b'] }, { id: 'b', links: ['a'] },
+      { id: 'c', links: ['d'] }, { id: 'd', links: ['c'] },
     ];
-    expect(largestConnectedComponent(nodes)).toEqual(['path/a', 'path/b', 'path/c']);
-    const pack = example(); pack.nodes = nodes;
-    expect(checkDistillation(pack).isolatedPageIds).toEqual(['other']);
-    expect(checkDistillation(pack).connected).toBe(false);
-    expect(largestConnectedComponent([])).toEqual([]);
+    expect(checkDistillation(pack).connected).toBe(true);
+    expect(checkDistillation(pack).isolatedPageIds).toEqual([]);
   });
 
   it('suggests cited text for each empty field while excluding forbidden sentences', () => {

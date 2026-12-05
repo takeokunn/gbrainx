@@ -98,26 +98,6 @@ function pageGraph(nodes: DistilledPack['nodes']): Map<string, Set<string>> {
   return graph;
 }
 
-export function largestConnectedComponent(nodes: DistilledPack['nodes']): string[] {
-  const graph = pageGraph(nodes);
-  const visited = new Set<string>();
-  let largest: string[] = [];
-  for (const id of graph.keys()) {
-    if (visited.has(id)) continue;
-    const pending = [id];
-    const component: string[] = [];
-    visited.add(id);
-    while (pending.length) {
-      const current = pending.pop()!;
-      component.push(current);
-      for (const next of graph.get(current)!) if (!visited.has(next)) { visited.add(next); pending.push(next); }
-    }
-    if (component.length > largest.length) largest = component;
-  }
-  const selected = new Set(largest);
-  return [...graph.keys()].filter((id) => selected.has(id));
-}
-
 export function checkDistillation(pack: DistilledPack): DistillationCheck {
   const sources = new Set(pack.sourceIds);
   const entries = fields.flatMap((field) => pack.fields[field]);
