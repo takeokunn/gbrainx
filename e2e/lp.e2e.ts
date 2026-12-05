@@ -49,7 +49,8 @@ for (const audience of ["buyer", "seller"] as const) {
         const formCount = await formButtons.count();
         if (audience === "buyer" && process.env.E2E_EXPECT_BUYER_FORM === "present") expect(formCount).toBe(3);
         if (audience === "buyer" && process.env.E2E_EXPECT_BUYER_FORM === "absent") expect(formCount).toBe(0);
-        if (audience === "seller" || formCount === 0) {
+        if (audience === "seller") expect(formCount).toBe(3);
+        if (formCount === 0) {
           expect(formCount).toBe(0);
           await expect(formNote).toHaveCount(0);
         } else {

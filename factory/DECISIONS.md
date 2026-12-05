@@ -40,6 +40,7 @@ Inbox for questions to the human. Agents add one row to `Pending` and continue w
 | D34 | 17:06 | - | Should the `/app` mode B screen (local API connection) be deferred until after submission? | A: Defer it, B: Implement it today | A. The change spans `/app` state management and the local API contract and has a high risk of breaking public URL E2E before submission. `GET /api/store` excludes unpurchased content, but `PUT /api/store` requires a complete Store, and `/api/buy` fixes the transaction source to `mcp` | 17:21 |
 | D35 | 17:19 | - | How should the connectivity rule handle isolated pages? | A: Keep the rule and list isolated pages (`isolatedPageIds`), allowing the author to exclude them and rebuild, B: Remove the connectivity rule | A. Keep the acceptance condition while letting the author exclude isolated pages | 17:34 |
 | D36 | 19:16 | - | Which LLM should the Worker use? | A: OpenAI API, B: Workers AI (the binding needs no API key; `@cf/meta/llama-3.1-8b-instruct` supports JSON Mode, has a free allowance of 10,000 Neurons per day, and does not guarantee schema compliance) | A. Use the current OpenAI API implementation | 19:31 |
+| D38 | 20:55 | - | Which form should the seller CTA open until a dedicated seller form exists? | A: Keep the waitlist form as the fallback, B: The operator creates a dedicated seller form and sets `NEXT_PUBLIC_TYPEFORM_AUTHOR_ID` | A. Applied so sellers can open a form now; the dedicated form takes precedence when configured | 21:10 |
 
 ## Decided
 
