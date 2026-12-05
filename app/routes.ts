@@ -4,4 +4,5 @@ export default [
 	index("routes/home.tsx"),
 	route("demo", "routes/demo.tsx"),
 	route("health", "routes/health.ts"),
+	route("api/*", "routes/api.ts"),
 ] satisfies RouteConfig;

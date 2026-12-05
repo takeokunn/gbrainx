@@ -15,6 +15,9 @@
 | D2 | 14:10 | G1 | 時刻（`times`）は既定のままでよいか。SPEC の「開発時間 6〜8時間」「発表 90秒」は `times` の項目ではない | A: 既定のまま、B: 人が改める | 既定値なし。A のまま進める | |
 | D3 | 14:10 | G1 | 提出（`submission`）の未確認の項目（repo の公開要否、動画の置き場、審査基準、特別賞）はいつ確かめるか。SPEC は「成果物は公開 URL 1つと予備の録画 1本」とだけ書く | A: 人が主催者に確かめて知らせる、B: 17:30 の `/pitch` までに調べる | 既定値なし。`unconfirmed` のまま進む | |
 | D4 | 14:10 | G1 | `product` の `rfs` と `first_customer` は SPEC に書かれていない。どう扱うか | A: `unset` のまま、B: 人が文面を送る | 既定値なし。A のまま進める | |
+| D5 | 14:20 | - | レベル B の永続化（SPEC B-3）をどうするか | A: Worker のメモリ保持（再起動で消える、デモ中は十分）、B: Cloudflare KV か D1 を足す | A。B は課金と束縛の設定が人の作業になる | 14:35 |
+| D6 | 14:20 | - | live の Claude API キー（`ANTHROPIC_API_KEY`）を、deploy した dev の Worker にも置くか | A: 手元の `.dev.vars` だけ（deploy 先は mock のまま）、B: dev の Worker secret にも置く（人が `wrangler secret put`） | A。B は人が登録したときだけ live になる | 14:35 |
+| D7 | 14:20 | - | E2E の道具と回す段階 | A: `@playwright/test` を devDependency に足し、ship のあとに公開 URL に対して回す、B: 手動確認だけ | A | 14:35 |
 
 ## Decided
 
