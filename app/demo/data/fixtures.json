@@ -43,11 +43,11 @@
     ],
     "scrubbed": [
       {
-        "before": "[STRIPE_KEY]",
+        "before": "sk_live_EXAMPLE…",
         "after": "[REDACTED_STRIPE_KEY]"
       },
       {
-        "before": "[HOST]",
+        "before": "internal.corp.local",
         "after": "[REDACTED_HOST]"
       },
       {
