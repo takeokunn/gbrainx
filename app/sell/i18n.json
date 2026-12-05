@@ -1,12 +1,9 @@
 {
   "ja": {
-    "navLabel": "ページ内",
     "footer": "GbrainX · c0mpiled ハッカソン作品 · 2026",
     "gbSrc": "GBrain 公式リポジトリ（Garry Tan 氏作）の README より",
     "gbNote": "GBrain の公式製品ではない、独立したハッカソン作品です。",
     "gbBody": "GBrain は Garry Tan 氏のオープンソースのメモリ。GbrainX はその上に専門知識の売買を足す拡張です。",
-    "navHow": "出品の流れ",
-    "navSafety": "安全性",
     "navOther": "エージェントを使う人へ",
     "h1a": "GBrain に残した経験を、",
     "h1b": "誰かの AI に売る。",
@@ -53,13 +50,10 @@
     "formNote": "Typeform が開きます · 質問は 5つ"
   },
   "en": {
-    "navLabel": "On this page",
     "footer": "GbrainX · built at the c0mpiled hackathon · 2026",
     "gbSrc": "From the official GBrain README, by Garry Tan",
     "gbNote": "Independent hackathon project, not an official GBrain product.",
     "gbBody": "GBrain is Garry Tan’s open-source memory. GbrainX adds buying and selling expertise on top.",
-    "navHow": "How listing works",
-    "navSafety": "Safety",
     "navOther": "For agent users",
     "h1a": "Let every agent work with your brain.",
     "h1b": "Get paid like an expert.",

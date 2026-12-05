@@ -58,6 +58,12 @@ for (const audience of ["buyer", "seller"] as const) {
           await expect(formNote).toHaveCount(0);
         }
         const demos = page.locator('a[href^="/demo"]');
+        await expect(page.locator("header nav")).toHaveCount(0);
+        const github = page.locator(".lp-primary a[aria-label='GitHub']");
+        await expect(github).toHaveAttribute("href", "https://github.com/takeokunn/gbrainx");
+        await expect(github).toHaveAttribute("target", "_blank");
+        await expect(github).toHaveAttribute("rel", "noopener noreferrer");
+        await expect(github.locator("svg")).toBeVisible();
         await expect(demos).toHaveCount(2);
         for (const href of await demos.evaluateAll(nodes => nodes.map(node => (node as HTMLAnchorElement).href))) {
           expect(new URL(href).searchParams.get("lang") ?? "en").toBe(lang);
@@ -170,13 +176,13 @@ for (const lang of ["ja", "en"] as const) {
   });
 }
 
-test("buyer mobile hides desktop navigation and scrolls the brain cards horizontally", async ({ page }) => {
+test("buyer mobile has no header navigation and scrolls the brain cards horizontally", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?lang=en");
-  await expect(page.locator(".buyer-nav")).toBeHidden();
+  await expect(page.locator(".buyer-header nav")).toHaveCount(0);
   for (const arrow of await page.locator(".buyer-arrow").all()) await expect(arrow).toBeHidden();
   const headerForm = page.locator(".buyer-head > .buyer-form");
-  if (await headerForm.count()) await expect(headerForm).toBeHidden();
+  if (await headerForm.count()) await expect(headerForm).toBeVisible();
   const languageButtons = await page.locator(".buyer-lang button").allTextContents();
   expect(languageButtons).toEqual(["EN", "JA"]);
   const command = page.locator(".buyer-command");

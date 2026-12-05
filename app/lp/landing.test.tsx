@@ -47,7 +47,8 @@ describe("Landing", () => {
     const html = render(lang);
     expect(html.match(/<h1[ >]/g)).toHaveLength(1);
     expect(html).toContain(`<div class="buyer" lang="${lang}"`);
-    expect(html).toContain(`aria-label="${t.navLabel}"`);
+    expect(html).not.toContain("<nav");
+    expect(html).toContain('aria-label="GitHub"');
     expect(html.match(/href="https:\/\/github\.com\/garrytan\/gbrain"/g)).toHaveLength(1);
     expect(html).not.toContain('class="buyer-sub"');
     for (const key of ["h1a", "h1b", "pT", "sT", "howTitle", "s1t", "s2t", "s3t", "safeTitle", "k1t", "k2t", "k3t", "footer"] as const) {

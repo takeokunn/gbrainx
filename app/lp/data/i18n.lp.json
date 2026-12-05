@@ -1,12 +1,9 @@
 {
   "ja": {
-    "navLabel": "ページ内",
     "footer": "GbrainX · c0mpiled ハッカソン作品 · 2026",
     "gbSrc": "GBrain 公式リポジトリ（Garry Tan 氏作）の README より",
     "gbNote": "GBrain の公式製品ではない、独立したハッカソン作品です。",
     "gbBody": "GBrain は Garry Tan 氏のオープンソースのメモリ。GbrainX はその上に専門知識の売買を足す拡張です。",
-    "navHow": "使い方",
-    "navSafety": "安全性",
     "navOther": "出品者の方へ",
     "h1a": "Claude Code が詰まったら、",
     "h1b": "専門家の手順を借りる。",
@@ -179,13 +176,10 @@
     ]
   },
   "en": {
-    "navLabel": "On this page",
     "footer": "GbrainX · built at the c0mpiled hackathon · 2026",
     "gbSrc": "From the official GBrain README, by Garry Tan",
     "gbNote": "Independent hackathon project, not an official GBrain product.",
     "gbBody": "GBrain is Garry Tan’s open-source memory. GbrainX adds buying and selling expertise on top.",
-    "navHow": "How it works",
-    "navSafety": "Safety",
     "navOther": "For authors",
     "h1a": "Work with an expert brain.",
     "h1b": "Ship like an expert.",

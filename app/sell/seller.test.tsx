@@ -17,13 +17,15 @@ describe("seller landing page", () => {
   ] as const)("renders the GBrain attribution in %s", (lang, attribution) => {
     expect(renderToStaticMarkup(<Seller lang={lang} onLang={() => {}} />)).toContain(attribution);
   });
-  it.each(["ja", "en"] as const)("renders the sections and navigation in %s", (lang: SellerLang) => {
+  it.each(["ja", "en"] as const)("renders the sections in %s", (lang: SellerLang) => {
     const t = sellerCopy(lang);
     const html = renderToStaticMarkup(<Seller lang={lang} onLang={() => {}} />);
     expect(html.match(/<h1[ >]/g)).toHaveLength(1);
     expect(html).toContain(`<h1>${t.h1a}<span>${t.h1b}</span></h1>`);
     expect(html).toMatch(new RegExp(`^<div class="sell" lang="${lang}"`));
     for (const key of ["h1a", "h1b", "pT", "sT", "howTitle", "s1t", "s2t", "s3t", "s4t", "safeTitle", "k1t", "k2t", "k3t", "footer"] as const) expect(html).toContain(t[key]);
+    expect(html).not.toContain("<nav");
+    expect(html).toContain('aria-label="GitHub"');
     expect(html).not.toContain("undefined");
     expect(html).not.toMatch(/装着|\bmount(?:ed|ing)?\b/i);
     expect(html).toContain(t.f3d);
