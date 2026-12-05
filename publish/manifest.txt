@@ -1,6 +1,7 @@
-# Files kept in the submission snapshot, the single commit that replaces the history before the
-# repository goes public. Only tracked files are read, and anything not listed is dropped (fail
-# closed). Secret values are caught by gitleaks in ./ops publish scan, not by this list.
+# Files kept in the submission snapshot, the tree the repository is published with. The public
+# history holds the commits made before publication, then the Submission snapshot, then later
+# commits. Only tracked files are read, and anything not listed is dropped (fail closed).
+# Secret values are caught by gitleaks in ./ops publish scan, not by this list.
 # include <prefix>    copy every tracked file whose path starts with <prefix>
 # exclude <pattern>   drop a matching path even when included (bash case pattern, * matches /)
 # map <src> <dest>    copy one tracked file to another path in the snapshot

@@ -96,7 +96,7 @@ spec/SPEC.md -> human approval -> plan -> build -> hidden scenarios -> deploy
 | Gate | Decided by a human | Enforced by |
 | --- | --- | --- |
 | G1 Idea | Who the user is and which problem we solve | `spec/SPEC.md` header and `product` in `factory/profile.json` |
-| G2 Publish | Making the repository public and the submitted URLs | After a secret scan, an agent runs `./ops publish push` and the Terraform apply; a human approves each in the permission prompt |
+| G2 Publish | Making the repository public and the submitted URLs | A secret scan (`./ops publish scan`) comes first. A human runs the publish step (P2) and the Terraform apply. The operator later restored the commit history of the public `main`; see "About this repository" |
 
 Everything else is automatic: `./ops ship` scans the diff with gitleaks and builds before every push, GitHub Actions builds again before it deploys, and `./ops rollback` restores the previous Worker version after a human approves it.
 
