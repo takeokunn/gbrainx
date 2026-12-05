@@ -11,13 +11,14 @@ export function meta() {
 
 export default function Demo() {
   const [params] = useSearchParams();
-  const view = useDemo(params.get("lang") === "en" ? "en" : "ja");
+  const mode = params.get("mode") === "live" ? "live" : "mock";
+  const view = useDemo(params.get("lang") === "en" ? "en" : "ja", mode, params.get("session") || "demo");
   const { lang } = view.state;
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
   return (
-    <div
+    <div data-mode={mode}
       style={{
         minHeight: "100vh",
         background: "#0B0B0C",
