@@ -122,7 +122,7 @@ test("compile rejects a secret in a page identifier", async ({}, testInfo) => {
 		expect(restore.status).toBe(200);
 	}
 	const events = await readEvents(jobUrl, 2);
-	expect(events).toEqual([{ phase: 1, atMs: 0 }, { error: "gate_failed" }]);
+	expect(events).toEqual([{ phase: 1, atMs: 0 }, { error: "gate_failed", gate: "input" }]);
 	expect(JSON.stringify(events).includes(secret)).toBe(false);
 });
 
