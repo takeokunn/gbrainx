@@ -5,7 +5,7 @@ description: 終盤の進め方。目安の時刻、90 秒の台本、開発を�
 
 # demo-and-submit
 
-時刻は `factory/profile.json` の `times` と `bash factory/clock.sh` で知る。どれも目安で、過ぎても開発は止めない。凍結もない。締め切りまで ship してよいのは、`main` がいつでも提出できる状態にあるから（`ship.sh` が typecheck と build を通したものだけを push し、デプロイの後に smoke する。壊れたら `rollback.sh dev`）。
+時刻は `factory/profile.json` の `times` と `bash factory/clock.sh` で知る。どれも目安で、過ぎても開発は止めない。凍結もない。締め切りまで ship してよいのは、`main` がいつでも提出できる状態にあるから（`ship.sh` が CI と同じ typecheck、lint、test、build を通したものだけを push し、デプロイの後に smoke する。壊れたら `rollback.sh dev`）。
 
 ## 目安の時刻
 
@@ -47,7 +47,7 @@ description: 終盤の進め方。目安の時刻、90 秒の台本、開発を�
 | SC01 | repo が public で、`main` が走査を通った 1 commit だけになっている | `bash publish/check-public.sh` が `FAIL` を出さない |
 | SC02 | 秘密の値と denylist の語がない | `bash publish/export.sh` と `bash publish/scan.sh` |
 | SC03 | 単体テストと隠しシナリオが通る | `bash factory/verify.sh app scenarios` |
-| SC04 | 最新の「Deploy Worker」の実行が成功している | `gh run list -w "Deploy Worker" -L 1` |
+| SC04 | 最新の「CI and Deploy」の実行が成功している | `gh run list -w deploy.yml -L 1` |
 | SC05 | アプリの URL が応答し、denylist の語を返さない | `bash publish/smoke.sh <app_url>` |
 | SC06 | README に動画とアプリの URL、2 つの申告の節がある | `publish/README.md` と `publish/scan.sh` |
 | SC07 | `publish/config.json` の `submission` の 3 項目に `unset` がない | `jq .submission publish/config.json` |

@@ -35,7 +35,7 @@ log plan ok "$plan"
 
 feedback=""
 for round in $(seq 1 "$MAX_ROUNDS"); do
-  agent acceptEdits "Implement the spec in app/ (edit nothing outside app/). Write unit tests and make \`npm --prefix app test\` pass (use \`npm --prefix app install\` for dependencies).
+  agent acceptEdits "Implement the spec in app/ (edit nothing outside app/). Write unit tests and make \`pnpm -C app test\` pass (use \`pnpm -C app install\` for dependencies).
 Spec:
 $(cat "$SPEC")
 Plan:

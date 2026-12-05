@@ -20,7 +20,7 @@
 | 隠しシナリオと judge を push の前に待つこと | push の後に並行で回す形に変えた | 実装の次の周を止めない。悪い変更は `jj revert` を ship して戻す |
 | 秘密を commit しない仕組み | 残した。`ship.sh` が diff を gitleaks にかけ、見つかれば push しない。gitleaks がなければ push しない。`.gitignore` は `.env*` を除く。`settings.json` は `.env` の読み取りを拒む。`guard.sh` は編集のたびに、`ship.sh` は push のたびに denylist でも調べる。公開の前に `publish/scan.sh` が残す木と履歴全体を走査する | 一度 push した秘密は履歴を置き換えても読める可能性が残る [推測] |
 | 素の `jj git push` と `git push` | 拒否した（`settings.json` の `deny`、`guard.sh`） | 検査を通らない push の経路を残さない |
-| 公開 URL を壊さない仕組み | 残した。`ship.sh` が push の前に typecheck と build を通す。Actions も同じ 2 つが通らなければデプロイしない [確認済: `.github/workflows/deploy.yml`]。デプロイの後に `ship.sh` が smoke を実行する。壊れたら `bash factory/rollback.sh dev` で直前のバージョンに戻す | URL が壊れている時間がデモと審査の機会の損失になる |
+| 公開 URL を壊さない仕組み | 残した。`ship.sh` が push の前に typecheck、lint、test、build を通す。Actions も同じ 4 つが通らなければデプロイしない [確認済: `.github/workflows/deploy.yml`]。デプロイの後に `ship.sh` が smoke を実行する。壊れたら `bash factory/rollback.sh dev` で直前のバージョンに戻す | URL が壊れている時間がデモと審査の機会の損失になる |
 | 別の public repo への清書と提出用の Worker | 外した。開発に使う repo の履歴を 1 commit に置き換えて public にし、dev の Worker の URL をそのまま提出する | 清書とデプロイ元の切り替えに時間がかかる |
 | 履歴の置き換えと公開（G2） | 残した。人が `publish/push.sh` と Terraform で行う | 外に公開する操作で、取り消せない |
 
@@ -42,7 +42,7 @@
 | `deny` と hooks による強制 | 移植。守る対象をベンチマーカーから隠しシナリオに替え、push の経路も絞った | 守るものが「答え」である点は同じ |
 | 人を待つ地点 | 2 つ。isucon-catalog と同じ数だが、地点はアイデアと公開 | 今回は要件と提出物を人が決める必要がある |
 | 承認の形 | 返事がなければ既定値を採る受信箱（decision inbox） | 審査員 Sean Grove の Linzumi が使う形で、工場の特徴として見せられる [確認済: `03-theme-tech.md`] |
-| 許可リストの広さ | isucon-catalog の `templates/settings.json` より絞った | 工場は `npm`、検証、`ship.sh` が使えればよい |
+| 許可リストの広さ | isucon-catalog の `templates/settings.json` より絞った | 工場は `pnpm`、検証、`ship.sh` が使えればよい |
 | skills、スクリプト群、knowledge のカタログ、plugin 配布、Codex 用の読み替え | 移植しない | ISUCON 向けの知識で、今回は題材が当日決まり、配る先もない |
 
 isucon-catalog 自身が、権限の拒否は Bash などで迂回できるので確実な境界ではない、と `README.md` に書いている [確認済]。

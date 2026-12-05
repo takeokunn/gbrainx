@@ -55,9 +55,11 @@ if [ "$hits" != 0 ]; then
 fi
 
 if [ -n "$(jj diff --no-pager --name-only --from main@origin --to @- 'app')" ]; then
-  [ -d app/node_modules ] || (cd app && npm ci --no-audit --no-fund >/dev/null)
-  (cd app && npm run typecheck >/dev/null && CLOUDFLARE_ENV=dev npm run build >/dev/null) ||
-    fail "typecheck or build failed; nothing was pushed. Run them in app/ to see the error."
+  # The ci job of .github/workflows/deploy.yml runs the same four; a commit that fails one is never deployed.
+  [ -d app/node_modules ] || (cd app && pnpm install --frozen-lockfile >/dev/null)
+  (cd app && pnpm run typecheck >/dev/null && pnpm run lint >/dev/null && pnpm run test >/dev/null &&
+    CLOUDFLARE_ENV=dev pnpm run build >/dev/null) ||
+    fail "typecheck, lint, test or build failed; nothing was pushed. Run them in app/ to see the error."
   app_changed=1
 else
   app_changed=0
@@ -82,11 +84,11 @@ for _ in $(seq 1 30); do
   [ -n "$run_id" ] && break
   sleep 2
 done
-[ -n "$run_id" ] || fail "no Deploy Worker run appeared for $sha; check the Actions tab"
+[ -n "$run_id" ] || fail "no "CI and Deploy" run appeared for $sha; check the Actions tab"
 gh run watch -R "$repo" "$run_id" --exit-status >/dev/null 2>&1 ||
-  fail "Deploy Worker run $run_id failed; the previous version is still live. See: gh run view -R $repo $run_id --log-failed"
+  fail "CI and Deploy run $run_id failed; the previous version is still live. See: gh run view -R $repo $run_id --log-failed"
 conclusion="$(gh run view -R "$repo" "$run_id" --json conclusion -q .conclusion)"
-[ "$conclusion" = success ] || fail "Deploy Worker run $run_id ended with '$conclusion' (skipped means the CLOUDFLARE_ENV variable is unset)"
+[ "$conclusion" = success ] || fail "CI and Deploy run $run_id ended with '$conclusion' (skipped means the CLOUDFLARE_ENV variable is unset)"
 url="$(jq -r '.deploy.dev_url' factory/profile.json)"
 if [ "$url" = unset ]; then
   echo "ship: deployed; set deploy.dev_url in factory/profile.json to enable the smoke test"

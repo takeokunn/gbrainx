@@ -7,9 +7,9 @@
 | スクリプト | 役割 | 実行する人 |
 | --- | --- | --- |
 | `factory/run.sh` | 工場を 1 周回す。plan、build、verify（隠しシナリオ）を `claude -p` で回し、最後に `ship.sh` で push する。承認の入力はなく、review の段階もない | 人、agent |
-| `factory/ship.sh [-m <msg> <paths>]` | 唯一の push の経路。fetch して origin/main に rebase（衝突で止まる）、diff を gitleaks で走査（入っていなければ止まる）、追加した行を `publish/denylist` で走査、履歴を置き換えたあとの古い workspace からは止まる、`app/` が変わっていれば typecheck と build、main に直接 push し、Actions の「Deploy Worker」を待って `deploy.dev_url` を smoke する。生の `jj git push` と `git push` は settings が拒否し、`guard.sh` も止める | 人、agent |
+| `factory/ship.sh [-m <msg> <paths>]` | 唯一の push の経路。fetch して origin/main に rebase（衝突で止まる）、diff を gitleaks で走査（入っていなければ止まる）、追加した行を `publish/denylist` で走査、履歴を置き換えたあとの古い workspace からは止まる、`app/` が変わっていれば CI と同じ typecheck、lint、test、build、main に直接 push し、Actions の「CI and Deploy」を待って `deploy.dev_url` を smoke する。生の `jj git push` と `git push` は settings が拒否し、`guard.sh` も止める | 人、agent |
 | `factory/rollback.sh dev` | wrangler で前のバージョンに戻して smoke する | 人、agent |
-| `factory/verify.sh <app> <scenarios>` | `app/` で `npm test` を実行し、続けて隠しシナリオをすべて実行して `scenarios: X/Y passed` を出す | 誰でも |
+| `factory/verify.sh <app> <scenarios>` | `app/` で `pnpm test` を実行し、続けて隠しシナリオをすべて実行して `scenarios: X/Y passed` を出す | 誰でも |
 | `factory/adopt.sh <app> <label>` | `verify.sh` の合格数を `state.json` の最良と比べ、`adopt`、`keep`、`revert`、`error` を JSON で返す | agent |
 | `factory/doctor.sh` | セッションの最初に、道具（gitleaks を含む）、設定、仕様、シナリオの数、デプロイと公開の準備を確かめる | agent |
 | `factory/clock.sh` | `profile.json` の `times`（目安）から、次の時刻と、提出の作業を始める `submit_start` までの分数を出す | agent |
@@ -41,7 +41,7 @@ bash factory/doctor.sh
 ## 実行
 
 ```sh
-# 必要なもの: claude（Claude Code）、jq、node と npm、jj、gitleaks
+# 必要なもの: claude（Claude Code）、jq、node と pnpm、jj、gitleaks
 bash factory/run.sh   # 既定は MAX_ROUNDS=3（検証の周の上限）、BUDGET_USD=2（1 段階の費用の上限）
 tail -f factory/log.jsonl | jq -r '"\(.ts) \(.stage) \(.status)"'   # デモ動画で流すログ
 ```

@@ -43,5 +43,5 @@
 
 - 中間の発表や確認の時刻は Luma に書かれていない [未確認]。
 - 20:00 は、約 15 分の提出の作業 [推測] に、1 段のやり直しと会場の回線の遅さを見込んだ時刻。lead は 19:30 から周ごとに残り分数を報告し、過ぎても始まっていなければ毎周知らせる。
-- いつでも提出できる状態は、`ship.sh`（typecheck と build を通したものだけを push し、デプロイの後に smoke する）、Actions の同じ検査、`rollback.sh dev` で保つ。
+- いつでも提出できる状態は、`ship.sh`（CI と同じ typecheck、lint、test、build を通したものだけを push し、デプロイの後に smoke する）、Actions の同じ検査、`rollback.sh dev` で保つ。
 - 目安の時刻は `.claude/skills/demo-and-submit/SKILL.md`、提出の作業の段 P0〜P5 は `.claude/skills/publish-submission/SKILL.md` にある。

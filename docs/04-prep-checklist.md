@@ -6,7 +6,7 @@
 - [ ] Codex を起動し、ログイン状態を確認する
 - [ ] API を直接使うなら `ant auth login` を済ませるか、`ANTHROPIC_API_KEY` の残高を確認する
 - [ ] `gh auth status` が通る
-- [ ] Cloudflare のダッシュボードで workers.dev のサブドメインを登録し、`npx wrangler login` と `npx wrangler whoami` を済ませる（wrangler は未インストール。手順は `.claude/skills/cloudflare-deploy/SKILL.md`）
+- [ ] Cloudflare のダッシュボードで workers.dev のサブドメインを登録し、`pnpm -C app exec wrangler login` と `pnpm -C app exec wrangler whoami` を済ませる（先に `pnpm -C app install`。手順は `.claude/skills/cloudflare-deploy/SKILL.md`）
 - [ ] `publish/denylist.example` を `publish/denylist.local` に写し、チームの氏名や勤務先の名前を足す
 - [ ] YouTube（限定公開）か Loom にログインし、短い動画を 1 本アップロードできるか試す
 - [ ] 画面録画（Cmd+Shift+5）でマイク音声が入るか試す

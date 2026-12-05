@@ -33,7 +33,7 @@
 
 ## 1 周の回し方
 
-- 変更は `bash factory/ship.sh -m "<msg>" <paths>` で `main` に直接 push する。PR は使わない。`ship.sh` は fetch と rebase、gitleaks、`app/` が変わったときの typecheck と build を通したものだけを push し、GitHub Actions が dev の Worker にデプロイするのを待って URL を確かめる。
+- 変更は `bash factory/ship.sh -m "<msg>" <paths>` で `main` に直接 push する。PR は使わない。`ship.sh` は fetch と rebase、gitleaks、`app/` が変わったときの typecheck、lint、test、build（CI と同じ）を通したものだけを push し、GitHub Actions が dev の Worker にデプロイするのを待って URL を確かめる。
 - `jj git push` と `git push` を直接使わない（`guard.sh` が止める）。
 - 隠しシナリオは push の後に並行で回す（`bash factory/adopt.sh <app-dir> <label>`）。合格数が減ったら、直す変更か `jj revert` を次の ship で出す。
 - dev の URL が壊れたら、まず `bash factory/rollback.sh dev` で直前のバージョンに戻し、それから直す。

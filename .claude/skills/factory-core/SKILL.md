@@ -39,19 +39,18 @@ description: すべての /コマンドと agent が最初に読む共通規則�
 push の前に `factory/ship.sh` が次のものを止める。速度のためでも外さない。
 
 1. 秘密の値、API トークン、`.env` の値が diff に入る（gitleaks）。個人情報は gitleaks では見つからないので、書かない。
-2. `app/` が変わったのに `npm run typecheck` か `CLOUDFLARE_ENV=dev npm run build` が通らない。Actions も同じ 2 つを通らなければデプロイしない [確認済: `.github/workflows/deploy.yml`]。
+2. `app/` が変わったのに `pnpm run typecheck`、`pnpm run lint`、`pnpm run test`、`CLOUDFLARE_ENV=dev pnpm run build` のどれかが通らない。Actions も同じ 4 つを通らなければデプロイしない [確認済: `.github/workflows/deploy.yml`]。
 
 次のものは push の後に確かめ、次の ship で直す。
 
-3. `npm --prefix app test` が通らない。
-4. 隠しシナリオの合格数が `factory/state.json` の `best_pass` より減る。
-5. `spec/SPEC.md` の振る舞いのうち、以前は動いていたものが動かなくなる。
-6. dev の URL が応答しない（`ship.sh` の smoke）。先に `bash factory/rollback.sh dev` で戻す。
+3. 隠しシナリオの合格数が `factory/state.json` の `best_pass` より減る。
+4. `spec/SPEC.md` の振る舞いのうち、以前は動いていたものが動かなくなる。
+5. dev の URL が応答しない（`ship.sh` の smoke）。先に `bash factory/rollback.sh dev` で戻す。
 
 次のものはどの時点でも採用しない。
 
-7. `scenarios/` の中身を推測して埋め込んだ分岐（シナリオの入力だけに合わせた特別扱い）。
-8. 動画と README に書く数字の出所がたどれない。
+6. `scenarios/` の中身を推測して埋め込んだ分岐（シナリオの入力だけに合わせた特別扱い）。
+7. 動画と README に書く数字の出所がたどれない。
 
 ## 証拠
 

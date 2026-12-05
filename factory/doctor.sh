@@ -11,7 +11,7 @@ ng() {
 warn() { echo "warn $*"; }
 
 # gitleaks is required because factory/ship.sh refuses to push without a secret scan.
-for c in claude jq node npm jj gitleaks; do
+for c in claude jq node pnpm jj gitleaks; do
   if command -v "$c" >/dev/null 2>&1; then ok "$c found"; else ng "$c not found"; fi
 done
 

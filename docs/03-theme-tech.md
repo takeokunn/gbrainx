@@ -49,11 +49,11 @@ claude -p "<指示>" \
 
 ### デプロイ
 
-デプロイ先は Cloudflare Workers にした。wrangler はこの Mac に入っていない [確認済: `which`] ので `npx wrangler` を使い、ログインは家で済ませる。製品の選定理由、無料枠の上限、preview、当日の落とし穴は `.claude/skills/cloudflare-deploy/SKILL.md` に、デプロイの手順は `app/DEPLOY.md` にある。
+デプロイ先は Cloudflare Workers にした。wrangler はこの Mac に入っていない [確認済: `which`] ので `pnpm -C app exec wrangler` を使い、ログインは家で済ませる。製品の選定理由、無料枠の上限、preview、当日の落とし穴は `.claude/skills/cloudflare-deploy/SKILL.md` に、デプロイの手順は `app/DEPLOY.md` にある。
 
 ## ハマりどころ
 
-- 会場 Wi-Fi が遅いと `npm install` も遅くなる [確認済: c0mpiled-10 の提出遅延]。雛形の依存は少なくする
+- 会場 Wi-Fi が遅いと `pnpm install` も遅くなる [確認済: c0mpiled-10 の提出遅延]。雛形の依存は少なくする
 - エージェントの実行は分単位でかかる。デモ動画では早回しし、画面に倍率を出す
 - 審査に AI を使う審査員がいて、複数フォルダのリポジトリを読み落とした例がある [確認済: `06-recent-trends.md`]。README から工場の入口を 1 つに示す
 

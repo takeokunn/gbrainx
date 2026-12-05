@@ -49,7 +49,7 @@ Everything else is automatic: `factory/ship.sh` scans the diff with gitleaks and
 ## Run it
 
 ```sh
-npm --prefix app ci
+pnpm -C app install --frozen-lockfile
 bash factory/verify.sh app scenarios   # unit tests, then the hidden scenarios
 ```
 

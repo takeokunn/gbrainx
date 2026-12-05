@@ -21,7 +21,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 ## 手順
 
 1. workspace の中で、編集してよいパスだけを変える。
-2. `npm --prefix <workspace>/app test` を実行し、通るまで直す。3 回直しても通らなければ止める。
+2. `pnpm -C <workspace>/app test` を実行し、通るまで直す。3 回直しても通らなければ止める。
 3. `bash factory/adopt.sh <workspace>/app <id>` を 1 回だけ実行し、出力の JSON をそのまま `adopt` に入れる。
 4. 自分の workspace で `jj commit -m "<id>: <要約>" <変更したパス>` を実行し、変更したパスだけをコミットする。コミットまでが仕事で、push はしない。
 

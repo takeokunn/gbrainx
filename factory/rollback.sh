@@ -14,6 +14,6 @@ worker="$(jq -r '.name' "$root/app/wrangler.json")-$env"
 args=()
 if [ -n "${2:-}" ]; then args+=("$2"); fi
 # --message skips wrangler's interactive confirmation.
-(cd "$root/app" && npx wrangler rollback ${args[@]+"${args[@]}"} --name "$worker" --message "rollback via factory/rollback.sh")
+(cd "$root/app" && pnpm exec wrangler rollback ${args[@]+"${args[@]}"} --name "$worker" --message "rollback via factory/rollback.sh")
 bash "$root/factory/event.sh" rollback ok "$worker" >/dev/null 2>&1 || true
 if [ "$url" != unset ]; then bash "$root/publish/smoke.sh" "$url"; fi

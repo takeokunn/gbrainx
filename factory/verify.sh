@@ -5,7 +5,7 @@ set -uo pipefail
 APP="$1"; SCENARIOS="$2"
 fail=0
 
-(cd "$APP" && npm test --silent) || { echo "unit tests failed"; fail=1; }
+(cd "$APP" && pnpm test) || { echo "unit tests failed"; fail=1; }
 
 total=0; passed=0
 for s in "$SCENARIOS"/*.sh; do
