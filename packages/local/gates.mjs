@@ -1,4 +1,4 @@
-import { runClaude } from './claude.mjs';
+import { selectLlm } from './claude.mjs';
 import { scrubDetailed } from './dist/core.mjs';
 
 const fields = ['symptom', 'cause', 'fix', 'avoid', 'verify'];
@@ -16,7 +16,7 @@ const classifySchema = { type: 'object', additionalProperties: false, required: 
 } };
 const obj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const failed = (code) => ({ ok: false, code });
-const call = (options, prompt, schema) => (options.runClaude ?? runClaude)({ prompt, schema, ...(options.claude ?? {}) });
+const call = (options, prompt, schema) => (options.runClaude ?? selectLlm())({ prompt, schema, ...(options.claude ?? {}) });
 const resultValue = (result) => obj(result) && result.ok === true && obj(result.value) ? result.value : null;
 const clean = (text, terms = []) => { const result = scrubDetailed(text, { terms, shared: [] }); return result.remaining === 0 && result.changes.length === 0; };
 

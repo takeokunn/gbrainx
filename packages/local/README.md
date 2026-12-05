@@ -37,7 +37,7 @@ claude mcp add gbrainx -- npx -y @takeokunn/gbrainx-mcp
 
 - The app listens on `127.0.0.1:4747` only.
 - Purchases move a balance inside the local store; no real payment is made. A purchase is refused when the match score is below 0.5, or when it exceeds the per-purchase cap, the session cap or the balance.
-- The `/api/claude/*` gate endpoints run `claude -p`: they need a logged-in Claude Code and send page text to the model. `GBRAINX_CLAUDE_EXECUTABLE` selects another executable.
+- The `/api/claude/*` gate endpoints send page text to the model. By default they run `claude -p` and require a logged-in Claude Code; `GBRAINX_CLAUDE_EXECUTABLE` selects its executable. Set `GBRAINX_LLM=codex` to use a logged-in Codex CLI instead. `GBRAINX_CODEX_EXECUTABLE` selects its executable and `GBRAINX_CODEX_MODEL` optionally selects its model. GbrainX does not read the Codex token.
 - The `/app` screen keeps its data in browser storage. It does not call those endpoints or share data with the local store.
 
 ## Links

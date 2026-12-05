@@ -11,6 +11,7 @@ import { buildImportFiles, findImportConflicts, createInitialStore, parse, parse
 import { LegacyStoreError } from './startup-error.mjs';
 import { attackScrub, classifyWithClaude, distillWithClaude } from './gates.mjs';
 import { evaluateKnowledge } from './evaluation.mjs';
+import { selectLlm } from './claude.mjs';
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const DEV_ORIGIN = 'https://c0mpiled15-dev.bararararatty.workers.dev';
@@ -107,6 +108,8 @@ async function readBrain(dir) {
   return parse(files);
 }
 export async function start({ brainDir, storeDir = process.env.GBRAINX_STORE_DIR ?? join(homedir(), '.gbrainx'), port = 4747, webRoot = WEB_ROOT, serverRoot = SERVER_ROOT, claudeRun } = {}) {
+  const selectedLlm = selectLlm();
+  claudeRun ??= selectedLlm;
   await mkdir(storeDir, { recursive: true, mode: 0o700 });
   const path = join(storeDir, 'store.json');
   let store;
