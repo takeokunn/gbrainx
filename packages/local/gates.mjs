@@ -31,12 +31,13 @@ export async function attackScrub(markdown, options = {}) {
   let output = markdown;
   const changes = [];
   let number = 0;
+  const isRedaction = (segment) => /^\[REDACTED_[A-Z_]+(?:_\d+)?\]$/.test(segment);
   for (const term of terms) {
     const segments = output.split(/(\[REDACTED_[A-Z_]+(?:_\d+)?\])/g);
-    if (!segments.some((segment) => !/^\[REDACTED_[A-Z_]+(?:_\d+)?\]$/.test(segment) && segment.includes(term))) continue;
+    if (!segments.some((segment) => !isRedaction(segment) && segment.includes(term))) continue;
     const after = `[REDACTED_CLAUDE_${++number}]`;
     output = segments.map((segment) => {
-      if (/^\[REDACTED_[A-Z_]+(?:_\d+)?\]$/.test(segment)) return segment;
+      if (isRedaction(segment)) return segment;
       const parts = segment.split(term);
       for (let i = 1; i < parts.length; i++) changes.push({ before: term, after });
       return parts.join(after);

@@ -121,7 +121,7 @@ export async function runClaude({ prompt, schema, model, systemPrompt, executabl
       if (failure) { resolve(failed(failure, code !== null && code >= 0 ? code : null, message, lines)); return; }
       if (code !== 0) { resolve(failed('process_failed', code, message, lines)); return; }
       if (!result) { resolve(failed('invalid_json', code, message, lines)); return; }
-      if (!result || typeof result !== 'object' || result.is_error === true || !Object.hasOwn(result, 'structured_output') || !matchesSchema(result.structured_output, schema)) {
+      if (typeof result !== 'object' || result.is_error === true || !Object.hasOwn(result, 'structured_output') || !matchesSchema(result.structured_output, schema)) {
         resolve(failed('invalid_output', code, message, lines)); return;
       }
       resolve({ ok: true, value: result.structured_output });
