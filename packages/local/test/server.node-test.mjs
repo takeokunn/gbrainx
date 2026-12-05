@@ -64,19 +64,27 @@ test('search, purchase, load, SSE, and restart preserve state', async () => {
     assert.deepEqual(await (await fetch(f.base + '/api/health')).json(), { ok: true, version: 1 });
     const sse = await fetch(f.base + '/api/events'); const reader = sse.body.getReader(); await reader.read();
     const found = await (await post(f.base, '/api/search', { query: 'webhook signature', sessionId: 'session' })).json();
-    assert.equal(found.results[0].pack.id, 'stripe-webhook-signature-errors');
+    assert.equal(found.results[0].id, 'stripe-webhook-signature-errors');
     assert.match(new TextDecoder().decode((await reader.read()).value), /event: store/);
-    assert.equal((await post(f.base, '/api/load', { packId: found.results[0].pack.id, sessionId: 'session' })).status, 402);
-    const requests = await Promise.all(Array.from({ length: 3 }, () => post(f.base, '/api/buy', { packId: found.results[0].pack.id, sessionId: 'session' })));
-    assert.deepEqual(requests.map((r) => r.status).sort(), [200, 402, 402]);
+    assert.equal((await post(f.base, '/api/load', { packId: found.results[0].id, sessionId: 'session' })).status, 402);
+    const requests = await Promise.all(Array.from({ length: 3 }, () => post(f.base, '/api/buy', { packId: found.results[0].id, sessionId: 'session', score: found.results[0].score })));
+    assert.deepEqual(requests.map((r) => r.status).sort(), [200, 200, 200]);
     const beforeLoad = await (await fetch(f.base + '/api/store')).json();
     beforeLoad.ledger[0].result = 'solved';
     const update = await fetch(f.base + '/api/store', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(beforeLoad) });
     assert.equal(update.status, 200);
-    const load = await post(f.base, '/api/load', { packId: found.results[0].pack.id, sessionId: 'session' });
-    assert.match((await load.json()).markdown, /webhook/i);
+    const load = await post(f.base, '/api/load', { packId: found.results[0].id, sessionId: 'session' });
+    const summary = await load.json();
+    assert.match(summary.markdown, /webhook/i);
+    assert.ok(summary.pages.length > 0);
+    const other = await (await post(f.base, '/api/search', { query: 'webhook signature', sessionId: 'other' })).json();
+    assert.equal(other.results[0].owned, true);
+    assert.equal('markdown' in other.results[0], false);
+    const page = await post(f.base, '/api/load', { packId: found.results[0].id, sessionId: 'other', page: summary.pages[0] });
+    assert.equal(page.status, 200);
+    assert.equal(typeof (await page.json()).markdown, 'string');
     const stored = await (await fetch(f.base + '/api/store')).json();
-    assert.equal(stored.wallet.buyerUsd, 9.5); assert.equal(stored.ledger.length, 1); assert.equal(stored.ledger[0].result, 'running');
+    assert.equal(stored.wallet.buyerUsd, 9.5); assert.equal(stored.ledger.length, 1); assert.equal(stored.ledger[0].result, 'solved');
     await reader.cancel(); f.server.closeAllConnections(); await new Promise((done) => f.server.close(done));
     const restarted = await start({ storeDir: f.dir, port: 0 });
     const restored = await (await fetch(`http://127.0.0.1:${restarted.address().port}/api/store`)).json();
@@ -113,6 +121,45 @@ test('persists purchased pages and validates pack pages', async () => {
     assert.deepEqual(JSON.parse(await readFile(join(f.dir, 'store.json'), 'utf8')), store);
     store.packs[0].pages[0].markdown = 42;
     assert.equal((await put(store)).status, 400);
+  } finally { await f.close(); }
+});
+
+test('imports purchased pages, refuses conflicts without writes, and permits force', async () => {
+  const f = await fixture();
+  try {
+    const store = await (await fetch(f.base + '/api/store')).json();
+    const pack = store.packs[0];
+    pack.pages = [{ id: 'first', markdown: '# First\n[[second]]' }, { id: 'second', markdown: '# Second' }, { id: '日本語', markdown: '日本語の本文' }];
+    await fetch(f.base + '/api/store', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(store) });
+    const to = join(f.dir, 'brain');
+    assert.equal((await post(f.base, '/api/import', { packId: pack.id, to })).status, 402);
+    assert.equal((await post(f.base, '/api/buy', { packId: pack.id, sessionId: 'import-test', score: 1 })).status, 200);
+    const japanese = await post(f.base, '/api/load', { packId: pack.id, sessionId: 'import-test', page: '日本語' });
+    assert.equal(japanese.status, 200);
+    assert.equal((await japanese.json()).markdown, '日本語の本文');
+    const imported = await post(f.base, '/api/import', { packId: pack.id, to });
+    assert.equal(imported.status, 200);
+    assert.match((await imported.json()).nextCommand, /gbrain import .* --no-embed/);
+    const first = join(to, 'packs', pack.id, 'first.md');
+    assert.match(await readFile(first, 'utf8'), /source: gbrainx[\s\S]*\[\[second\]\]/);
+    const index = join(to, 'packs', pack.id, 'index.md');
+    assert.match(await readFile(index, 'utf8'), /\[\[first\]\]/);
+    await writeFile(first, 'unchanged');
+    const conflict = await post(f.base, '/api/import', { packId: pack.id, to });
+    assert.equal(conflict.status, 409);
+    assert.ok((await conflict.json()).conflicts.includes(first));
+    assert.equal(await readFile(first, 'utf8'), 'unchanged');
+    assert.equal((await post(f.base, '/api/import', { packId: pack.id, to, force: true })).status, 200);
+    assert.match(await readFile(first, 'utf8'), /\[\[second\]\]/);
+    await writeFile(index, 'preserve index');
+    const second = join(to, 'packs', pack.id, 'second.md');
+    const target = join(f.dir, 'symlink-target');
+    await writeFile(target, 'preserve target');
+    await rm(second);
+    await symlink(target, second);
+    assert.equal((await post(f.base, '/api/import', { packId: pack.id, to, force: true })).status, 409);
+    assert.equal(await readFile(index, 'utf8'), 'preserve index');
+    assert.equal(await readFile(target, 'utf8'), 'preserve target');
   } finally { await f.close(); }
 });
 

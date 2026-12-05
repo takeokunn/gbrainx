@@ -4,8 +4,11 @@ import { createServer } from 'node:http';
 import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { once } from 'node:events';
+import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-const pack = { id: 'pack', title: 'Pack', priceUsd: 0.5, eval: { without: '0/3', with: '3/3', recorded: true } };
+const pack = { id: 'pack', title: 'Pack', description: 'A pack', priceUsd: 0.5 };
 
 test('help describes the stdio server and exits', () => {
   const cli = spawnSync(process.execPath, ['bin.js', '--help'], { cwd: new URL('..', import.meta.url), encoding: 'utf8', timeout: 5000 });
@@ -16,6 +19,8 @@ test('help describes the stdio server and exits', () => {
 });
 
 test('stdio tools enforce matching and budget and use one session', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'gbrainx-mcp-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
   let score = 0.4, bought = false, deny = false;
   let pauseBuy = false, releaseBuy, buyStarted;
   const calls = [];
@@ -25,19 +30,20 @@ test('stdio tools enforce matching and budget and use one session', async (t) =>
     const data = JSON.parse(body);
     calls.push({ path: req.url, ...data });
     res.setHeader('content-type', 'application/json');
-    if (req.url === '/api/search') return res.end(JSON.stringify({ results: [{ pack, score }] }));
+    if (req.url === '/api/search') return res.end(JSON.stringify({ results: [{ ...pack, score, owned: bought }] }));
     if (req.url === '/api/buy') {
+      if (typeof data.score !== 'number' || data.score < 0.5) { res.statusCode = 402; return res.end(JSON.stringify({ reason: 'Search match must be at least 0.5' })); }
       if (deny) { res.statusCode = 402; return res.end(JSON.stringify({ reason: 'Session cap exceeded' })); }
       if (pauseBuy) { buyStarted(); await new Promise((resolve) => { releaseBuy = resolve; }); }
       bought = true; return res.end(JSON.stringify({ ok: true, tx: { id: 'tx' } }));
     }
     if (!bought) { res.statusCode = 402; return res.end(JSON.stringify({ error: 'not purchased' })); }
-    return res.end(JSON.stringify({ markdown: 'reference' }));
+    return res.end(JSON.stringify({ packId: 'pack', version: '1.0', purchasedAt: '2026-01-01', pages: data.page ? [] : ['page', '日本語 page'], markdown: data.page ? 'page reference' : 'reference' }));
   });
   api.listen(0, '127.0.0.1');
   await once(api, 'listening');
   t.after(() => api.close());
-  const child = spawn(process.execPath, ['bin.js'], { cwd: new URL('..', import.meta.url), env: { ...process.env, GBRAINX_API_URL: `http://127.0.0.1:${api.address().port}` } });
+  const child = spawn(process.execPath, ['bin.js'], { cwd: new URL('..', import.meta.url), env: { ...process.env, HOME: home, GBRAINX_API_URL: `http://127.0.0.1:${api.address().port}` } });
   t.after(() => child.kill());
   const responses = new Map();
   createInterface({ input: child.stdout }).on('line', (line) => { const data = JSON.parse(line); responses.get(data.id)?.(data); });
@@ -58,7 +64,7 @@ test('stdio tools enforce matching and budget and use one session', async (t) =>
   assert.equal((await tool('load', { packId: 'pack' })).isError, true);
   assert.equal(body(await tool('search', { query: 'failure' }))[0].score, 0.4);
   assert.equal(body(await tool('buy', { packId: 'pack' })).needsApproval, true);
-  assert.equal(calls.filter((call) => call.path === '/api/buy').length, 0);
+  assert.equal(calls.filter((call) => call.path === '/api/buy').length, 2);
   score = 0.5;
   await tool('search', { query: 'failure' });
   deny = true;
@@ -77,7 +83,28 @@ test('stdio tools enforce matching and budget and use one session', async (t) =>
   releaseBuy();
   assert.deepEqual(body(await buying), { bought: true });
   assert.equal(body(await searching)[0].score, 0.4);
+  assert.equal(body(await tool('search', { query: 'owned' }))[0].owned, true);
   assert.equal(body(await tool('buy', { packId: 'pack' })).needsApproval, true);
-  assert.match((await tool('load', { packId: 'pack' })).content[0].text, /<gbrain-reference>\nreference\n<\/gbrain-reference>/);
+  assert.match((await tool('load', { packId: 'pack' })).content[0].text, /<gbrain-reference>\nreference\n詳しくは.*page\n<\/gbrain-reference>/);
+  assert.match((await tool('load', { packId: 'pack', page: 'page' })).content[0].text, /<gbrain-reference>\npage reference\n<\/gbrain-reference>/);
+  assert.match((await tool('load', { packId: 'pack', page: '日本語 page' })).content[0].text, /<gbrain-reference>\npage reference\n<\/gbrain-reference>/);
+  let loadCalls = calls.filter((call) => call.path === '/api/load').length;
+  assert.match((await tool('load', { packId: 'pack' })).content[0].text, /page, 日本語 page/);
+  await tool('load', { packId: 'pack', page: 'page' });
+  await tool('load', { packId: 'pack', page: '日本語 page' });
+  assert.equal(calls.filter((call) => call.path === '/api/load').length, loadCalls);
+  const manifest = JSON.parse(await readFile(join(home, '.gbrainx/cache/pack@1.0/manifest.json'), 'utf8'));
+  assert.equal(Object.keys(manifest.files).length, 3);
+  assert.equal(await readFile(join(home, '.gbrainx/cache/pack@1.0/pages/日本語 page.md'), 'utf8'), 'page reference');
+  await writeFile(join(home, '.gbrainx/cache/pack@1.0/pages/page.md'), 'tampered');
+  assert.match((await tool('load', { packId: 'pack' })).content[0].text, /reference/);
+  assert.equal(calls.filter((call) => call.path === '/api/load').length, ++loadCalls);
+  assert.equal((await tool('load', { packId: '../escape' })).isError, true);
+  assert.equal((await tool('load', { packId: 'pack', page: '../escape' })).isError, true);
+  const outside = join(home, 'outside');
+  await writeFile(outside, 'untouched');
+  await symlink(outside, join(home, '.gbrainx/cache/pack@1.0/pages/linked.md'));
+  assert.equal((await tool('load', { packId: 'pack', page: 'linked' })).isError, true);
+  assert.equal(await readFile(outside, 'utf8'), 'untouched');
   assert.equal(new Set(calls.map((call) => call.sessionId)).size, 1);
 });

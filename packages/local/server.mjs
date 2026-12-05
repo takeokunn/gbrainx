@@ -1,13 +1,13 @@
 import { createServer } from 'node:http';
 import { constants, existsSync } from 'node:fs';
-import { mkdir, open, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Readable } from 'node:stream';
 import { createRequestHandler } from 'react-router';
-import { createInitialStore, parse, purchase, search } from './dist/core.mjs';
+import { buildImportFiles, findImportConflicts, createInitialStore, parse, parseStore, serializeStore, buy, load, recordSearch, search } from './dist/core.mjs';
 import { LegacyStoreError } from './startup-error.mjs';
 
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -18,15 +18,7 @@ const WEB_ROOT = existsSync(bundledWeb) ? join(bundledWeb, 'client') : fileURLTo
 const SERVER_ROOT = existsSync(bundledWeb) ? join(bundledWeb, 'server', 'assets') : fileURLToPath(new URL('../../build/server/assets/', import.meta.url));
 const plainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const keys = (value, names) => plainObject(value) && Object.keys(value).length === names.length && names.every((name) => Object.hasOwn(value, name));
-const strings = (value) => Array.isArray(value) && value.every((v) => typeof v === 'string');
-const number = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const text = (value) => typeof value === 'string';
-const validPage = (v) => keys(v, ['id', 'title', 'markdown', 'links', 'class', 'keep']) && text(v.id) && text(v.title) && text(v.markdown) && strings(v.links) && ['expertise', 'personal', 'customer', 'secret', 'purchased'].includes(v.class) && typeof v.keep === 'boolean';
-const validPack = (v) => keys(v, ['id', 'title', 'version', 'domain', 'errorSignatures', 'nodes', 'markdown', 'summary', 'pages', 'scrubbed', 'eval', 'priceUsd', 'author', 'createdAt']) && ['id', 'title', 'version', 'domain', 'markdown', 'summary', 'createdAt'].every((key) => text(v[key])) && strings(v.errorSignatures) && strings(v.nodes) && Array.isArray(v.pages) && v.pages.every((page) => keys(page, ['id', 'markdown']) && text(page.id) && text(page.markdown)) && Array.isArray(v.scrubbed) && v.scrubbed.every((x) => keys(x, ['kind', 'count']) && text(x.kind) && Number.isSafeInteger(x.count) && x.count >= 0) && keys(v.eval, ['without', 'with', 'recorded']) && text(v.eval.without) && text(v.eval.with) && v.eval.recorded === true && number(v.priceUsd) && ['you', 'seed'].includes(v.author);
-const validTx = (v) => keys(v, ['id', 'packId', 'sessionId', 'at', 'amountUsd', 'authorUsd', 'feeUsd', 'via', 'result', 'pagesUsed']) && ['id', 'packId', 'sessionId', 'at'].every((key) => text(v[key])) && ['amountUsd', 'authorUsd', 'feeUsd'].every((key) => number(v[key])) && ['web', 'mcp'].includes(v.via) && ['running', 'solved', 'unsolved'].includes(v.result) && strings(v.pagesUsed);
-const validSession = (v) => keys(v, ['id', 'startedAt', 'spentUsd', 'calls']) && text(v.id) && text(v.startedAt) && number(v.spentUsd) && Array.isArray(v.calls) && v.calls.every((c) => (keys(c, ['tool', 'at', 'summary']) || keys(c, ['tool', 'at', 'summary', 'txId'])) && ['search', 'buy', 'load'].includes(c.tool) && text(c.at) && text(c.summary) && (c.tool === 'buy' ? text(c.txId) : c.txId === undefined || text(c.txId)));
-const uniqueIds = (values) => new Set(values.map((v) => v.id)).size === values.length;
-const validStore = (v) => keys(v, ['version', 'rev', 'brain', 'packs', 'wallet', 'ledger', 'sessions']) && v.version === 1 && Number.isSafeInteger(v.rev) && v.rev >= 0 && keys(v.brain, ['pages']) && Array.isArray(v.brain.pages) && v.brain.pages.every(validPage) && uniqueIds(v.brain.pages) && Array.isArray(v.packs) && v.packs.every(validPack) && uniqueIds(v.packs) && keys(v.wallet, ['buyerUsd', 'perPurchaseCapUsd', 'sessionCapUsd']) && ['buyerUsd', 'perPurchaseCapUsd', 'sessionCapUsd'].every((key) => number(v.wallet[key])) && Array.isArray(v.ledger) && v.ledger.every(validTx) && uniqueIds(v.ledger) && Array.isArray(v.sessions) && v.sessions.every(validSession) && uniqueIds(v.sessions);
 const legacyStore = (v) => keys(v, ['version', 'brain', 'packs', 'wallet', 'ledger', 'sessions']) && v.version === 1 && plainObject(v.brain) && Array.isArray(v.brain.pages) && Array.isArray(v.packs) && plainObject(v.wallet) && Array.isArray(v.ledger) && Array.isArray(v.sessions);
 const id = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 function originAllowed(origin) {
@@ -40,6 +32,37 @@ async function readJson(req) {
   try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))); } catch { throw new HttpError(400, 'invalid_json'); }
 }
 class HttpError extends Error { constructor(status, code) { super(code); this.status = status; } }
+export async function importPack(store, packId, to = join(homedir(), 'brain'), force = false) {
+  const pack = store.packs.find((item) => item.id === packId);
+  if (!pack) throw new HttpError(404, 'not_found');
+  const tx = store.ledger.find((item) => item.packId === packId);
+  if (!tx) throw new HttpError(402, 'not_purchased');
+  const files = buildImportFiles(pack, tx.at);
+  const target = resolve(to);
+  const packDir = join(target, 'packs', pack.id);
+  let entries = [];
+  try { entries = await readdir(packDir); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const conflicts = findImportConflicts(files, entries.map((name) => `packs/${pack.id}/${name}`));
+  if (conflicts.length && !force) return { ok: false, conflicts: conflicts.map((name) => join(target, name)) };
+  for (const dir of [target, join(target, 'packs'), packDir]) {
+    try { if ((await lstat(dir)).isSymbolicLink()) throw new Error('Symlink in import path'); }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
+  for (const file of files) {
+    try { if (!(await lstat(join(target, file.path))).isFile()) throw new HttpError(409, 'invalid_import_destination'); }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
+  await mkdir(packDir, { recursive: true });
+  for (const file of files) {
+    const destination = join(target, file.path);
+    const handle = await open(destination, constants.O_WRONLY | constants.O_CREAT | constants.O_NOFOLLOW | (force ? constants.O_TRUNC : constants.O_EXCL), 0o600);
+    try { await handle.writeFile(file.markdown); } finally { await handle.close(); }
+  }
+  return { ok: true, files: files.map((file) => join(target, file.path)), nextCommand: `gbrain import '${target.replaceAll("'", "'\\''")}' --no-embed` };
+}
+export async function importFromStore(packId, to, force, storeDir = process.env.GBRAINX_STORE_DIR ?? join(homedir(), '.gbrainx')) {
+  return importPack(await readStore(join(storeDir, 'store.json')), packId, to, force);
+}
 export function createClaudeBridge(invoke) {
   return async (input) => {
     if (typeof invoke !== 'function') throw new Error('Claude invocation is not configured');
@@ -56,13 +79,11 @@ async function readStore(path) {
     if (bytesRead > MAX_BYTES) throw new Error('Store is too large');
     const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, bytesRead)));
     if (legacyStore(value)) throw new LegacyStoreError(resolve(path));
-    if (!validStore(value)) throw new Error('Invalid store file');
-    return value;
+    return parseStore(JSON.stringify(value));
   } finally { await handle?.close(); }
 }
 async function saveStore(path, store) {
-  if (!validStore(store)) throw new HttpError(400, 'invalid_store');
-  const data = JSON.stringify(store);
+  let data; try { data = serializeStore(store); } catch { throw new HttpError(400, 'invalid_store'); }
   if (Buffer.byteLength(data) > MAX_BYTES) throw new HttpError(413, 'too_large');
   const temp = join(dirname(path), `.store-${randomUUID()}.tmp`);
   try { await writeFile(temp, data, { mode: 0o600, flag: 'wx' }); await rename(temp, path); }
@@ -121,29 +142,31 @@ export async function start({ brainDir, storeDir = process.env.GBRAINX_STORE_DIR
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' }); res.write(': connected\n\n'); clients.add(res); req.on('close', () => clients.delete(res)); return;
       }
       if (req.method === 'PUT' && route === '/api/store') {
-        const data = await readJson(req); if (!validStore(data)) throw new HttpError(400, 'invalid_store');
+        const data = await readJson(req); try { parseStore(JSON.stringify(data)); } catch { throw new HttpError(400, 'invalid_store'); }
         const { result } = await mutate(() => ({ next: data, result: { ok: true } })); return send(200, result);
+      }
+      if (req.method === 'POST' && route === '/api/import') {
+        const data = await readJson(req);
+        if (!plainObject(data) || !id(data.packId) || (data.to !== undefined && (typeof data.to !== 'string' || !data.to)) || (data.force !== undefined && typeof data.force !== 'boolean') || Object.keys(data).some((key) => !['packId', 'to', 'force'].includes(key))) throw new HttpError(400, 'invalid_request');
+        await queue;
+        const result = await importPack(store, data.packId, data.to, data.force);
+        return send(result.ok ? 200 : 409, result);
       }
       if (req.method === 'POST' && ['/api/search', '/api/buy', '/api/load'].includes(route)) {
         const data = await readJson(req);
-        if (!keys(data, route === '/api/search' ? ['query', 'sessionId'] : ['packId', 'sessionId']) || !id(data.sessionId) || (route === '/api/search' ? !text(data.query) || !data.query.trim() || data.query.length > 4096 : !id(data.packId))) throw new HttpError(400, 'invalid_request');
+        if (!plainObject(data) || !id(data.sessionId) || (route === '/api/search' ? !keys(data, ['query', 'sessionId']) || !text(data.query) || !data.query.trim() || data.query.length > 4096 : !id(data.packId) || Object.keys(data).some((key) => !(route === '/api/buy' ? ['packId', 'sessionId', 'score'] : ['packId', 'sessionId', 'page']).includes(key))) || (route === '/api/buy' && (typeof data.score !== 'number' || !Number.isFinite(data.score))) || (route === '/api/load' && data.page !== undefined && !text(data.page))) throw new HttpError(400, 'invalid_request');
         const { result, status } = await mutate((current) => {
           const at = new Date().toISOString();
           if (route === '/api/buy') {
-            if (current.ledger.some((tx) => tx.packId === data.packId && tx.sessionId === data.sessionId)) return { status: 402, result: { ok: false, reason: 'Pack already purchased in this session' } };
-            const result = purchase(current, data.packId, data.sessionId, 'mcp', at, randomUUID()); return result.ok ? { next: result.store, result: { ok: true, tx: result.tx } } : { status: 402, result };
+            const result = buy(current, data.packId, data.sessionId, 'mcp', at, randomUUID(), current.rev, data.score);
+            return result.ok ? { next: result.store, result: { ok: true, tx: result.tx, alreadyPurchased: result.alreadyPurchased } } : { status: result.code === 'pack_not_found' ? 404 : 402, result };
           }
-          const existing = current.sessions.find((s) => s.id === data.sessionId);
-          const bought = existing?.calls.findLast((c) => c.tool === 'buy' && c.summary === data.packId);
-          if (route === '/api/load' && !bought) return { status: 402, result: { error: 'not_purchased' } };
-          const pack = current.packs.find((p) => p.id === data.packId);
-          if (route === '/api/load' && !pack) return { status: 404, result: { error: 'not_found' } };
-          const matches = route === '/api/load' ? current.ledger.filter((tx) => tx.id === bought.txId && tx.packId === data.packId && tx.sessionId === data.sessionId && tx.via === 'mcp') : [];
-          if (route === '/api/load' && matches.length !== 1) return { status: 409, result: { error: 'ambiguous_purchase' } };
-          const summary = route === '/api/search' ? data.query : data.packId;
-          const session = { ...(existing ?? { id: data.sessionId, startedAt: at, spentUsd: 0, calls: [] }), calls: [...(existing?.calls ?? []), { tool: route === '/api/search' ? 'search' : 'load', at, summary }] };
-          const ledger = route === '/api/load' ? current.ledger.map((tx) => tx.id === matches[0].id ? { ...tx, result: 'running' } : tx) : current.ledger;
-          return { next: { ...current, ledger, sessions: [...current.sessions.filter((s) => s.id !== data.sessionId), session] }, result: route === '/api/search' ? { results: search(data.query, current.packs) } : { markdown: pack.markdown } };
+          if (route === '/api/search') return { next: recordSearch(current, data.sessionId, data.query, at), result: { results: search(data.query, current) } };
+          const result = load(current, data.packId, data.page);
+          if (!result.ok) return { status: result.code === 'not_purchased' ? 402 : 404, result: { error: result.code } };
+          const pack = current.packs.find((item) => item.id === data.packId);
+          const tx = current.ledger.find((item) => item.packId === data.packId);
+          return { result: { markdown: result.content, packId: pack.id, version: pack.version, purchasedAt: tx.at, pages: result.pages ?? [] } };
         });
         return send(status, result);
       }
