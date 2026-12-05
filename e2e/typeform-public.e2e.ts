@@ -8,7 +8,7 @@ const mock = process.env.TYPEFORM_TEST_MOCK;
 
 for (const audience of ["buyer", "seller"] as const) {
   for (const lang of ["ja", "en"] as const) {
-    test(`${audience} ${lang} Typeform popup or fallback carries language and attribution`, async ({ page, context, baseURL }) => {
+    test(`${audience} ${lang} Typeform ${audience === "buyer" ? "popup" : "popup or fallback"} carries language and attribution`, async ({ page, context, baseURL }) => {
       if (mock) {
         const hostname = new URL(baseURL!).hostname;
         if (hostname !== "127.0.0.1" && hostname !== "localhost") throw new Error("Typeform mocks require a local base URL");
@@ -42,7 +42,7 @@ for (const audience of ["buyer", "seller"] as const) {
       const fallback = page.getByRole("link", { name: label, exact: true }).first();
       await expect.poll(async () => {
         if (await frame.isVisible() && await page.locator("html").getAttribute("data-typeform-ready") === "true") return "popup";
-        if (await fallback.isVisible()) return "fallback";
+        if (audience === "seller" && await fallback.isVisible()) return "fallback";
         return "waiting";
       }, { timeout: 15000 }).not.toBe("waiting");
 
@@ -53,6 +53,7 @@ for (const audience of ["buyer", "seller"] as const) {
       const url = new URL(raw!);
       expect(url.origin).toBe("https://form.typeform.com");
       expect(url.pathname).toMatch(/^\/to\/[^/]+$/);
+      if (audience === "buyer") expect(url.pathname).toBe("/to/YXYD9Z1a");
       const hidden = new URLSearchParams(url.hash.slice(1));
       expect(hidden.get("lang")).toBe(lang);
       expect(hidden.get("source")).toBe(`lp-${audience}`);
