@@ -1,17 +1,18 @@
 import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
 
-// Usage: node e2e/typeform-browser-check.mjs <base-url> [--buyer-id <id>] [--seller-id <id>]
-// The app under test must be built with both NEXT_PUBLIC_TYPEFORM_* variables set. Without --*-id the
+// Usage: node e2e/typeform-browser-check.mjs <base-url> [--buyer-id <id>] [--seller-id <id>] [--buyer-only]
+// The app must have both form IDs configured, or just the buyer ID with --buyer-only. Without --*-id the
 // check takes each form id from the popup and requires the fallback link to carry the same one.
 const args = process.argv.slice(2);
 const option = name => { const i = args.indexOf(name); return i === -1 ? undefined : args[i + 1]; };
 if (!args[0] || args[0].startsWith("--")) {
-  console.error("usage: node e2e/typeform-browser-check.mjs <base-url> [--buyer-id <id>] [--seller-id <id>]");
+  console.error("usage: node e2e/typeform-browser-check.mjs <base-url> [--buyer-id <id>] [--seller-id <id>] [--buyer-only]");
   process.exit(2);
 }
 const base = new URL(args[0]).origin;
 const expectedIds = { buyer: option("--buyer-id"), seller: option("--seller-id") };
+const buyerOnly = args.includes("--buyer-only");
 const seenIds = {};
 
 // The Typeform embed is the dynamic import's chunk: `@typeform_embed-react.js` under the dev server
@@ -47,7 +48,7 @@ try {
   for (const [path, label, audience, source] of [
     ["/", "Join early access", "buyer", "lp-buyer"],
     ["/sell", "Apply as an author", "seller", "lp-seller"],
-  ]) {
+  ].filter(([, , audience]) => !buyerOnly || audience === "buyer")) {
     const context = await contextFor();
     const page = await context.newPage();
     const external = [];
@@ -82,13 +83,14 @@ try {
   {
     const context = await contextFor();
     const page = await context.newPage();
-    await page.goto(`${base}/sell?lang=en&utm_medium=beta`);
-    await page.getByRole("button", { name: "Apply as an author" }).first().click();
-    const link = page.getByRole("link", { name: "Apply as an author" });
+    const [path, label, audience, source] = buyerOnly ? ["/", "Join early access", "buyer", "lp-buyer"] : ["/sell", "Apply as an author", "seller", "lp-seller"];
+    await page.goto(`${base}${path}?lang=en&utm_medium=beta`);
+    await page.getByRole("button", { name: label }).first().click();
+    const link = page.getByRole("link", { name: label });
     await link.waitFor({ timeout: 15000 });
     const url = new URL(await link.getAttribute("href"));
-    assert.equal(url.pathname, `/to/${seenIds.seller}`);
-    assert.equal(new URLSearchParams(url.hash.slice(1)).get("source"), "lp-seller");
+    assert.equal(url.pathname, `/to/${seenIds[audience]}`);
+    assert.equal(new URLSearchParams(url.hash.slice(1)).get("source"), source);
     assert.equal(new URLSearchParams(url.hash.slice(1)).get("utm_medium"), "beta");
     await context.close();
     console.log("iframe never ready: fallback link verified");
@@ -119,7 +121,7 @@ try {
   for (const [path, audience, jaLabel, enLabel, source] of [
     ["/", "buyer", "早期アクセスに登録", "Join early access", "lp-buyer"],
     ["/sell", "seller", "出品者として申し込む", "Apply as an author", "lp-seller"],
-  ]) {
+  ].filter(([, audience]) => !buyerOnly || audience === "buyer")) {
     const context = await contextFor({ failImport: true });
     const page = await context.newPage();
     await page.goto(`${base}${path}?lang=ja&utm_source=alpha&utm_medium=beta&utm_campaign=gamma`);

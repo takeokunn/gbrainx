@@ -31,7 +31,7 @@ for (const audience of ["buyer", "seller"] as const) {
         expect(html).toContain(`name="description" content="${t.sub.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}"`);
       });
 
-      test("shows the translated content and keeps Typeform dormant when unconfigured", async ({ page, baseURL }) => {
+      test("shows the translated content and keeps Typeform dormant on initial load", async ({ page, baseURL }) => {
         const foreign = trackForeignRequests(page, baseURL);
         await page.goto(path);
         await expect(page.locator("html")).toHaveAttribute("lang", lang);
@@ -42,8 +42,17 @@ for (const audience of ["buyer", "seller"] as const) {
         for (const text of [t.pT, t.sT, t.howTitle, t.safeTitle]) await expect(page.getByRole("heading", { name: text, exact: true })).toBeVisible();
         for (const text of [t.s1t, t.s2t, t.s3t, t.k1t, t.k2t, t.k3t]) await expect(page.getByText(text, { exact: true })).toBeVisible();
         await expect(page.getByRole("contentinfo").getByText(t.footer, { exact: true })).toBeVisible();
-        await expect(page.getByRole("button", { name: t.ctaForm, exact: true })).toHaveCount(0);
-        await expect(page.getByText(t.formNote, { exact: true })).toHaveCount(0);
+        const formButtons = page.getByRole("button", { name: t.ctaForm, exact: true });
+        const formNote = page.getByText(t.formNote, { exact: true });
+        const formCount = await formButtons.count();
+        if (audience === "seller" || formCount === 0) {
+          expect(formCount).toBe(0);
+          await expect(formNote).toHaveCount(0);
+        } else {
+          expect(formCount).toBe(3);
+          for (const button of await formButtons.all()) await expect(button).toBeVisible();
+          await expect(formNote).toBeVisible();
+        }
         const demos = page.locator('a[href^="/demo"]');
         await expect(demos).toHaveCount(2);
         for (const href of await demos.evaluateAll(nodes => nodes.map(node => (node as HTMLAnchorElement).href))) {
