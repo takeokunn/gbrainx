@@ -1,5 +1,5 @@
 import { useReducer, type DragEvent } from "react";
-import { createPack, parse, scrub } from "../../packages/core/src/index";
+import { createPack, parse, scrub, type DistilledField } from "../../packages/core/src/index";
 import { factoryReducer, initialFactoryState } from "./factory-state";
 import { palette } from "../demo/palette";
 
@@ -68,7 +68,7 @@ export function useFactory(setMessage: (message: string) => void) {
   function updateField(field: "title" | "domain" | "signature", value: string) {
     dispatch({ type: "field", field, value });
   }
-  return { state, reset, load, loadSelected, drop, runClassify, kept, scrubCount, remaining, makePack, updateField, showScrub: () => dispatch({ type: "scrub" }) };
+  return { state, reset, load, loadSelected, drop, runClassify, kept, scrubCount, remaining, makePack, updateField, dispatch };
 }
 
 type Factory = ReturnType<typeof useFactory>;
@@ -87,38 +87,48 @@ function InputGate({ factory }: { factory: Factory }) {
 
 function ClassifyGate({ factory }: { factory: Factory }) {
   if (factory.state.stage < 2) return null;
-  return <div><h3>2. 分類</h3><p>保持 {factory.kept.length} ページ、リンク {factory.kept.reduce((sum, page) => sum + page.links.length, 0)} 件</p><button type="button" style={button} onClick={factory.showScrub}>秘密を除去する</button></div>;
+  return <div><h3>段落の判定</h3>{factory.state.paragraphs.map((paragraph) => <div key={paragraph.id} data-testid={`paragraph-${paragraph.id}`} style={{ border: `1px solid ${palette.border}`, borderRadius: 10, padding: 10, marginTop: 8 }}><div data-testid={paragraph.confidence < 0.7 && !paragraph.confirmed ? "paragraph-review-pending" : undefined}><code>{paragraph.id}</code> · {paragraph.reason}<p>{paragraph.markdown}</p><button type="button" aria-pressed={paragraph.keep} onClick={() => factory.dispatch({ type: "review", id: paragraph.id, keep: true })}>残す</button> <button type="button" aria-pressed={!paragraph.keep} onClick={() => factory.dispatch({ type: "review", id: paragraph.id, keep: false })}>外す</button></div></div>)}<p>保持 {factory.state.paragraphs.filter(p => p.keep).length} 段落</p><button type="button" style={button} disabled={!factory.state.pruningPassed || !factory.state.paragraphs.some(p => p.keep)} onClick={() => factory.dispatch({ type: "compile" })}>コンパイル＆検証</button></div>;
 }
 
 function ScrubGate({ factory }: { factory: Factory }) {
   if (factory.state.stage < 3) return null;
-  return <><h3>3. 秘密除去</h3><p>伏せ字 {factory.scrubCount} 件、再スキャン {factory.remaining} 件</p></>;
+  const scrub = factory.state.scrub;
+  if (!scrub) return null;
+  return <><h3>秘密情報の除去</h3><p>伏せ字 {scrub.result.scrubbed.reduce((sum, item) => sum + item.count, 0)} 件、再スキャン {scrub.result.remaining} 件</p><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{scrub.result.markdown}</pre><button type="button" disabled={scrub.result.remaining !== 0 || scrub.confirmed} onClick={() => factory.dispatch({ type: "confirm-scrub" })}>確認した</button></>;
 }
 
 function PackGate({ factory, ready, publish }: { factory: Factory; ready: boolean; publish: () => void }) {
   const { state } = factory;
   if (state.stage < 3) return null;
   return <>
-    <h3>4. パック</h3><p>効果検証は事前に記録した結果です。</p>
+    <h3>パック</h3>
     <label>パック名 <input value={state.title} onChange={(event) => factory.updateField("title", event.target.value)} /></label><br />
     <label>ドメイン <input value={state.domain} onChange={(event) => factory.updateField("domain", event.target.value)} /></label><br />
     <label>エラー文の例 <input value={state.signature} onChange={(event) => factory.updateField("signature", event.target.value)} /></label><br />
-    <button type="button" style={button} disabled={factory.remaining !== 0 || factory.kept.length === 0} onClick={factory.makePack}>パックを作る</button>
+    <button type="button" style={button} disabled={!state.pruningPassed || !state.distillationCheck?.passed || !state.scrub?.confirmed || !state.evaluation.static?.passed || !state.evaluation.keyword?.passed || !state.evaluation.problem.trim()} onClick={factory.makePack}>パックを作る</button>
     {state.stage >= 4 && state.draft && <div><p>{state.draft.title} · {state.draft.nodes.length} ページ</p><button type="button" style={button} onClick={publish} disabled={!ready}>出品する</button></div>}
   </>;
 }
 
 export function FactoryScreen({ factory, ready, publish }: { factory: Factory; ready: boolean; publish: () => void }) {
+  const { state, dispatch } = factory;
+  const fields: DistilledField[] = ["symptom", "cause", "fix", "avoid", "verify"];
+  const evaluation = state.evaluation;
+  function updateEvaluation(patch: Partial<typeof evaluation>) {
+    const next = { ...evaluation, ...patch };
+    dispatch({ type: "evaluation-input", problem: next.problem, testNames: next.testNames, testCode: next.testCode, keywords: next.keywords });
+  }
   return <section aria-labelledby="factory" style={{ color: palette.navy, padding: "28px 24px 48px", background: palette.background }}><h2 id="factory">ファクトリー</h2>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 20 }}>
       <div style={card}><InputGate factory={factory} /><ClassifyGate factory={factory} /></div>
-      <div style={card}><h3>4ゲート</h3><div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>{["枝刈り", "蒸留", "秘密除去", "効果測定"].map((label, index) => <div key={label} style={{ textAlign: "center", flex: "1 1 70px" }}><div style={{ margin: "0 auto 8px", width: 54, height: 54, borderRadius: "50%", display: "grid", placeItems: "center", background: factory.state.stage > index ? palette.green : palette.background, color: factory.state.stage > index ? palette.white : palette.navy }}>{index + 1}</div>{label}</div>)}</div><PackGate factory={factory} ready={ready} publish={publish} /></div>
+      <div style={card}><h3>4ゲート</h3><div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>{["枝刈り", "蒸留", "秘密除去", "効果測定"].map((label, index) => <div key={label} style={{ textAlign: "center", flex: "1 1 70px" }}><div style={{ margin: "0 auto 8px", width: 54, height: 54, borderRadius: "50%", display: "grid", placeItems: "center", background: [state.pruningPassed, state.distillationCheck?.passed, state.scrub?.confirmed, state.evaluation.static?.passed && state.evaluation.keyword?.passed][index] ? palette.green : palette.background, color: palette.navy }}>{index + 1}</div>{label}</div>)}</div><PackGate factory={factory} ready={ready} publish={publish} /></div>
       <div style={{ ...card, background: factory.state.draft ? palette.navy : palette.background, color: factory.state.draft ? palette.white : palette.muted }}><h3>Expert brain</h3>{factory.state.draft ? <><strong>{factory.state.draft.title}</strong><p>{factory.state.draft.nodes.length} ページ</p></> : <p>パックを作成するとここに表示されます。</p>}</div>
     </div>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 20, marginTop: 20 }}>
-      <div style={card}><h3>蒸留</h3>{factory.state.draft ? factory.state.draft.nodes.map((node) => <div key={node}><code>{node}</code></div>) : <p>パックの出典を表示します。</p>}</div>
-      <div style={card}><ScrubGate factory={factory} />{factory.state.stage < 3 && <><h3>秘密情報の除去</h3><p>分類後に結果を表示します。</p></>}</div>
-      <div style={card}><h3>効果測定</h3><p>{factory.state.draft ? factory.state.draft.eval.with : "パック作成後に結果を表示します。"}</p></div>
+      <div style={card} data-testid="gate-prune" data-status={state.pruningPassed ? "passed" : "pending"}><h3>枝刈り</h3><p>{state.unconfirmed ? "要確認の段落があります。" : state.pruningPassed ? "判定完了" : "分類後に結果を表示します。"}</p></div>
+      <div style={card} data-testid="gate-distill" data-status={state.distillationCheck?.passed ? "passed" : "pending"}><h3>蒸留</h3>{state.distilled ? <>{fields.map((field) => { const entries = state.distilled!.fields[field]; return <label key={field} style={{ display: "block" }}>{field}<textarea data-testid={`distill-${field}`} value={entries.map(entry => entry.text).join("\n")} onChange={(event) => dispatch({ type: "distill-field", field, entries: [{ text: event.target.value, sourceId: entries[0]?.sourceId ?? state.distilled!.sourceIds[0] ?? "" }] })} /><small>{entries.map(entry => entry.sourceId).join(", ")}</small></label>; })}<label>検索語（改行区切り）<textarea value={state.distilled.errorSignatures.join("\n")} onChange={(event) => dispatch({ type: "signatures", values: event.target.value.split("\n").filter(Boolean) })} /></label></> : <p>コンパイル後に結果を表示します。</p>}</div>
+      <div style={card} data-testid="gate-scrub" data-status={state.scrub?.confirmed && state.scrub.result.remaining === 0 ? "passed" : "pending"}><ScrubGate factory={factory} />{!state.scrub && <><h3>秘密情報の除去</h3><p>コンパイル後に結果を表示します。</p></>}</div>
+      <div style={card} data-testid="gate-evaluation" data-status={evaluation.static?.passed && evaluation.keyword?.passed ? "passed" : "pending"}><h3>効果測定</h3>{state.distilled && <><label>課題<textarea data-testid="evaluation-problem" value={evaluation.problem} onChange={(event) => updateEvaluation({ problem: event.target.value })} /></label><label>テスト名（改行区切り）<textarea value={evaluation.testNames.join("\n")} onChange={(event) => updateEvaluation({ testNames: event.target.value.split("\n") })} /></label><label>テストコード<textarea value={evaluation.testCode.join("\n")} onChange={(event) => updateEvaluation({ testCode: event.target.value.split("\n") })} /></label><label>合言葉（カンマ区切り）<input data-testid="evaluation-keywords" value={evaluation.keywords.join(", ")} onChange={(event) => updateEvaluation({ keywords: event.target.value.split(",").map(v => v.trim()).filter(Boolean) })} /></label><p data-testid="evaluation-stage-0" data-status={evaluation.static?.passed ? "passed" : "pending"}>静的検査 {evaluation.static?.passed ? "✓" : "未完了"}</p><p data-testid="evaluation-stage-1" data-status={evaluation.keyword?.passed ? "passed" : "pending"}>合言葉 {evaluation.keyword?.passed ? "✓" : "未完了"}</p></>}</div>
     </div>
   </section>;
 }
