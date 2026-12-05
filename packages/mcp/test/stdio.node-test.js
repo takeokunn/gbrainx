@@ -13,7 +13,7 @@ const pack = { id: 'pack', title: 'Pack', description: 'A pack', priceUsd: 0.5 }
 test('help describes the stdio server and exits', () => {
   const cli = spawnSync(process.execPath, ['bin.js', '--help'], { cwd: new URL('..', import.meta.url), encoding: 'utf8', timeout: 5000 });
   assert.equal(cli.status, 0);
-  assert.match(cli.stdout, /Usage: gbrainx-mcp/);
+  assert.match(cli.stdout, /Usage: npx -y @takeokunn\/gbrainx-mcp/);
   assert.match(cli.stdout, /GBRAINX_API_URL/);
   assert.equal(cli.stderr, '');
 });

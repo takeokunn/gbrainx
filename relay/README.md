@@ -2,7 +2,7 @@
 
 Node.js 18 以降が必要です。Claude Code を起動するプロジェクトに `relay/hook.mjs` と `mcp/scrub.mjs` を同じ相対配置でコピーし、`.claude/settings.json` に次の設定を追加します。
 
-gbrainx MCP サーバーも Claude Code に登録してください。公開パッケージを使う場合のコマンドは `claude mcp add gbrainx -- npx -y gbrainx-mcp` です。
+このリポジトリのルートで `claude mcp add gbrainx -- node "$PWD/mcp/bin.js"` を実行し、gbrainx MCP サーバーを Claude Code に登録してください。
 
 ```json
 {

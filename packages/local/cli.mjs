@@ -11,11 +11,11 @@ export async function run(args) {
   }
   if (args[0] === 'import') {
     const packId = args[1]; let to = join(homedir(), 'brain'); let force = false;
-    if (!packId || packId.startsWith('-')) throw new Error('Usage: gbrainx import <packId> [--to <dir>] [--force]');
+    if (!packId || packId.startsWith('-')) throw new Error('Usage: npx @takeokunn/gbrainx import <packId> [--to <dir>] [--force]');
     for (let i = 2; i < args.length; i++) {
       if (args[i] === '--force') force = true;
       else if (args[i] === '--to' && args[i + 1]) to = args[++i];
-      else throw new Error('Usage: gbrainx import <packId> [--to <dir>] [--force]');
+      else throw new Error('Usage: npx @takeokunn/gbrainx import <packId> [--to <dir>] [--force]');
     }
     let result;
     try { result = await importFromStore(packId, to, force); }

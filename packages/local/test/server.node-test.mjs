@@ -25,7 +25,7 @@ test('both entry points print help without creating a store', async () => {
         env: { ...process.env, GBRAINX_STORE_DIR: store }, encoding: 'utf8', timeout: 5000,
       });
       assert.equal(cli.status, 0);
-      assert.match(cli.stdout, /Usage: gbrainx \[brain-directory\]/);
+      assert.match(cli.stdout, /Usage: npx @takeokunn\/gbrainx \[brain-directory\]/);
       assert.match(cli.stdout, /GBRAINX_STORE_DIR/);
       assert.equal(cli.stderr, '');
     }

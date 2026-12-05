@@ -17,7 +17,7 @@ async function sourceIsNewer(directory, builtAt) {
   return false;
 }
 if (process.argv[2] === '--help' || process.argv[2] === '-h') {
-  console.log('Usage: gbrainx [brain-directory]\n\nStart the local GbrainX app on 127.0.0.1:4747.\nSet GBRAINX_STORE_DIR to choose where the local store is saved.');
+  console.log('Usage: npx @takeokunn/gbrainx [brain-directory]\n\nStart the local GbrainX app on 127.0.0.1:4747.\nSet GBRAINX_STORE_DIR to choose where the local store is saved.');
 } else try {
   let builtAt;
   try { builtAt = (await stat(new URL('../dist/core.mjs', import.meta.url))).mtimeMs; }
