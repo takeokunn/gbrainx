@@ -14,6 +14,13 @@ describe('store boundary', () => {
     expect(parseStore(serializeStore(store))).toEqual(store);
   });
 
+  it('round trips purchased pages', () => {
+    const base = validStore();
+    const store = { ...base, brain: { pages: [{ id: 'purchased-page', title: 'Purchased', markdown: 'Knowledge', links: [], class: 'purchased' as const, keep: false }] } };
+    expect(validateStore(store)).toBe(true);
+    expect(parseStore(serializeStore(store))).toEqual(store);
+  });
+
   it('rejects missing collections and fields instead of accepting unsafe defaults', () => {
     const base = validStore();
     for (const invalid of [
@@ -25,6 +32,17 @@ describe('store boundary', () => {
       expect(validateStore(invalid)).toBe(false);
       expect(() => parseStore(JSON.stringify(invalid))).toThrow();
     }
+  });
+
+  it('validates the summary limit and every stored pack page', () => {
+    const base = validStore();
+    const pack = base.packs[0];
+    const withPack = (changes: object) => ({ ...base, packs: [{ ...pack, ...changes }] });
+    expect(validateStore(withPack({ summary: 'a'.repeat(2000), pages: [{ id: 'page', markdown: 'content' }] }))).toBe(true);
+    for (const changes of [
+      { summary: undefined }, { summary: 'a'.repeat(2001) }, { pages: undefined },
+      { pages: [null] }, { pages: [{ id: 3, markdown: 'content' }] }, { pages: [{ id: 'page', markdown: null }] },
+    ]) expect(validateStore(withPack(changes))).toBe(false);
   });
 
   it('rejects invalid monetary values in every monetary field', () => {

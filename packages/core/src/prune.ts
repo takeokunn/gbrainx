@@ -29,7 +29,7 @@ export function classifyParagraphs(pages: Page[]): Paragraph[] {
       const kind = classify({ ...page, markdown });
       const reason = needsContextReview
         ? 'Only personal or customer pages link to this page.'
-        : ({ secret: 'Contains sensitive data.', customer: 'Matches customer information.', personal: 'Matches personal notes.', expertise: 'No personal, customer, or secret rule matched.' })[kind];
+        : ({ secret: 'Contains sensitive data.', customer: 'Matches customer information.', personal: 'Matches personal notes.', purchased: 'Imported from a purchased pack.', expertise: 'No personal, customer, or secret rule matched.' })[kind];
       return { id: `${page.id}#${index + 1}`, pageId: page.id, markdown, class: kind, confidence: needsContextReview ? 0.6 : 0.95, reason, keep: kind === 'expertise', confirmed: false };
     });
   });
@@ -40,5 +40,5 @@ export function hasUnconfirmedParagraphs(paragraphs: Paragraph[]): boolean {
 }
 
 export function passesPruning(paragraphs: Paragraph[]): boolean {
-  return !hasUnconfirmedParagraphs(paragraphs) && !paragraphs.some((paragraph) => paragraph.keep && (paragraph.class === 'customer' || paragraph.class === 'secret'));
+  return !hasUnconfirmedParagraphs(paragraphs) && !paragraphs.some((paragraph) => paragraph.keep && (paragraph.class === 'customer' || paragraph.class === 'secret' || paragraph.class === 'purchased'));
 }

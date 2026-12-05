@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { createInitialStore, createPack, parse, search } from '../src';
+
+const page = { id: 'guide', title: 'Guide', markdown: 'Guidance', links: [], class: 'expertise' as const, keep: true };
+const input = { title: '決済手順', version: 'v1', domain: 'demo', errorSignatures: ['payment failed'], eval: { without: 'fail', with: 'pass', recorded: true as const }, createdAt: '2026-01-01' };
+
+describe('pack input and multilingual search', () => {
+  it('uses a stable title hash and allocates another id when supplied existing ids', () => {
+    const first = createPack([page], input);
+    expect(first.id).toMatch(/^pack-[a-z0-9]+$/);
+    expect(createPack([page], input).id).toBe(first.id);
+    expect(createPack([page], { ...input, existingIds: [first.id] }).id).toBe(`${first.id}-2`);
+    expect(createPack([page], { ...input, title: '別の手順' }).id).not.toBe(first.id);
+    expect(createPack([page], { ...input, title: 'Payment guide' }).id).toBe('payment-guide');
+  });
+
+  it('rejects malformed evaluation and author values', () => {
+    const extraEvaluation = { ...input.eval, extra: 'data' };
+    expect(() => createPack([page], { ...input, eval: extraEvaluation })).toThrow('Invalid evaluation');
+    expect(() => createPack([page], { ...input, eval: { ...input.eval, recorded: false } as never })).toThrow('Invalid evaluation');
+    expect(() => createPack([page], { ...input, author: 'unknown' as never })).toThrow('Invalid author');
+    expect(() => createPack([page], { ...input, priceUsd: null as never })).toThrow('Invalid price');
+  });
+
+  it('matches overlapping Japanese bigrams', () => {
+    const pack = { ...createInitialStore().packs[0], title: '決済失敗の復旧', nodes: [], errorSignatures: [] };
+    expect(search('決済失敗', [pack])[0]?.pack.id).toBe(pack.id);
+    expect(search('画像変換', [pack])).toEqual([]);
+  });
+
+  it('does not classify dates, UUIDs, and plain long numbers as phone numbers', () => {
+    const pages = parse([
+      { name: 'date.md', markdown: '2026-12-05' },
+      { name: 'uuid.md', markdown: 'aaaaaaaa-1234-4567-8901-123456789012' },
+      { name: 'number.md', markdown: '123456789012' },
+      { name: 'phone.md', markdown: 'Call +1 555 123 4567' },
+    ]);
+    expect(pages.map((item) => item.class)).toEqual(['expertise', 'expertise', 'expertise', 'customer']);
+  });
+
+  it('handles long digit and punctuation runs within the time budget', () => {
+    const start = performance.now();
+    parse([{ name: 'digits.md', markdown: '1'.repeat(65536) }, { name: 'punctuation.md', markdown: '.'.repeat(65536) }]);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+});

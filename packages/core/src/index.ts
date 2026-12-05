@@ -1,16 +1,18 @@
 import { scrubDetailed } from './scrub';
 import { buy } from './commerce';
+import { distill, distilledMarkdown } from './distill';
 export * from './scrub';
 export * from './prune';
 export * from './distill';
+export * from './import-files';
 export * from './store';
 export * from './commerce';
 
-export type PageClass = 'expertise' | 'personal' | 'customer' | 'secret';
+export type PageClass = 'expertise' | 'personal' | 'customer' | 'secret' | 'purchased';
 export type Page = { id: string; title: string; markdown: string; links: string[]; class: PageClass; keep: boolean };
 export type Pack = {
   id: string; title: string; version: string; domain: string;
-  errorSignatures: string[]; nodes: string[]; markdown: string;
+  errorSignatures: string[]; nodes: string[]; markdown: string; summary: string; pages: { id: string; markdown: string }[];
   scrubbed: { kind: string; count: number }[];
   eval: { without: string; with: string; recorded: true };
   priceUsd: number; author: 'you' | 'seed'; createdAt: string;
@@ -31,9 +33,27 @@ export function scrub(markdown: string): { markdown: string; scrubbed: { kind: s
   return { markdown: result.markdown.replace(/\[REDACTED_([A-Z_]+)_\d+\]/g, '[REDACTED_$1]'), scrubbed: result.scrubbed, remaining: result.remaining };
 }
 
+function isPurchased(markdown: string): boolean {
+  const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(markdown)?.[1];
+  return frontmatter !== undefined && /^source[ \t]*:[ \t]*(?:gbrainx|"gbrainx"|'gbrainx')[ \t]*(?:#.*)?$/m.test(frontmatter);
+}
+
 export function classify(page: Page): PageClass {
+  if (page.class === 'purchased' || isPurchased(page.markdown)) return 'purchased';
   if (scrub(page.markdown).scrubbed.length) return 'secret';
-  if (/^customer-/i.test(page.id) || /(?:\+?\d[\d ()-]{7,}\d)/.test(page.markdown)) return 'customer';
+  const phone = [...page.markdown.matchAll(/\+?\d[\d ()-]*/g)].some((match) => {
+    let candidate = match[0].trimEnd();
+    let end = candidate.length;
+    while (end > 0 && (candidate[end - 1] === '-' || candidate[end - 1] === '(')) end--;
+    candidate = candidate.slice(0, end).trimEnd();
+    const before = page.markdown[match.index - 1] ?? '';
+    const after = page.markdown[match.index + candidate.length] ?? '';
+    const digits = candidate.replace(/\D/g, '').length;
+    return !/[A-Za-z0-9-]/.test(before) && !/[A-Za-z0-9-]/.test(after)
+      && !/^\d{4}-\d{2}-\d{2}$/.test(candidate)
+      && /[ ()+-]/.test(candidate) && digits >= 9 && digits <= 15;
+  });
+  if (/^customer-/i.test(page.id) || phone) return 'customer';
   if (/standup|1on1|oncall|retro|休暇/i.test(`${page.id}\n${page.markdown}`)) return 'personal';
   return 'expertise';
 }
@@ -50,15 +70,23 @@ export function parse(files: { name: string; markdown: string }[]): Page[] {
   });
 }
 
-export type PackInput = { title: string; version: string; domain: string; errorSignatures: string[]; eval: Pack['eval']; priceUsd?: number; author?: Pack['author']; createdAt: string };
+export type PackInput = { title: string; version: string; domain: string; errorSignatures: string[]; eval: Pack['eval']; priceUsd?: number; author?: Pack['author']; createdAt: string; existingIds?: string[] };
 export function createPack(pages: Page[], input: PackInput): Pack {
   const signatures = input.errorSignatures.map((value) => value.trim()).filter(Boolean);
   if (!signatures.length) throw new Error('At least one error signature is required');
-  const id = input.title.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  if (!id) throw new Error('A title that produces an id is required');
-  const priceUsd = input.priceUsd ?? 0.5;
+  if (!input.title.trim()) throw new Error('A title is required');
+  let hash = 0xcbf29ce484222325n;
+  for (const char of input.title) { hash ^= BigInt(char.codePointAt(0)!); hash = BigInt.asUintN(64, hash * 0x100000001b3n); }
+  const baseId = input.title.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `pack-${hash.toString(36)}`;
+  const existingIds = new Set(input.existingIds ?? []);
+  let id = baseId;
+  for (let suffix = 2; existingIds.has(id); suffix++) id = `${baseId}-${suffix}`;
+  if (typeof input.eval !== 'object' || input.eval === null || Object.keys(input.eval).sort().join(',') !== 'recorded,with,without'
+    || typeof input.eval.without !== 'string' || typeof input.eval.with !== 'string' || input.eval.recorded !== true) throw new Error('Invalid evaluation');
+  if (input.author !== undefined && input.author !== 'you' && input.author !== 'seed') throw new Error('Invalid author');
+  const priceUsd = input.priceUsd === undefined ? 0.5 : input.priceUsd;
   if (!Number.isFinite(priceUsd) || priceUsd < 0) throw new Error('Invalid price');
-  const kept = pages.filter((page) => page.keep);
+  const kept = pages.filter((page) => page.keep && page.class !== 'purchased' && !isPurchased(page.markdown));
   if (!kept.length) throw new Error('At least one kept page is required');
   const metadata = [input.title, input.version, input.domain, ...input.errorSignatures, input.eval.without, input.eval.with, input.createdAt, ...kept.map((page) => page.id)];
   if (metadata.some((value) => scrub(value).scrubbed.length > 0)) throw new Error('Sensitive data in pack metadata');
@@ -81,11 +109,29 @@ export function createPack(pages: Page[], input: PackInput): Pack {
   const source = ordered.map((page) => `## [[${page.id}]]\n\n${page.markdown}`).join('\n\n');
   const result = scrub(`${source}\n\n## Sources\n\n${ordered.map((page) => `- [[${page.id}]]`).join('\n')}`);
   if (result.remaining) throw new Error('Sensitive data remains after scrubbing');
-  return { id, title: input.title, version: input.version, domain: input.domain, errorSignatures: signatures, nodes: ordered.map((page) => page.id), markdown: result.markdown, scrubbed: result.scrubbed, eval: input.eval, priceUsd, author: input.author ?? 'you', createdAt: input.createdAt };
+  const safePages = ordered.map((page) => {
+    const sanitized = scrub(page.markdown);
+    if (sanitized.remaining) throw new Error('Sensitive data remains after scrubbing');
+    return { id: page.id, markdown: sanitized.markdown };
+  });
+  const safeDistillPages = ordered.map((page, index) => ({ ...page, markdown: safePages[index].markdown }));
+  const distilled = distill(safeDistillPages);
+  const sanitizedSummary = scrub(distilledMarkdown(distilled));
+  if (sanitizedSummary.remaining) throw new Error('Sensitive data remains after scrubbing');
+  const summary = sanitizedSummary.markdown;
+  if (summary.length > 2000) throw new Error('Summary exceeds 500 tokens');
+  return { id, title: input.title, version: input.version, domain: input.domain, errorSignatures: signatures, nodes: ordered.map((page) => page.id), markdown: result.markdown, summary, pages: safePages, scrubbed: result.scrubbed, eval: input.eval, priceUsd, author: input.author ?? 'you', createdAt: input.createdAt };
 }
 
 function words(text: string): Set<string> {
-  return new Set((text.toLowerCase().replace(/\S+/g, (word) => /[\\/]/.test(word) ? ' ' : word).match(/[a-z]+/g) ?? []));
+  const clean = text.toLowerCase().replace(/\S+/g, (word) => /[\\/]/.test(word) ? ' ' : word);
+  const result = new Set(clean.match(/[a-z]+/g) ?? []);
+  for (const match of clean.matchAll(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu)) {
+    const chars = Array.from(match[0]);
+    if (chars.length === 1) result.add(chars[0]);
+    for (let i = 0; i < chars.length - 1; i++) result.add(chars[i] + chars[i + 1]);
+  }
+  return result;
 }
 function similarity(a: Set<string>, b: Set<string>): number {
   if (!a.size || !b.size) return 0;
@@ -108,8 +154,8 @@ export function purchase(store: Store, packId: string, sessionId: string, via: '
 export function createInitialStore(): Store {
   const common = { scrubbed: [], eval: { without: 'Not recorded', with: 'Not recorded', recorded: true as const }, author: 'seed' as const, createdAt: '2026-01-01T00:00:00.000Z' };
   return { version: 1, rev: 0, brain: { pages: [] }, wallet: { buyerUsd: 10, perPurchaseCapUsd: 1, sessionCapUsd: 3 }, ledger: [], sessions: [], packs: [
-    { ...common, id: 'stripe-webhook-signature-errors', title: 'Stripe Webhook Signature Errors', version: 'v3', domain: 'payments', errorSignatures: ['webhook signature verification failed', 'raw body parsing'], nodes: ['stripe-webhook-signature', 'raw-body-parsing'], markdown: 'Verify the webhook signature against the raw request body.', priceUsd: 0.5 },
-    { ...common, id: 'postgres-zero-downtime-migrations', title: 'Postgres Zero-Downtime Migrations', version: 'v2', domain: 'data', errorSignatures: ['database migration downtime', 'add column safely'], nodes: ['pg-add-column-safely'], markdown: 'Add columns in stages and migrate data before enforcing constraints.', priceUsd: 0.8 },
+    { ...common, id: 'stripe-webhook-signature-errors', title: 'Stripe Webhook Signature Errors', version: 'v3', domain: 'payments', errorSignatures: ['webhook signature verification failed', 'raw body parsing'], nodes: ['stripe-webhook-signature', 'raw-body-parsing'], markdown: 'Verify the webhook signature against the raw request body.', summary: 'Verify the webhook signature against the raw request body.', pages: [{ id: 'stripe-webhook-signature', markdown: 'Verify the webhook signature against the raw request body.' }, { id: 'raw-body-parsing', markdown: 'Keep the raw request body for verification.' }], priceUsd: 0.5 },
+    { ...common, id: 'postgres-zero-downtime-migrations', title: 'Postgres Zero-Downtime Migrations', version: 'v2', domain: 'data', errorSignatures: ['database migration downtime', 'add column safely'], nodes: ['pg-add-column-safely'], markdown: 'Add columns in stages and migrate data before enforcing constraints.', summary: 'Add columns in stages and migrate data before enforcing constraints.', pages: [{ id: 'pg-add-column-safely', markdown: 'Add columns in stages and migrate data before enforcing constraints.' }], priceUsd: 0.8 },
   ] };
 }
 

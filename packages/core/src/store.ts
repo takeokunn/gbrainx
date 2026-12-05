@@ -17,11 +17,13 @@ const unique = (items: ObjectValue[]): boolean => new Set(items.map((item) => it
 
 function validPage(value: unknown): value is ObjectValue {
   return object(value) && string(value.id) && string(value.title) && string(value.markdown) && strings(value.links)
-    && oneOf(value.class, ['expertise', 'personal', 'customer', 'secret']) && typeof value.keep === 'boolean';
+    && oneOf(value.class, ['expertise', 'personal', 'customer', 'secret', 'purchased']) && typeof value.keep === 'boolean';
 }
 function validPack(value: unknown): value is ObjectValue {
   return object(value) && string(value.id) && string(value.title) && string(value.version) && string(value.domain)
     && strings(value.errorSignatures) && strings(value.nodes) && string(value.markdown)
+    && string(value.summary) && value.summary.length <= 2000
+    && Array.isArray(value.pages) && value.pages.every((page: unknown) => object(page) && string(page.id) && string(page.markdown))
     && Array.isArray(value.scrubbed) && value.scrubbed.every((entry: unknown) => object(entry) && string(entry.kind)
       && typeof entry.count === 'number' && Number.isSafeInteger(entry.count) && entry.count >= 0)
     && object(value.eval) && string(value.eval.without) && string(value.eval.with) && value.eval.recorded === true

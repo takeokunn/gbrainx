@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "outDir": "../../node_modules/.cache/gbrainx-core-tests",
+    "tsBuildInfoFile": "../../node_modules/.cache/gbrainx-core-tests.tsbuildinfo",
+    "rootDir": "../..",
+    "types": ["node"],
+    "lib": ["ES2022", "DOM"]
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "../../samples/brain-canary/**/*.ts"]
+}
