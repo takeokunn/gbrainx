@@ -72,9 +72,11 @@ test("sample flows through review, compilation, sale, purchase and earnings", as
   const entries = execFileSync("unzip", ["-Z1", archive], { encoding: "utf8" }).trim().split("\n");
   expect(entries).toEqual([skillPath]);
   const skill = execFileSync("unzip", ["-p", archive, skillPath], { encoding: "utf8" });
-  const frontmatter = skill.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
-  expect(frontmatter).not.toBeNull();
-  expect(frontmatter![1]).toMatch(/^source:\s*gbrainx\s*$/m);
+  const parts = skill.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]+)$/);
+  expect(parts).not.toBeNull();
+  expect(parts![1]).toContain('name: "e2e-duplicate-charge-prevention"');
+  expect(parts![1]).toContain('description: "payments の専門知識。duplicate charge、double charge のときに使う。"');
+  expect(parts![2]).toContain("Use orderKey(order) for idempotency.");
   const expected = (Number(before!.match(/\$(\d+\.\d{2})/)![1]) + 0.45).toFixed(2);
   await page.getByRole("tab", { name: "収益" }).click();
   await expect(earnings).toContainText(`$${expected}`);

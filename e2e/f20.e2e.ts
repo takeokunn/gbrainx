@@ -100,6 +100,17 @@ test("sample pack can be published, found, purchased, and earned from", async ({
   const index = execFileSync("unzip", ["-p", archive, "e2e-duplicate-charge-prevention/index.md"], { encoding: "utf8" });
   expect(index).toContain("source: gbrainx");
   expect(index).toContain("license: personal-use");
+  for (const entry of entries) {
+    expect(entry).toMatch(/^e2e-duplicate-charge-prevention\/[^/]+\.md$/);
+    const content = execFileSync("unzip", ["-p", archive, entry], { encoding: "utf8" });
+    const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+    expect(frontmatter).not.toBeNull();
+    expect(frontmatter![1]).toMatch(/^source:\s*gbrainx\s*$/m);
+    expect(frontmatter![1]).toMatch(/^license:\s*personal-use\s*$/m);
+    if (!entry.endsWith("/index.md")) {
+      expect(index).toContain(`[[${entry.split("/").at(-1)!.slice(0, -3)}]]`);
+    }
+  }
   const downloadPromise = page.waitForEvent("download");
   await result.getByRole("button", { name: "スキルを書き出す" }).click();
   const download = await downloadPromise;
