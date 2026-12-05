@@ -103,7 +103,8 @@ test("sample flows through review, compilation, sale, purchase and earnings", as
   expect(parts).not.toBeNull();
   expect(parts![1]).toContain('name: "e2e-duplicate-charge-prevention"');
   expect(parts![1]).toContain('description: "payments の専門知識。duplicate charge、double charge のときに使う。"');
-  expect(parts![2]).toContain("Use orderKey(order) for idempotency.");
+  expect(parts![2]).toContain("Import `orderKey` from `./pay-client.mjs`");
+  expect(parts![2]).toContain("orderKey(order)");
   const expected = (Number(before!.match(/\$(\d+\.\d{2})/)![1]) + 0.45).toFixed(2);
   await page.getByRole("tab", { name: "収益" }).click();
   await expect(earnings).toContainText(`$${expected}`);
