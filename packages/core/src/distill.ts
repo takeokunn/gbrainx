@@ -92,12 +92,71 @@ export function distill(pages: Page[], paragraphs: Paragraph[] = classifyParagra
     .map((text) => ({ text, sourceId: paragraph.id, confidence: 0.5 })));
   result.fallbackCandidates = fields.filter((field) => result.fields[field].length === 0)
     .flatMap((field) => candidates.slice(0, 5).map((candidate) => ({ field, ...candidate })));
-  const signatures = (result.fields.symptom.length ? result.fields.symptom : result.fallbackCandidates.filter((candidate) => candidate.field === 'symptom'))
-    .flatMap(({ text }) => text.split(/[\n。.!?]+/));
-  result.errorSignatures = [...new Set(signatures.map((value) => value
-    .replace(/\S*[\\/]\S*/g, ' ').replace(/\d+/g, ' ').replace(/\s+/g, ' ').trim())
-    .filter((value) => Boolean(value) && rescan(value, forbidden) === 0))].slice(0, 5);
+  result.errorSignatures = keywordPhrases(retained, pages, forbidden);
   return result;
+}
+
+const stopWords = new Set(['about', 'after', 'also', 'and', 'any', 'are', 'because', 'been', 'before', 'being', 'both', 'can', 'could', 'does', 'each', 'even', 'every', 'for', 'from', 'have', 'into', 'its', 'may', 'more', 'most', 'must', 'not', 'only', 'other', 'over', 'same', 'should', 'some', 'such', 'than', 'that', 'the', 'their', 'then', 'there', 'these', 'they', 'this', 'those', 'use', 'used', 'using', 'was', 'were', 'when', 'where', 'which', 'while', 'who', 'will', 'with', 'would', 'you', 'your']);
+const fieldHeading = /症状|原因|直し方|避ける|確認|symptom|cause|fix|avoid|verify/i;
+
+// Short search keyword phrases: page titles and headings first, then the most shared content words of the retained pages.
+function keywordPhrases(retained: Paragraph[], pages: Page[], forbidden: ForbiddenDictionary): string[] {
+  const clean = (value: string) => value.replace(/`[^`]*`|\[\[[^\]]*\]\]|\S*[\\/]\S*|\d+/g, ' ')
+    .replace(/[^\p{L}\s'-]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const pageIds = [...new Set(retained.map(({ pageId }) => pageId))];
+  const phrases: string[] = [];
+  const add = (value: string, limit: number) => {
+    const phrase = clean(value);
+    if (phrase && phrase.length <= 40 && phrases.length < limit && rescan(phrase, forbidden) === 0
+      && !phrases.some((existing) => existing.toLowerCase() === phrase.toLowerCase())) phrases.push(phrase);
+  };
+  for (const id of pageIds) {
+    // A title equal to the page id is only the file name, not something the author wrote.
+    const title = pages.find((page) => page.id === id)?.title ?? '';
+    if (title !== id) add(title, 2);
+    for (const paragraph of retained.filter(({ pageId }) => pageId === id)) {
+      for (const line of paragraph.markdown.split(/\r?\n/)) {
+        const heading = /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(line);
+        if (heading && !fieldHeading.test(heading[1])) add(heading[1], 2);
+      }
+    }
+  }
+  const pageWords = new Map<string, Set<string>>();
+  const bigrams = new Map<string, number>();
+  const spelled = new Map<string, string>();
+  for (const paragraph of retained) {
+    const body = paragraph.markdown.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '').split(/\r?\n/).filter((line) => !/^\s*#/.test(line)).join(' ');
+    for (const sentence of body.split(/[.!?,;:。！？]+/)) {
+      // Cleaning can join fragments into a forbidden term (digits removed), so check both forms.
+      if (rescan(sentence, forbidden) !== 0 || rescan(clean(sentence), forbidden) !== 0) continue;
+      const original = clean(sentence).split(' ');
+      const words = original.map((word) => /^[a-z][a-z'-]{3,}$/i.test(word) && !stopWords.has(word.toLowerCase()) ? word.toLowerCase() : '');
+      words.forEach((word, index) => {
+        if (!word) return;
+        if (!spelled.has(word)) spelled.set(word, original[index]);
+        (pageWords.get(word) ?? pageWords.set(word, new Set()).get(word)!).add(paragraph.pageId);
+        if (words[index + 1]) {
+          const key = `${word} ${words[index + 1]}`;
+          bigrams.set(key, (bigrams.get(key) ?? 0) + 1);
+          // Forbidden-term matching is case-sensitive, so keep the author's casing for the check.
+          if (!spelled.has(key)) spelled.set(key, `${original[index]} ${original[index + 1]}`);
+        }
+      });
+    }
+  }
+  const ranked = [...pageWords].sort((a, b) => b[1].size - a[1].size);
+  const used = new Set<string>();
+  for (const [word] of ranked) {
+    if (used.has(word)) continue;
+    const best = [...bigrams].filter(([phrase]) => phrase.split(' ').includes(word)).sort((a, b) => b[1] - a[1])[0]?.[0];
+    const phrase = best ?? word;
+    // Overlapping phrases would spend the 3-5 slots on one topic.
+    if (phrase.split(' ').some((part) => used.has(part))) continue;
+    const before = phrases.length;
+    add(spelled.get(phrase)!, 5);
+    if (phrases.length > before) phrase.split(' ').forEach((part) => used.add(part));
+  }
+  return phrases;
 }
 
 export function distilledMarkdown(pack: DistilledPack): string {

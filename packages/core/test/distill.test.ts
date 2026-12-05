@@ -18,7 +18,7 @@ describe('distillation', () => {
     expect(pack.fields.fix[0].sourceId).toBe('first#3');
     expect(pack.fields.avoid[0].sourceId).toBe('second#1');
     expect(pack.fields.verify[0].sourceId).toBe('second#2');
-    expect(pack.errorSignatures).toEqual(['Payment failed', 'Retry failed', 'Duplicate request']);
+    expect(pack.errorSignatures).toEqual(['Payment failed', 'Duplicate request', 'differs', 'orderKey', 'Avoid retries']);
     expect(distilledMarkdown(pack)).toContain('Retry failed. [first#1]');
     expect(distilledMarkdown(pack)).toContain('Duplicate request. [first#1]');
     expect(distilledMarkdown(pack)).toContain('Check event.id. [second#2]');
@@ -66,7 +66,7 @@ describe('distillation', () => {
     const pack = distill(source, undefined, { terms: ['ExtraSecret'], shared: [] });
     expect(new Set(pack.fallbackCandidates?.map(({ field }) => field))).toEqual(new Set(['symptom', 'cause', 'fix', 'avoid', 'verify']));
     expect(pack.fallbackCandidates?.every(({ confidence, sourceId, text }) => confidence < 0.7 && sourceId === 'guide#1' && !text.includes('ProjectSecret') && !text.includes('ExtraSecret'))).toBe(true);
-    expect(pack.errorSignatures).toEqual(['A clean error happened', 'Safe retry works']);
+    expect(pack.errorSignatures).toEqual(['clean error', 'Safe retry']);
     expect(Object.values(pack.fields).every((value) => value.length === 0)).toBe(true);
   });
 
@@ -74,9 +74,9 @@ describe('distillation', () => {
     const source = parse([{ name: 'guide.md', markdown: 'Acme12Corp issue. Ordinary retry failed.' }]);
     const pack = distill(source, undefined, { terms: ['Acme Corp'], shared: [] });
     expect(pack.fallbackCandidates?.some(({ text }) => text.includes('Acme12Corp'))).toBe(true);
-    expect(pack.errorSignatures).toEqual(['Ordinary retry failed']);
+    expect(pack.errorSignatures).toEqual(['Ordinary retry']);
     const headed = parse([{ name: 'guide.md', markdown: '## Symptom\nAcme12Corp issue. Ordinary retry failed.' }]);
-    expect(distill(headed, undefined, { terms: ['Acme Corp'], shared: [] }).errorSignatures).toEqual(['Ordinary retry failed']);
+    expect(distill(headed, undefined, { terms: ['Acme Corp'], shared: [] }).errorSignatures).toEqual(['Ordinary retry']);
   });
 });
 

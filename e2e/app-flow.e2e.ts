@@ -157,3 +157,54 @@ test("sample flows through review, compilation, sale, purchase and earnings", as
   await page.getByRole("tab", { name: "収益" }).click();
   await expect(earnings).toContainText(`$${expected}`);
 });
+
+test("default search terms are short keyword phrases that find the pack and allow the purchase", async ({ page }) => {
+  await page.goto("/app?lang=en");
+  await expect(page.getByRole("button", { name: "Reset to initial state" })).toBeEnabled();
+  await page.getByRole("button", { name: "Try with the sample GBrain" }).click();
+  await page.getByRole("button", { name: "Classify" }).click();
+  const pending = page.getByTestId("paragraph-review-pending");
+  for (let remaining = await pending.count(); remaining > 0; remaining--) {
+    await pending.first().getByRole("button", { name: "Drop" }).click();
+  }
+  for (const id of ["acme-checkout#1", "acme-checkout#2", "aws-prod-account#1"]) {
+    await page.getByTestId(`paragraph-${id}`).getByRole("button", { name: "Drop" }).click();
+  }
+  await page.getByRole("button", { name: "Compile & verify" }).click();
+
+  const terms = page.getByLabel("Search terms (one per line)");
+  const lines = (await terms.inputValue()).split("\n");
+  expect(lines.length).toBeGreaterThanOrEqual(3);
+  expect(lines.length).toBeLessThanOrEqual(5);
+  for (const line of lines) {
+    expect(line.split(/\s+/).length).toBeLessThanOrEqual(4);
+    expect(line).not.toMatch(/[\d\\/]/);
+  }
+
+  const distill = page.getByTestId("gate-distill");
+  for (const [field, text] of [
+    ["symptom", "Retrying an order causes a duplicate charge."],
+    ["cause", "A retry is treated as a separate request."],
+    ["fix", "Use orderKey(order) for idempotency."],
+    ["avoid", "Check event.id before processing a webhook."],
+    ["verify", "Two requests for one order produce one charge."],
+  ]) await distill.getByTestId(`distill-${field}`).fill(text);
+  await expect(terms).toHaveValue(lines.join("\n"));
+  await page.getByTestId("evaluation-problem").fill("Expected a single charge after an order retry.");
+  await page.getByLabel("Test names (one per line)").fill("prevents duplicate order charges");
+  await page.getByTestId("evaluation-keywords").fill("orderKey, event.id");
+  await expect(page.getByTestId("evaluation-stage-0")).toHaveAttribute("data-status", "passed");
+  await expect(page.getByTestId("evaluation-stage-1")).toHaveAttribute("data-status", "passed");
+  await page.getByLabel("Pack name").fill("Default Terms Pack");
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await page.getByRole("button", { name: "Create pack" }).click();
+  await page.getByRole("button", { name: /Publish/ }).click();
+  await page.getByRole("tab", { name: "Claude Code" }).click();
+  await page.getByLabel("Search", { exact: true }).fill("duplicate charge");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  const result = page.getByRole("listitem").filter({ hasText: "Default Terms Pack" });
+  await expect(result).toHaveCount(1);
+  await result.getByRole("button", { name: "Buy" }).click();
+  await expect(result.getByRole("button", { name: /Export skill/ })).toBeVisible();
+  await page.screenshot({ path: process.env.E2E_SHOT_DIR ? `${process.env.E2E_SHOT_DIR}/default-terms-purchase.png` : undefined });
+});
