@@ -141,7 +141,7 @@ describe('pack and search', () => {
 
   it('ranks the double-charge pack first for duplicate charge', () => {
     const store = createInitialStore();
-    expect(store.packs).toHaveLength(2);
+    expect(store.packs).toHaveLength(3);
     expect(store.packs.every((pack) => pack.author === 'seed')).toBe(true);
     expect(store.wallet).toEqual({ buyerUsd: 10, perPurchaseCapUsd: 1, sessionCapUsd: 3 });
     const hits = search('duplicate charge', { ...store, packs: [...store.packs, demoPack()] });

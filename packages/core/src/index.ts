@@ -3,6 +3,7 @@ import { buy } from './commerce';
 import { checkDistillation, distilledMarkdown, evaluateKeywords, evaluateStatic, type DistilledField, type DistilledPack } from './distill';
 import { classifyParagraphs } from './prune';
 import { resolveLink } from './links';
+import { doubleChargeSeed } from './double-charge-seed';
 export * from './scrub';
 export * from './prune';
 export * from './distill';
@@ -290,6 +291,7 @@ export function createInitialStore(): Store {
   return { version: 1, rev: 0, brain: { pages: [] }, wallet: { buyerUsd: 10, perPurchaseCapUsd: 1, sessionCapUsd: 3 }, ledger: [], sessions: [], packs: [
     { ...common, id: 'stripe-webhook-signature-errors', title: 'Stripe Webhook Signature Errors', version: 'v3', domain: 'payments', errorSignatures: ['webhook signature verification failed', 'raw body parsing'], nodes: ['stripe-webhook-signature', 'raw-body-parsing'], markdown: 'Verify the webhook signature against the raw request body.', summary: 'Verify the webhook signature against the raw request body.', pages: [{ id: 'stripe-webhook-signature', markdown: 'Verify the webhook signature against the raw request body.' }, { id: 'raw-body-parsing', markdown: 'Keep the raw request body for verification.' }], priceUsd: 0.5 },
     { ...common, id: 'postgres-zero-downtime-migrations', title: 'Postgres Zero-Downtime Migrations', version: 'v2', domain: 'data', errorSignatures: ['database migration downtime', 'add column safely'], nodes: ['pg-add-column-safely'], markdown: 'Add columns in stages and migrate data before enforcing constraints.', summary: 'Add columns in stages and migrate data before enforcing constraints.', pages: [{ id: 'pg-add-column-safely', markdown: 'Add columns in stages and migrate data before enforcing constraints.' }], priceUsd: 0.8 },
+    structuredClone(doubleChargeSeed),
   ] };
 }
 
