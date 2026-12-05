@@ -248,7 +248,6 @@ function PackGate({ factory, ready, publish }: { factory: Factory; ready: boolea
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
       <button type="button" style={button} disabled={blockers.length > 0} onClick={factory.makePack}>{t.makePack}</button>
       {blockers.length > 0 && <ul data-testid="create-pack-blockers" style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: palette.muted }}>{blockers.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
-      {isolated.length > 0 && <button type="button" data-testid="blocker-select-connected" style={{ ...smallButton, padding: "8px 16px" }} onClick={() => factory.dispatch({ type: "select-connected" })}>{fill(t.removeIsolatedBtn, { n: isolated.length })}</button>}
     </div>
     <EvaluationFeedback state={state} lang={factory.lang} dispatch={factory.dispatch} />
     {state.stage >= 4 && state.draft && <div><p>{fill(t.packPages, { title: state.draft.title, n: state.draft.nodes.length })}</p><button type="button" style={button} onClick={publish} disabled={!ready}>{t.publish}</button></div>}

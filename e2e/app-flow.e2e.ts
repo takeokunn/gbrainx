@@ -63,7 +63,7 @@ for (const lang of ["ja", "en"] as const) test(`only isolated pages are removed 
     }
     await page.getByRole("button", { name: lang === "ja" ? "コンパイル＆検証" : "Compile & verify" }).click();
     await expect(page.getByTestId("orphan-count")).toContainText(lang === "ja" ? "孤立したページ: 1 件" : "Isolated pages: 1");
-    await expect(page.getByTestId("evaluation-issue-invalid_input")).toHaveText(lang === "ja" ? "テスト名かテストコードを入力してください。" : "Enter a test name or test code.");
+    await expect(page.getByTestId("create-pack-blockers")).toContainText(lang === "ja" ? "テスト名かテストコードを入力してください。" : "Enter a test name or test code.");
     await page.getByLabel(lang === "ja" ? "テスト名（改行区切り）" : "Test names (one per line)").fill("checks retry safety");
     // The isolated page keeps the pack disconnected until it is removed.
     await expect(page.getByTestId("evaluation-issue-connected")).toHaveCount(1);
@@ -266,10 +266,10 @@ test("Keep all remaining reaches a purchase without hand-dropping any paragraph"
   await expect(page.getByTestId("paragraph-acme-checkout#3").getByRole("button", { name: "Drop" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Compile & verify" }).click();
 
-  // Pages that link to nothing keep the Distill gate closed; the blocker names them and offers the fix in place.
+  // Pages that link to nothing keep the Distill gate closed; the blocker names them and the feedback below offers the fix.
   const blockers = page.getByTestId("create-pack-blockers");
   await expect(blockers).toContainText("not linked to any other page");
-  await page.getByTestId("blocker-select-connected").click();
+  await page.getByTestId("select-connected-pages").click();
   await expect(page.getByTestId("removed-isolated-pages")).toBeVisible();
   await expect(blockers).not.toContainText("not linked to any other page");
 
