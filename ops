@@ -301,8 +301,12 @@ cmd_ship() (
   patterns="$(mktemp)"; added="$(mktemp)"
   denylist "$patterns" || true
   jj diff --no-pager --git --from main@origin --to @- '~publish/denylist.example' >"$added" || fail "could not read the diff for the denylist check"
-  grep -E '^\+[^+]' "$added" >"$added.lines"; status=$?
-  [ "$status" -le 1 ] || fail "could not inspect added lines"
+  if grep -E '^\+[^+]' "$added" >"$added.lines"; then
+    :
+  else
+    status=$?
+    [ "$status" -eq 1 ] || fail "could not inspect added lines"
+  fi
   matches="$(denylist_hits "$patterns" "$added.lines")" || fail "denylist scan failed"
   hits="$(printf '%s\n' "$matches" | grep -c . || true)"
   rm -f "$patterns" "$added" "$added.lines"
