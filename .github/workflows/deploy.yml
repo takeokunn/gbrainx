@@ -32,7 +32,7 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: |
-          case "$CLOUDFLARE_ENV" in dev|submission) ;; *) exit 1 ;; esac
+          case "$CLOUDFLARE_ENV" in dev) ;; *) exit 1 ;; esac
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
