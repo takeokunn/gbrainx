@@ -31,9 +31,10 @@
   },
   "product": {
     "rfs": "unset",
-    "user": "unset",
-    "problem": "unset",
-    "first_customer": "unset"
+    "user": "メモリを出品するクリエイターと、実行中に知識を買う Claude Code",
+    "problem": "エージェントは同じエラーでループする / 解決策は誰かのメモの中にある / メモには鍵や社内情報が混ざっていて共有できない",
+    "first_customer": "unset",
+    "name": "GbrainX"
   },
   "budget": {
     "usd_per_stage": 2,

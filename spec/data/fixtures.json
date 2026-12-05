@@ -1,0 +1,34 @@
+{
+  "memoryPages": [
+    { "id": "nixos-stdenv", "expertise": true },
+    { "id": "pkg-config", "expertise": true },
+    { "id": "openssl-dev-output", "expertise": true },
+    { "id": "acme-edge-server", "expertise": false },
+    { "id": "standup-notes", "expertise": false },
+    { "id": "oncall-rotation", "expertise": false },
+    { "id": "customer-8812", "expertise": false },
+    { "id": "aws-prod-account", "expertise": false }
+  ],
+  "pack": {
+    "title": "NixOS Native C-Lib Linking Fix",
+    "nodes": ["nixos-stdenv", "pkg-config", "openssl-dev-output"],
+    "scrubbed": [
+      { "before": "AKIA4XZ7Q2EX…", "after": "[REDACTED_AWS_KEY]" },
+      { "before": "internal.corp.local", "after": "[REDACTED_HOST]" },
+      { "before": "ghp_EXAMPLEa91f…", "after": "[REDACTED_GH_TOKEN]" }
+    ],
+    "eval": { "without": "0/3", "with": "3/3", "lift": "0% → 100%" },
+    "price": "$0.50",
+    "confidence": "98%"
+  },
+  "agent": {
+    "command": "nix build · aarch64",
+    "error": "ld: cannot find -lssl",
+    "budgetBefore": "$10.00",
+    "budgetAfter": "$9.50",
+    "royaltyBefore": "+$0.00",
+    "royaltyAfter": "+$0.45",
+    "attempt3Seconds": "1.2s",
+    "diff": ["+ nativeBuildInputs = [ pkg-config ];", "+ buildInputs = [ openssl ];"]
+  }
+}
