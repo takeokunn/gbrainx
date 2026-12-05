@@ -261,6 +261,32 @@ test.describe("Claude Code and earnings", () => {
     await expect(page.getByText(/装着|mount/i)).toHaveCount(0);
   });
 
+  test("six-click presentation fits a 390px viewport", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+    const languageButtons = page.getByRole("group", { name: t.language }).getByRole("button");
+    await expect(languageButtons).toHaveText(["EN", "JA"]);
+    const width = async () => page.evaluate(() => document.documentElement.scrollWidth);
+    await expect.poll(width).toBeLessThanOrEqual(390);
+    await upload(page);
+    await review(page);
+    await expect.poll(width).toBeLessThanOrEqual(390);
+    await page.getByRole("button", { name: t.compile }).click();
+    await expect(page.getByRole("button", { name: t.publish })).toBeVisible({ timeout: 8000 });
+    await expect.poll(width).toBeLessThanOrEqual(390);
+    await page.getByRole("button", { name: t.publish }).click();
+    await page.getByRole("button", { name: t.play }).click();
+    await expect(page.getByRole("button", { name: t.toEarn })).toBeVisible({ timeout: 6000 });
+    await expect.poll(width).toBeLessThanOrEqual(390);
+    await page.getByRole("button", { name: t.toEarn }).click();
+    await expect(page.locator("[aria-live=polite]")).toContainText(t.info.eEarned);
+    await expect.poll(width).toBeLessThanOrEqual(390);
+    const table = page.locator("table");
+    for (const label of [t.colPack, t.colMounts, t.colEarned]) await expect(table.getByRole("columnheader", { name: label, exact: true })).toBeVisible();
+    for (const label of [t.colPrice, t.colSolved, t.colEval, t.colStatus]) await expect(table.locator("th").filter({ hasText: label })).toBeHidden();
+    console.log(`390px scrollWidth: ${await width()}`);
+  });
+
   test("session phases follow the timetable and update earnings once", async ({ page }) => {
     await open(page);
     await toAgentViaPublish(page);

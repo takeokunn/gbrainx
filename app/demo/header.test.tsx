@@ -43,8 +43,8 @@ describe("Header", () => {
       [getDict("en").tabFactory, String(selected === "factory")],
       [getDict("en").tabAgent, String(selected === "agent")],
       [getDict("en").tabEarn, String(selected === "earnings")],
-      ["JA", "false"],
       ["EN", "true"],
+      ["JA", "false"],
     ]);
     expect(html).toContain(`aria-label="${getDict("en").viewsLabel}"`);
     expect(html).toContain(`aria-label="${getDict("en").progressLabel}"`);
@@ -67,7 +67,7 @@ describe("Header", () => {
     expect(buttons).toHaveLength(6);
     for (const button of buttons) button({});
     expect(callbacks.setView.mock.calls).toEqual([["factory"], ["agent"], ["earnings"]]);
-    expect(callbacks.setLang.mock.calls).toEqual([["ja"], ["en"]]);
+    expect(callbacks.setLang.mock.calls).toEqual([["en"], ["ja"]]);
     expect(callbacks.restart.mock.calls).toEqual([[]]);
   });
 });

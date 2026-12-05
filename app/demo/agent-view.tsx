@@ -7,11 +7,11 @@ export function AgentView({ view, data }: { view: DemoView; data: TerminalData }
   const phase = state.tPhase;
   const running = phase > 0 && phase < 6;
   const button = { border: 0, borderRadius: 999, padding: "12px 20px", cursor: "pointer", fontWeight: 600 } as const;
-  return <section style={{ maxWidth: 1000, margin: "0 auto", padding: "30px 24px 48px" }}>
-    <style>{`@keyframes demo-cursor { 50% { opacity: 0; } }`}</style>
-    <div style={{ background: palette.navy, color: palette.textOnNavy, borderRadius: 16, overflow: "hidden", fontFamily: '"JetBrains Mono", monospace', fontSize: 13, lineHeight: 1.9 }}>
+  return <section className="demo-agent" style={{ maxWidth: 1000, margin: "0 auto", padding: "30px 24px 48px" }}>
+    <style>{`@keyframes demo-cursor { 50% { opacity: 0; } } @media(max-width:640px){.demo-agent{padding-left:14px!important;padding-right:14px!important}.demo-term{font-size:11.5px!important;line-height:1.7!important}.demo-term-body{padding:16px 14px!important}}`}</style>
+    <div className="demo-term" style={{ background: palette.navy, color: palette.textOnNavy, borderRadius: 16, overflow: "hidden", fontFamily: '"JetBrains Mono", monospace', fontSize: 13, lineHeight: 1.9 }}>
       <div style={{ padding: "12px 20px", borderBottom: `1px solid ${palette.navyBorder}` }}>● ● ● <span style={{ marginLeft: 16 }}>{t.termTitle}</span></div>
-      <div style={{ padding: "22px 24px", overflowWrap: "anywhere" }}>
+      <div className="demo-term-body" style={{ padding: "22px 24px", overflowWrap: "anywhere" }}>
         {data.rows.filter(row => row.phase <= phase).map((row, index) => (
           <div key={index} data-t-phase={row.phase || undefined}>{row.content}</div>
         ))}

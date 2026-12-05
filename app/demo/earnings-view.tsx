@@ -36,7 +36,8 @@ export function EarningsView(props: EarningsProps) {
   const columns = [t.colPack, t.colPrice, t.colMounts, t.colSolved, t.colEval, t.colEarned, t.colStatus];
 
   return (
-    <section style={{ padding: "32px 24px 48px" }}>
+    <section className="demo-earnings" style={{ padding: "32px 24px 48px" }}>
+      <style>{`@media(max-width:640px){.demo-earnings{padding-left:14px!important;padding-right:14px!important}.demo-earnings table{min-width:0!important;table-layout:fixed}.demo-earnings .demo-mhide{display:none}.demo-earnings td,.demo-earnings th{overflow-wrap:anywhere}.demo-earnings p,.demo-earnings small{overflow-wrap:anywhere}}`}</style>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
         <div><h1>{t.earnTitle}</h1><p>{t.earnSub}</p></div>
         <div>
@@ -73,14 +74,14 @@ export function EarningsView(props: EarningsProps) {
       <div style={{ ...card, marginTop: 16, overflowX: "auto" }}>
         <h2>{t.packsTitle}</h2>
         <table style={{ width: "100%", textAlign: "left", borderCollapse: "collapse", minWidth: 700 }}>
-          <thead><tr>{columns.map(x => <th key={x} style={{ padding: 8 }}>{x}</th>)}</tr></thead>
+          <thead><tr>{columns.map((x, i) => <th key={x} className={i === 0 || i === 2 || i === 5 ? undefined : "demo-mhide"} style={{ padding: 8 }}>{x}</th>)}</tr></thead>
           <tbody>
             {data.packs.map((pack) => (
               <tr key={pack.title} style={{ background: pack.highlight ? palette.greenPale : undefined }}>
                 <td style={{ padding: 8 }}><strong>{pack.title}</strong><br /><small>{pack.meta}</small></td>
-                <td>{pack.price}</td><td>{pack.uses}</td>
-                <td>{pack.solved}</td><td>{pack.eval}</td>
-                <td>{pack.earned}</td><td>{pack.status}</td>
+                <td className="demo-mhide">{pack.price}</td><td>{pack.uses}</td>
+                <td className="demo-mhide">{pack.solved}</td><td className="demo-mhide">{pack.eval}</td>
+                <td>{pack.earned}</td><td className="demo-mhide">{pack.status}</td>
               </tr>
             ))}
           </tbody>

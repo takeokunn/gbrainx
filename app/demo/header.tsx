@@ -17,6 +17,7 @@ export function Header({ view }: { view: DemoView }) {
 
   return (
     <header style={{ background: palette.navy, color: palette.white }}>
+      <style>{`.demo-tab{white-space:nowrap}@media(max-width:640px){.demo-hdrtag{display:none}.demo-tab{padding:7px 10px!important;font-size:12px!important}}`}</style>
       <div style={{ maxWidth: 1320, margin: "0 auto", padding: "12px 24px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 20 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <svg width="22" height="22" viewBox="0 0 28 28" aria-hidden="true">
@@ -27,12 +28,12 @@ export function Header({ view }: { view: DemoView }) {
             <path d="M9 9L19 14L9 19" stroke={palette.navy} strokeWidth="1.6" fill="none" strokeLinejoin="round" />
           </svg>
           <span style={{ fontWeight: 600, fontSize: 16 }}>GbrainX</span>
-          <span style={{ fontSize: 12, color: palette.headerAccent, border: `1px solid ${palette.navyBorder}`, borderRadius: 999, padding: "2px 10px" }}>{t.ext}</span>
+          <span className="demo-hdrtag" style={{ fontSize: 12, color: palette.headerAccent, border: `1px solid ${palette.navyBorder}`, borderRadius: 999, padding: "2px 10px" }}>{t.ext}</span>
         </div>
         <nav aria-label={t.viewsLabel} style={{ display: "flex", gap: 4, padding: 4, background: palette.navyRaised, borderRadius: 999 }}>
-          <button type="button" onClick={() => actions.setView("factory")} aria-pressed={state.view === "factory"} style={tabStyle(state.view === "factory")}>{t.tabFactory}</button>
-          <button type="button" onClick={() => actions.setView("agent")} aria-pressed={state.view === "agent"} style={tabStyle(state.view === "agent")}>{t.tabAgent}</button>
-          <button type="button" onClick={() => actions.setView("earnings")} aria-pressed={state.view === "earnings"} style={tabStyle(state.view === "earnings")}>{t.tabEarn}</button>
+          <button className="demo-tab" type="button" onClick={() => actions.setView("factory")} aria-pressed={state.view === "factory"} style={tabStyle(state.view === "factory")}>{t.tabFactory}</button>
+          <button className="demo-tab" type="button" onClick={() => actions.setView("agent")} aria-pressed={state.view === "agent"} style={tabStyle(state.view === "agent")}>{t.tabAgent}</button>
+          <button className="demo-tab" type="button" onClick={() => actions.setView("earnings")} aria-pressed={state.view === "earnings"} style={tabStyle(state.view === "earnings")}>{t.tabEarn}</button>
         </nav>
         <div style={{ flex: "1 1 auto" }} />
         <div role="img" aria-label={t.progressLabel} style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -41,8 +42,8 @@ export function Header({ view }: { view: DemoView }) {
           ))}
         </div>
         <div role="group" aria-label={t.language} style={{ display: "flex", border: `1px solid ${palette.navyBorder}`, borderRadius: 999, overflow: "hidden" }}>
-          <button type="button" onClick={() => actions.setLang("ja")} aria-pressed={state.lang === "ja"} style={langStyle(state.lang === "ja")}>JA</button>
-          <button type="button" onClick={() => actions.setLang("en")} aria-pressed={state.lang === "en"} style={{ ...langStyle(state.lang === "en"), borderLeft: `1px solid ${palette.navyBorder}` }}>EN</button>
+          <button type="button" onClick={() => actions.setLang("en")} aria-pressed={state.lang === "en"} style={langStyle(state.lang === "en")}>EN</button>
+          <button type="button" onClick={() => actions.setLang("ja")} aria-pressed={state.lang === "ja"} style={{ ...langStyle(state.lang === "ja"), borderLeft: `1px solid ${palette.navyBorder}` }}>JA</button>
         </div>
         <button type="button" onClick={() => actions.restart()} aria-label={t.restart} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 36, height: 36, border: `1px solid ${palette.navyBorder}`, background: "transparent", color: palette.textOnNavy, borderRadius: 8, cursor: "pointer" }}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

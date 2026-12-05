@@ -33,7 +33,7 @@ const CSS = `
 .fv-btn:hover:not(:disabled){background:${palette.blue}}
 .fv-chip:hover{border-color:${palette.blue}}
 .fv-root button:focus-visible{outline:2px solid ${palette.navy};outline-offset:2px}
-@media(max-width:600px){.fv-gates>div>div:last-child{width:70px!important}.fv-root section{max-width:100%!important}.fv-results{grid-template-columns:minmax(0,1fr)!important}}
+@media(max-width:640px){.fv-root{padding-left:14px!important;padding-right:14px!important}.fv-gcell{width:66px!important}.fv-gcirc{width:46px!important;height:46px!important}.fv-gline{margin-top:22px!important}.fv-glabel{font-size:11.5px!important;text-align:center}.fv-gstat{font-size:10.5px!important}.fv-root section{max-width:100%!important}.fv-results{grid-template-columns:minmax(0,1fr)!important}}
 `;
 
 function Brain({ color = palette.mutedLight }: { color?: string }) {
@@ -331,6 +331,7 @@ export function FactoryView({ view, data }: { view: DemoView; data: FactoryData 
               >
                 {gate.hasLine && (
                   <div
+                    className="fv-gline"
                     style={{
                       flex: "1 1 auto",
                       height: 1,
@@ -341,6 +342,7 @@ export function FactoryView({ view, data }: { view: DemoView; data: FactoryData 
                   />
                 )}
                 <div
+                  className="fv-gcell"
                   style={{
                     display: "flex",
                     flexDirection: "column",
@@ -350,6 +352,7 @@ export function FactoryView({ view, data }: { view: DemoView; data: FactoryData 
                   }}
                 >
                   <div
+                    className="fv-gcirc"
                     style={{
                       position: "relative",
                       width: 64,
@@ -378,8 +381,8 @@ export function FactoryView({ view, data }: { view: DemoView; data: FactoryData 
                     )}
                     <GateIcon index={gate.index} />
                   </div>
-                  <span style={{ fontSize: 13, fontWeight: 600 }}>{gate.label}</span>
-                  <span style={{ fontFamily: MONO, fontSize: 12, color: gate.statColor }}>
+                  <span className="fv-glabel" style={{ fontSize: 13, fontWeight: 600 }}>{gate.label}</span>
+                  <span className="fv-gstat" style={{ fontFamily: MONO, fontSize: 12, color: gate.statColor }}>
                     {gate.stat}
                   </span>
                 </div>
