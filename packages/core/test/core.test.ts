@@ -28,9 +28,16 @@ const input = {
   title: 'Stripe Double-Charge Prevention',
   version: 'v1',
   domain: 'payments',
-  errorSignatures: ['duplicate charge', 'double charge on retry'],
+  errorSignatures: ['duplicate charge', 'double charge on retry', 'retry payment'],
   eval: { without: '0/3', with: '3/3', recorded: true as const },
   createdAt: '2026-01-01T00:00:00Z',
+  staticEvaluation: {
+    distilled: {
+      fields: Object.fromEntries(['symptom', 'cause', 'fix', 'avoid', 'verify'].map((field) => [field, [{ text: `Details for ${field}`, sourceId: 'stripe-idempotency#1' }]])) as import('../src').DistilledPack['fields'],
+      errorSignatures: ['duplicate charge', 'double charge on retry', 'retry payment'], sourceIds: ['stripe-idempotency#1'], nodes: [],
+    },
+    testNames: ['unrelated test'], testCode: [], keywords: ['## symptom', '## cause'],
+  },
 };
 
 function demoPack(): Pack {

@@ -8,8 +8,11 @@ describe('wikilink resolution', () => {
       { name: 'middle.md', markdown: '# Middle\n\nSee [[notes/first]].' },
       { name: 'last.md', markdown: '# Last\n\nUseful notes.' },
     ]);
-    expect(checkDistillation(distill(pages)).connected).toBe(true);
-    const pack = createPack(pages, { title: 'Example', domain: 'notes', version: 'v1', errorSignatures: ['example'], eval: { without: 'before', with: 'after', recorded: true }, createdAt: '2026-01-01' });
+    const distilled = distill(pages);
+    expect(checkDistillation(distilled).connected).toBe(true);
+    for (const field of ['symptom', 'cause', 'fix', 'avoid', 'verify'] as const) distilled.fields[field] = [{ text: 'Useful notes', sourceId: 'last#2' }];
+    distilled.errorSignatures = ['example error', 'retry failure', 'other problem'];
+    const pack = createPack(pages, { title: 'Example', domain: 'notes', version: 'v1', errorSignatures: distilled.errorSignatures, eval: { without: 'before', with: 'after', recorded: true }, createdAt: '2026-01-01', staticEvaluation: { distilled, testNames: ['unrelated test'], testCode: [], keywords: ['## symptom', '## cause'] } });
     expect(pack.nodes).toEqual(['first', 'last', 'middle']);
     expect(pack.pages[0].markdown).toContain('[[notes/last.md|last]]');
   });

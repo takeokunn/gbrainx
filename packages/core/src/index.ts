@@ -1,6 +1,7 @@
 import { buildForbiddenDictionary, rescan, scrubDetailed, type ForbiddenDictionary } from './scrub';
 import { buy } from './commerce';
-import { distill, distilledMarkdown } from './distill';
+import { distilledMarkdown, evaluateKeywords, evaluateStatic, type DistilledField, type DistilledPack } from './distill';
+import { classifyParagraphs } from './prune';
 import { resolveLink } from './links';
 export * from './scrub';
 export * from './prune';
@@ -71,8 +72,11 @@ export function parse(files: { name: string; markdown: string }[]): Page[] {
   });
 }
 
-export type PackInput = { title: string; version: string; domain: string; errorSignatures: string[]; eval: Pack['eval']; priceUsd?: number; author?: Pack['author']; createdAt: string; existingIds?: string[]; forbiddenDictionary?: ForbiddenDictionary };
+export type PackInput = { title: string; version: string; domain: string; errorSignatures: string[]; eval: Pack['eval']; priceUsd?: number; author?: Pack['author']; createdAt: string; existingIds?: string[]; forbiddenDictionary?: ForbiddenDictionary; staticEvaluation: { distilled: DistilledPack; testNames: string[]; testCode: string[]; keywords: string[] } };
 export function createPack(pages: Page[], input: PackInput): Pack {
+  if (!input.staticEvaluation || !Array.isArray(input.staticEvaluation.testNames) || !Array.isArray(input.staticEvaluation.testCode) || !Array.isArray(input.staticEvaluation.keywords) || !input.staticEvaluation.distilled) throw new Error('Static evaluation input is required');
+  const { testNames, testCode, keywords } = input.staticEvaluation;
+  if (![...testNames, ...testCode].some((value) => typeof value === 'string' && value.trim()) || [...testNames, ...testCode].some((value) => typeof value !== 'string')) throw new Error('Static evaluation input is required');
   const signatures = input.errorSignatures.map((value) => value.trim()).filter(Boolean);
   if (!signatures.length) throw new Error('At least one error signature is required');
   if (!input.title.trim()) throw new Error('A title is required');
@@ -127,21 +131,33 @@ export function createPack(pages: Page[], input: PackInput): Pack {
     if (sanitized.remaining) throw new Error('Sensitive data remains after scrubbing');
     return { id: page.id, markdown: sanitized.markdown };
   });
-  const safeDistillPages = ordered.map((page, index) => ({ ...page, markdown: safePages[index].markdown }));
-  const distilled = distill(safeDistillPages);
-  const sanitizedSummary = scrubPackText(distilledMarkdown(distilled));
-  if (sanitizedSummary.remaining) throw new Error('Sensitive data remains after scrubbing');
-  const sections = sanitizedSummary.markdown.split(/(?=^## (?:symptom|cause|fix|avoid|verify)\n\n)/m).filter(Boolean);
-  const summary = sections.map((value) => {
-    const section = value.trimEnd();
-    if (section.length <= 398) return section;
-    let end = 397;
-    if (/[\uD800-\uDBFF]/.test(section[end - 1])) end--;
-    return `${section.slice(0, end)}…`;
-  }).join('\n\n');
-  if ([result.markdown, summary, ...safePages.map((page) => page.markdown)].some((value) => rescan(value, dictionary) > 0)) {
-    throw new Error('Sensitive data remains after scrubbing');
+  const fields: DistilledField[] = ['symptom', 'cause', 'fix', 'avoid', 'verify'];
+  const provided = input.staticEvaluation.distilled;
+  const validSources = new Set(classifyParagraphs(ordered).filter((paragraph) => paragraph.class === 'expertise' || paragraph.class === 'personal').map((paragraph) => paragraph.id));
+  if (!provided.fields || !Array.isArray(provided.errorSignatures) || signatures.join('\n') !== provided.errorSignatures.join('\n')) throw new Error('Static evaluation failed');
+  const sanitizedFields = {} as DistilledPack['fields'];
+  for (const field of fields) {
+    if (!Array.isArray(provided.fields[field])) throw new Error('Static evaluation failed');
+    sanitizedFields[field] = provided.fields[field].map((entry) => {
+      if (!entry || typeof entry.text !== 'string' || typeof entry.sourceId !== 'string' || !validSources.has(entry.sourceId)) throw new Error('Static evaluation failed');
+      const result = scrubPackText(entry.text);
+      if (result.remaining) throw new Error('Sensitive data remains after scrubbing');
+      return { text: result.markdown, sourceId: entry.sourceId };
+    });
   }
+  const distilled: DistilledPack = { fields: sanitizedFields, errorSignatures: signatures, sourceIds: [...validSources], nodes: ordered.map(({ id, links }) => ({ id, links: links.map((link) => resolveLink(link, ids) ?? link) })) };
+  while (distilledMarkdown(distilled).length > 2000) {
+    const entries = fields.flatMap((field) => distilled.fields[field]);
+    const longest = entries.reduce((a, b) => a.text.length >= b.text.length ? a : b);
+    if (longest.text.length <= 1) throw new Error('Static evaluation failed');
+    let end = Math.max(1, longest.text.length - (distilledMarkdown(distilled).length - 2000) - 1);
+    if (/[\uD800-\uDBFF]/.test(longest.text[end - 1])) end--;
+    longest.text = longest.text.slice(0, end) + (end < longest.text.length - 1 ? '…' : '');
+  }
+  const summary = distilledMarkdown(distilled);
+  const targets = [...testNames, ...testCode].filter((value) => value.trim());
+  if (!evaluateStatic({ pack: distilled, testNames, testCode, dictionary }).passed || keywords.length < 2 || keywords.length > 3 || keywords.some((value) => typeof value !== 'string' || !value.trim()) || !evaluateKeywords(summary, keywords).passed || [result.markdown, ...safePages.map((page) => page.markdown)].some((text) => targets.some((target) => text.includes(target)))) throw new Error('Static evaluation failed');
+  if ([result.markdown, summary, ...safePages.map((page) => page.markdown)].some((value) => rescan(value, dictionary) > 0)) throw new Error('Sensitive data remains after scrubbing');
   return { id, title: input.title, version: input.version, domain: input.domain, errorSignatures: signatures, nodes: ordered.map((page) => page.id), markdown: result.markdown, summary, pages: safePages, scrubbed: result.scrubbed, eval: input.eval, priceUsd, author: input.author ?? 'you', createdAt: input.createdAt };
 }
 

@@ -1,6 +1,6 @@
 import {
-  buildForbiddenDictionary, checkDistillation, classify, classifyParagraphs, distill, distilledMarkdown,
-  evaluateKeywords, evaluateStatic, hasUnconfirmedParagraphs, passesPruning, rescan, scrubDetailed,
+  buildForbiddenDictionary, checkDistillation, classify, classifyParagraphs, createPack, distill, distilledMarkdown, parse,
+  evaluateKeywords, evaluateStatic, hasUnconfirmedParagraphs, passesPruning, scrubDetailed,
   type CitedText, type DistilledField, type DistilledPack, type ForbiddenDictionary,
   type Pack, type Page, type Paragraph, type ScrubResult, type StaticEvaluation,
 } from "../../packages/core/src/index";
@@ -57,6 +57,27 @@ function clearWork(state: FactoryState): FactoryState {
     evaluation: { ...state.evaluation, static: null, keyword: null } };
 }
 
+export function createFactoryPack(state: FactoryState, createdAt: string): Pack {
+  if (!state.distilled || !state.scrub) throw new Error("コンパイルが必要です。");
+  const sourceIds = new Map<string, string>();
+  const pages = state.pages.flatMap((page) => {
+    const retained = state.paragraphs.filter((paragraph) => paragraph.pageId === page.id && paragraph.keep);
+    if (!retained.length) return [];
+    retained.forEach((paragraph, index) => sourceIds.set(paragraph.id, `${page.id}#${index + 1}`));
+    const markdown = retained.map((paragraph) => paragraph.markdown).join("\n\n");
+    return [{ ...page, markdown, links: parse([{ name: `${page.id}.md`, markdown }])[0].links, keep: true }];
+  });
+  const fields = Object.fromEntries(Object.entries(state.distilled.fields).map(([field, entries]) => [field,
+    entries.map((entry) => ({ ...entry, sourceId: sourceIds.get(entry.sourceId) ?? "" }))])) as DistilledPack["fields"];
+  const distilled = { ...state.distilled, fields };
+  return createPack(pages, {
+    title: state.title, domain: state.domain, version: "v1", errorSignatures: distilled.errorSignatures,
+    eval: { without: "事前に記録した結果", with: "事前に記録した結果", recorded: true }, createdAt,
+    forbiddenDictionary: state.scrub.dictionary,
+    staticEvaluation: { distilled, testNames: state.evaluation.testNames, testCode: [...state.evaluation.testCode, ...state.evaluation.problem.split(/\r?\n/)], keywords: state.evaluation.keywords },
+  });
+}
+
 function recompute(state: FactoryState, distilled: DistilledPack): FactoryState {
   const retained = state.paragraphs.filter((paragraph) => paragraph.keep);
   const retainedIds = new Set(retained.map((paragraph) => paragraph.pageId));
@@ -106,20 +127,7 @@ export function factoryReducer(state: FactoryState, action: FactoryAction): Fact
     case "field": return { ...state, [action.field]: action.value, draft: null, stage: 3 };
     case "draft": {
       if (!state.pruningPassed || !state.distillationCheck?.passed || !state.scrub?.confirmed || state.scrub.result.remaining !== 0 || !state.evaluation.problem.trim() || !state.evaluation.static?.passed || state.evaluation.keywords.length < 2 || state.evaluation.keywords.length > 3 || !state.evaluation.keyword?.passed) return state;
-      const nodes = state.distilled!.nodes.map((node) => node.id);
-      const signatures = state.distilled!.errorSignatures.map((signature) => scrubDetailed(signature, state.scrub!.dictionary));
-      const metadata = [action.draft.id, action.draft.title, action.draft.domain, action.draft.version, action.draft.createdAt, action.draft.eval.without, action.draft.eval.with, ...nodes];
-      if (metadata.some((value) => rescan(value, state.scrub!.dictionary) !== 0) || signatures.some((result) => result.remaining !== 0)) return state;
-      const summary = state.scrub.result.markdown;
-      if (summary.length > 2000 || rescan(summary, state.scrub.dictionary) !== 0) return state;
-      const pages = state.pages.flatMap((page) => {
-        const retained = state.paragraphs.filter((paragraph) => paragraph.pageId === page.id && paragraph.keep);
-        if (!retained.length) return [];
-        const result = scrubDetailed(retained.map((paragraph) => paragraph.markdown).join("\n\n"), state.scrub!.dictionary);
-        return [{ id: page.id, ...result }];
-      });
-      if (pages.some((page) => page.remaining !== 0 || rescan(page.markdown, state.scrub!.dictionary) !== 0)) return state;
-      return { ...state, draft: { ...action.draft, markdown: summary, summary, pages: pages.map(({ id, markdown }) => ({ id, markdown })), nodes, errorSignatures: signatures.map((result) => result.markdown), scrubbed: state.scrub.result.scrubbed }, stage: 4 };
+      return { ...state, draft: action.draft, stage: 4 };
     }
     case "reset": return { ...initialFactoryState, title: state.title, signature: state.signature, domain: state.domain };
   }

@@ -1,16 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { classify, createPack, parse, rescan, scrubDetailed } from '../src';
+import { classify, createPack, distill, parse, rescan, scrubDetailed } from '../src';
 
 describe('paths, slugs and secrets', () => {
   it('preserves path-shaped text, slug metadata and wikilinks', () => {
     const slug = 'maintaining-reliable-application-deployments';
-    const text = `---\nraw_source: /workspace/knowledge/${slug}.md\n---\n# ${slug}\nSee [[${slug}]] and /workspace/project/${slug}.md`;
-    const page = parse([{ name: `${slug}.md`, markdown: text }])[0];
+    const sections = ['symptom', 'cause', 'fix', 'avoid', 'verify'].map((heading) => `## ${heading}\nReview the deployment process.`).join('\n\n');
+    const text = `---\nraw_source: /workspace/knowledge/${slug}.md\n---\n# ${slug}\nSee [[${slug}]], [[companion]] and /workspace/project/${slug}.md\n\n${sections}`;
+    const pages = parse([{ name: `${slug}.md`, markdown: text }, { name: 'companion.md', markdown: `See [[${slug}]].` }]);
+    const [page] = pages;
     expect(classify(page)).toBe('secret');
+    page.keep = true;
     const scrubbed = scrubDetailed(text);
     expect(scrubbed.markdown).toBe(text.replace(`/workspace/knowledge/${slug}.md`, '[REDACTED_SOURCE_1]'));
     expect(scrubbed.remaining).toBe(0);
-    const pack = createPack([{ ...page, keep: true }], { title: slug, version: 'v1', domain: 'ops', errorSignatures: ['deploy failed'], eval: { without: 'failed', with: 'passed', recorded: true }, createdAt: '2026-01-01' });
+    const errorSignatures = ['deploy failed', 'deployment retry', 'release error'];
+    const pack = createPack(pages, { title: slug, version: 'v1', domain: 'ops', errorSignatures, eval: { without: 'failed', with: 'passed', recorded: true }, createdAt: '2026-01-01', staticEvaluation: { distilled: { ...distill(pages), errorSignatures }, testNames: ['isolated evaluation case'], testCode: [], keywords: ['## symptom', '## cause'] } });
     expect(pack.pages[0].markdown).toContain(`[[${slug}]]`);
     expect(pack.markdown).not.toContain(`/workspace/knowledge/${slug}.md`);
   });

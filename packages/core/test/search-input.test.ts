@@ -1,25 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialStore, createPack, parse, search } from '../src';
 
-const page = { id: 'guide', title: 'Guide', markdown: 'Guidance', links: [], class: 'expertise' as const, keep: true };
-const input = { title: '決済手順', version: 'v1', domain: 'demo', errorSignatures: ['payment failed'], eval: { without: 'fail', with: 'pass', recorded: true as const }, createdAt: '2026-01-01' };
+const pages = parse([{ name: 'guide.md', markdown: '# Guide\n\n[[notes]]' }, { name: 'notes.md', markdown: '# Notes\n\n[[guide]]' }]);
+const errorSignatures = ['payment failed', 'retry failed', 'duplicate payment'];
+const fields = Object.fromEntries(['symptom', 'cause', 'fix', 'avoid', 'verify'].map((field) => [field, [{ text: `Details for ${field}`, sourceId: 'guide#1' }]])) as import('../src').DistilledPack['fields'];
+const staticEvaluation = { distilled: { fields, errorSignatures, sourceIds: ['guide#1'], nodes: [] }, testNames: ['unrelated test'], testCode: [], keywords: ['## symptom', '## cause'] };
+const input = { title: '決済手順', version: 'v1', domain: 'demo', errorSignatures, eval: { without: 'fail', with: 'pass', recorded: true as const }, createdAt: '2026-01-01', staticEvaluation };
 
 describe('pack input and multilingual search', () => {
   it('uses a stable title hash and allocates another id when supplied existing ids', () => {
-    const first = createPack([page], input);
+    const first = createPack(pages, input);
     expect(first.id).toMatch(/^pack-[a-z0-9]+$/);
-    expect(createPack([page], input).id).toBe(first.id);
-    expect(createPack([page], { ...input, existingIds: [first.id] }).id).toBe(`${first.id}-2`);
-    expect(createPack([page], { ...input, title: '別の手順' }).id).not.toBe(first.id);
-    expect(createPack([page], { ...input, title: 'Payment guide' }).id).toBe('payment-guide');
+    expect(createPack(pages, input).id).toBe(first.id);
+    expect(createPack(pages, { ...input, existingIds: [first.id] }).id).toBe(`${first.id}-2`);
+    expect(createPack(pages, { ...input, title: '別の手順' }).id).not.toBe(first.id);
+    expect(createPack(pages, { ...input, title: 'Payment guide' }).id).toBe('payment-guide');
   });
 
   it('rejects malformed evaluation and author values', () => {
     const extraEvaluation = { ...input.eval, extra: 'data' };
-    expect(() => createPack([page], { ...input, eval: extraEvaluation })).toThrow('Invalid evaluation');
-    expect(() => createPack([page], { ...input, eval: { ...input.eval, recorded: false } as never })).toThrow('Invalid evaluation');
-    expect(() => createPack([page], { ...input, author: 'unknown' as never })).toThrow('Invalid author');
-    expect(() => createPack([page], { ...input, priceUsd: null as never })).toThrow('Invalid price');
+    expect(() => createPack(pages, { ...input, eval: extraEvaluation })).toThrow('Invalid evaluation');
+    expect(() => createPack(pages, { ...input, eval: { ...input.eval, recorded: false } as never })).toThrow('Invalid evaluation');
+    expect(() => createPack(pages, { ...input, author: 'unknown' as never })).toThrow('Invalid author');
+    expect(() => createPack(pages, { ...input, priceUsd: null as never })).toThrow('Invalid price');
   });
 
   it('matches overlapping Japanese bigrams', () => {

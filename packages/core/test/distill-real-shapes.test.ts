@@ -3,23 +3,28 @@ import { classify, createPack, distill, parse } from '../src';
 
 const input = {
   title: 'payment-retry-investigation-notes', version: 'v1', domain: 'payments',
-  errorSignatures: ['duplicate charge'], eval: { without: 'not recorded', with: 'not recorded', recorded: true as const },
+  errorSignatures: ['duplicate charge', 'payment retry', 'repeated request'], eval: { without: 'not recorded', with: 'not recorded', recorded: true as const },
   createdAt: '2026-01-01',
 };
 
+const sections = ['症状', '原因', '直し方', '避ける', '確認'];
+function packInput(pages: ReturnType<typeof parse>) {
+  return { ...input, staticEvaluation: { distilled: { ...distill(pages), errorSignatures: input.errorSignatures }, testNames: ['isolated evaluation case'], testCode: [], keywords: ['## symptom', '## cause'] } };
+}
+
 describe('realistic document shapes', () => {
   it('accepts long slug metadata and keeps slug wikilinks', () => {
-    const pages = parse([{ name: 'payment-processing-retry-investigation-notes.md', markdown: '# Payment retry investigation\n\nSee [[payment-processing-retry-investigation-notes]].' }]);
-    const pack = createPack(pages, input);
-    expect(pack.nodes).toEqual(['payment-processing-retry-investigation-notes']);
+    const pages = parse([{ name: 'payment-processing-retry-investigation-notes.md', markdown: '# Payment retry investigation\n\nSee [[payment-processing-retry-investigation-notes]] and [[companion]].\n\n' + sections.map((heading) => `## ${heading}\nPayment retries need review.`).join('\n\n') }, { name: 'companion.md', markdown: 'See [[payment-processing-retry-investigation-notes]].' }]);
+    const pack = createPack(pages, packInput(pages));
+    expect(pack.nodes).toEqual(['payment-processing-retry-investigation-notes', 'companion']);
     expect(pack.markdown).toContain('[[payment-processing-retry-investigation-notes]]');
   });
 
   it('caps summary without discarding later fields', () => {
     const long = 'a useful explanation '.repeat(45);
-    const sections = ['症状', '原因', '直し方', '避ける', '確認'].map((heading) => `## ${heading}\n${long}`);
-    const pages = parse([{ name: 'notes.md', markdown: sections.join('\n\n') }]);
-    const pack = createPack(pages, input);
+    const text = sections.map((heading) => `## ${heading}\n${long}`);
+    const pages = parse([{ name: 'notes.md', markdown: 'See [[companion]].\n\n' + text.join('\n\n') }, { name: 'companion.md', markdown: 'See [[notes]].' }]);
+    const pack = createPack(pages, packInput(pages));
     expect(pack.summary.length).toBeLessThanOrEqual(2000);
     for (const field of ['symptom', 'cause', 'fix', 'avoid', 'verify']) expect(pack.summary).toContain(`## ${field}`);
     expect(pack.summary).toContain('…');
@@ -32,7 +37,7 @@ describe('realistic document shapes', () => {
     expect(result.fallbackCandidates?.every((item) => item.confidence < 0.7 && result.sourceIds.includes(item.sourceId))).toBe(true);
     expect(result.errorSignatures.length).toBeGreaterThan(0);
     expect(Object.values(result.fields).every((entries) => entries.length === 0)).toBe(true);
-    expect(createPack(pages, { ...input, errorSignatures: result.errorSignatures }).summary.length).toBeLessThanOrEqual(2000);
+    expect(() => createPack(pages, { ...input, errorSignatures: result.errorSignatures, staticEvaluation: { distilled: result, testNames: ['isolated evaluation case'], testCode: [], keywords: ['## symptom', '## cause'] } })).toThrow('Static evaluation failed');
   });
 
   it('offers search candidates when the only recognized heading is verify', () => {

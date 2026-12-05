@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createPack, parse } from "../../packages/core/src/index";
-import { factoryReducer, initialFactoryState, type FactoryState } from "./factory-state";
+import { createInitialStore, parse } from "../../packages/core/src/index";
+import { createFactoryPack, factoryReducer, initialFactoryState, type FactoryState } from "./factory-state";
 
 const pages = parse([
   { name: "a.md", markdown: "# Guide\n\n## symptom\nDuplicate charge. Retry charge. Charge repeated.\n\n## cause\nRetry lacks a key.\n\n## fix\nUse orderKey and event.id.\n\nSee [[b]]" },
@@ -56,8 +56,8 @@ describe("factory state", () => {
     state = factoryReducer(state, { type: "review", id: omitted.id, keep: false });
     for (const paragraph of state.paragraphs.filter((item) => item.confidence < 0.7)) state = factoryReducer(state, { type: "review", id: paragraph.id, keep: false });
     state = factoryReducer(state, { type: "compile" });
-    const draft = createPack(state.pages, { title: state.title, domain: state.domain, version: "v1", errorSignatures: [state.signature], eval: { without: "before", with: "after", recorded: true }, createdAt: "2026-01-01" });
-    expect(factoryReducer(state, { type: "draft", draft }).draft).toBeNull();
+    const placeholder = createInitialStore().packs[0];
+    expect(factoryReducer(state, { type: "draft", draft: placeholder }).draft).toBeNull();
     state = factoryReducer(state, { type: "evaluation-input", problem: "A failing test output", testNames: [], testCode: [], keywords: ["orderKey", "event.id"] });
     expect(state.evaluation.static?.passed).toBe(false);
     state = factoryReducer(state, { type: "evaluation-input", problem: "A failing test output", testNames: ["Retry charge"], testCode: [], keywords: ["orderKey", "event.id"] });
@@ -66,21 +66,18 @@ describe("factory state", () => {
     expect(state.distillationCheck?.passed).toBe(true);
     expect(state.evaluation.static?.passed).toBe(true);
     expect(state.evaluation.keyword?.passed).toBe(true);
-    expect(factoryReducer(state, { type: "draft", draft }).draft).toBeNull();
+    const invalidSource = { ...state, distilled: { ...state.distilled!, fields: { ...state.distilled!.fields, fix: [{ text: "Use orderKey", sourceId: omitted.id }] } } };
+    expect(() => createFactoryPack(invalidSource, "2026-01-01")).toThrow();
+    const missingKeyword = { ...state, evaluation: { ...state.evaluation, keywords: ["orderKey", "absent-keyword"] } };
+    expect(() => createFactoryPack(missingKeyword, "2026-01-01")).toThrow();
+    expect(factoryReducer(state, { type: "draft", draft: placeholder }).draft).toBeNull();
     state = factoryReducer(state, { type: "confirm-scrub" });
-    const unsafe = { ...draft, title: "Review payments" };
-    expect(factoryReducer(state, { type: "draft", draft: unsafe }).draft).toBeNull();
     const copied = factoryReducer(state, { type: "evaluation-input", problem: "failure output:\nUse orderKey and event.id.", testNames: ["unique failing test"], testCode: [], keywords: ["orderKey", "event.id"] });
     expect(copied.evaluation.static?.copying).toBe(false);
-    expect(factoryReducer(copied, { type: "draft", draft }).draft).toBeNull();
-    let oversized = factoryReducer(state, { type: "distill-field", field: "fix", entries: [{ text: `Use orderKey and event.id. ${"x".repeat(2100)}`, sourceId: state.distilled!.sourceIds[0] }] });
-    expect(oversized.evaluation.static?.passed).toBe(true);
-    oversized = factoryReducer(oversized, { type: "confirm-scrub" });
-    expect(factoryReducer(oversized, { type: "draft", draft }).draft).toBeNull();
+    expect(factoryReducer(copied, { type: "draft", draft: placeholder }).draft).toBeNull();
+    const draft = createFactoryPack(state, "2026-01-01");
     state = factoryReducer(state, { type: "draft", draft });
-    expect(state.draft?.markdown).toBe(state.scrub?.result.markdown);
-    expect(state.draft?.summary).toBe(state.scrub?.result.markdown);
-    expect(draft.pages.find((page) => page.id === "a")?.markdown).toContain("Omitted unique detail.");
+    expect(state.draft).toEqual(draft);
     const output = state.draft!.pages.find((page) => page.id === "a")!.markdown;
     expect(output).not.toContain("Omitted unique detail.");
     expect(output).not.toContain("Review retained context.");

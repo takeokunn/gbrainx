@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { createInitialStore, createPack, createSkillMarkdown, createSkillZip, parse, scrub, scrubDetailed, search } from '../src';
+import { createInitialStore, createPack, createSkillMarkdown, createSkillZip, distill, parse, scrub, scrubDetailed, search } from '../src';
 
 describe('core regression boundaries', () => {
   it('scrubs a deliberately retained secret before creating a pack', () => {
     const secret = 'sk_' + 'test_' + 'EXAMPLE1';
-    const pages = parse([{ name: 'guide.md', markdown: `Use ${secret} safely.` }]);
+    const pages = parse([{ name: 'guide.md', markdown: `# Guide\n\nSee [[notes]].\n\nUse ${secret} safely.` }, { name: 'notes.md', markdown: '# Notes\n\nSee [[guide]].' }]);
     pages[0].keep = true;
-    const pack = createPack(pages, { title: 'Guide', version: 'v1', domain: 'demo', errorSignatures: ['sample error'], eval: { without: 'fail', with: 'pass', recorded: true }, createdAt: '2026-01-01' });
+    const distilled = distill(pages);
+    for (const field of ['symptom', 'cause', 'fix', 'avoid', 'verify'] as const) distilled.fields[field] = [{ text: 'Example guidance', sourceId: 'notes#1' }];
+    distilled.errorSignatures = ['sample error', 'other failure', 'retry problem'];
+    const pack = createPack(pages, { title: 'Guide', version: 'v1', domain: 'demo', errorSignatures: distilled.errorSignatures, eval: { without: 'fail', with: 'pass', recorded: true }, createdAt: '2026-01-01', staticEvaluation: { distilled, testNames: ['unrelated test'], testCode: [], keywords: ['## symptom', '## cause'] } });
     expect(pack.markdown).not.toContain(secret);
     expect(pack.markdown).toContain('[REDACTED_STRIPE_KEY]');
     expect(pack.scrubbed).toEqual(expect.arrayContaining([{ kind: 'STRIPE_KEY', count: 1 }]));

@@ -1,6 +1,6 @@
 import { useReducer, type DragEvent } from "react";
-import { createPack, parse, scrub, type DistilledField } from "../../packages/core/src/index";
-import { factoryReducer, initialFactoryState } from "./factory-state";
+import { parse, scrub, type DistilledField } from "../../packages/core/src/index";
+import { createFactoryPack, factoryReducer, initialFactoryState } from "./factory-state";
 import { palette } from "../demo/palette";
 
 const card = { background: palette.white, border: `1px solid ${palette.border}`, borderRadius: 20, padding: 20 } as const;
@@ -60,7 +60,7 @@ export function useFactory(setMessage: (message: string) => void) {
   const remaining = scrubResults.reduce((sum, result) => sum + result.remaining, 0);
   function makePack() {
     try {
-      const draft = createPack(state.pages, { title: state.title, domain: state.domain, version: "v1", errorSignatures: [state.signature], eval: { without: "事前に記録した結果", with: "事前に記録した結果", recorded: true }, createdAt: new Date().toISOString() });
+      const draft = createFactoryPack(state, new Date().toISOString());
       dispatch({ type: "draft", draft });
       setMessage("");
     } catch (error) { setMessage(error instanceof Error ? error.message : "パックを作れませんでした。"); }
