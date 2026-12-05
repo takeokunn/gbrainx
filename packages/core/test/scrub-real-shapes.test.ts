@@ -11,7 +11,7 @@ describe('paths, slugs and secrets', () => {
     expect(classify(page)).toBe('expertise');
     expect(page.keep).toBe(true);
     const scrubbed = scrubDetailed(text);
-    expect(scrubbed.markdown).toBe(text.replace(`/workspace/knowledge/${slug}.md`, '[REDACTED_SOURCE_1]'));
+    expect(scrubbed.markdown).toBe(text.replace(`raw_source: /workspace/knowledge/${slug}.md\n`, ''));
     expect(scrubbed.remaining).toBe(0);
     const errorSignatures = ['deploy failed', 'deployment retry', 'release error'];
     const pack = createPack(pages, { title: slug, version: 'v1', domain: 'ops', errorSignatures, eval: { without: 'failed', with: 'passed', recorded: true }, createdAt: '2026-01-01', staticEvaluation: { distilled: { ...distill(pages), errorSignatures }, testNames: ['isolated evaluation case'], testCode: [], keywords: ['## symptom', '## cause'] } });

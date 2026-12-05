@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parse } from '../src';
 import { classifyParagraphs } from '../src/prune';
-import { checkDistillation, distill, distilledMarkdown, evaluateKeywords, evaluateStatic } from '../src/distill';
+import { checkDistillation, distill, distilledMarkdown, evaluateKeywords, evaluateStatic, largestConnectedComponent } from '../src/distill';
 
 const pages = parse([
   { name: 'first.md', markdown: '## 症状\nPayment failed 123 src/log. Retry failed. Duplicate request.\n\n## 原因\nThe key differs.\n\n## 直し方\nUse orderKey. [[second]]' },
@@ -22,7 +22,7 @@ describe('distillation', () => {
     expect(distilledMarkdown(pack)).toContain('Retry failed. [first#1]');
     expect(distilledMarkdown(pack)).toContain('Duplicate request. [first#1]');
     expect(distilledMarkdown(pack)).toContain('Check event.id. [second#2]');
-    expect(checkDistillation(pack)).toEqual({ cited: true, withinLength: true, connected: true, passed: true });
+    expect(checkDistillation(pack)).toEqual({ cited: true, withinLength: true, connected: true, isolatedPageIds: [], passed: true });
   });
 
   it('leaves unmatched fields empty and omits dropped paragraphs', () => {
@@ -43,6 +43,43 @@ describe('distillation', () => {
     expect(checkDistillation(pack).withinLength).toBe(false);
     pack.nodes.push({ id: 'isolated', links: [] });
     expect(checkDistillation(pack).connected).toBe(false);
+    expect(checkDistillation(pack).isolatedPageIds).toEqual(['isolated']);
+    expect(evaluateStatic({ pack, testNames: [], testCode: [] }).isolatedPageIds).toEqual(['isolated']);
+  });
+
+  it('suggests the largest component without changing the isolated-node gate', () => {
+    const nodes = [
+      { id: 'other', links: ['missing'] }, { id: 'path/a', links: ['b'] },
+      { id: 'path/b', links: ['c'] }, { id: 'path/c', links: [] },
+      { id: 'second-a', links: ['second-b'] }, { id: 'second-b', links: [] },
+    ];
+    expect(largestConnectedComponent(nodes)).toEqual(['path/a', 'path/b', 'path/c']);
+    const pack = example(); pack.nodes = nodes;
+    expect(checkDistillation(pack).isolatedPageIds).toEqual(['other']);
+    expect(checkDistillation(pack).connected).toBe(false);
+    expect(largestConnectedComponent([])).toEqual([]);
+  });
+
+  it('suggests cited text for each empty field while excluding forbidden sentences', () => {
+    const source = parse([
+      { name: 'guide.md', markdown: 'A clean error happened. ProjectSecret must stay private. Safe retry works. ExtraSecret must not be suggested.' },
+      { name: 'private.md', markdown: '# ProjectSecret\n\nPrivate details.' },
+    ]);
+    source[1].keep = false;
+    const pack = distill(source, undefined, { terms: ['ExtraSecret'], shared: [] });
+    expect(new Set(pack.fallbackCandidates?.map(({ field }) => field))).toEqual(new Set(['symptom', 'cause', 'fix', 'avoid', 'verify']));
+    expect(pack.fallbackCandidates?.every(({ confidence, sourceId, text }) => confidence < 0.7 && sourceId === 'guide#1' && !text.includes('ProjectSecret') && !text.includes('ExtraSecret'))).toBe(true);
+    expect(pack.errorSignatures).toEqual(['A clean error happened', 'Safe retry works']);
+    expect(Object.values(pack.fields).every((value) => value.length === 0)).toBe(true);
+  });
+
+  it('rejects forbidden terms introduced by signature normalization', () => {
+    const source = parse([{ name: 'guide.md', markdown: 'Acme12Corp issue. Ordinary retry failed.' }]);
+    const pack = distill(source, undefined, { terms: ['Acme Corp'], shared: [] });
+    expect(pack.fallbackCandidates?.some(({ text }) => text.includes('Acme12Corp'))).toBe(true);
+    expect(pack.errorSignatures).toEqual(['Ordinary retry failed']);
+    const headed = parse([{ name: 'guide.md', markdown: '## Symptom\nAcme12Corp issue. Ordinary retry failed.' }]);
+    expect(distill(headed, undefined, { terms: ['Acme Corp'], shared: [] }).errorSignatures).toEqual(['Ordinary retry failed']);
   });
 });
 

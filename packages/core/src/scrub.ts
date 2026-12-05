@@ -47,7 +47,7 @@ function scrubSourceMetadata(input: string, replace: (value: string) => string):
       continue;
     }
     for (let j = start + 1; j < i; j++) {
-      const explicit = /^[ \t]*(?:-[ \t]+)?\?[ \t]+["']?(?:raw_source|source_path|source_file|source_uri|source_url|import_source|transcript_source|original_source|origin|source)["']?[ \t]*(?:\r\n|\n|\r)$/i.test(lines[j]);
+      const explicit = /^[ \t]*(?:-[ \t]+)?\?[ \t]+["']?(raw_source|source_path|source_file|source_uri|source_url|import_source|transcript_source|original_source|origin|source)["']?[ \t]*(?:\r\n|\n|\r)$/i.exec(lines[j]);
       if (explicit && j + 1 < i) {
         const item = /^([ \t]*:[ \t]*)([^\r\n]*)(\r\n|\n|\r|$)/.exec(lines[j + 1]);
         if (item) {
@@ -58,7 +58,10 @@ function scrubSourceMetadata(input: string, replace: (value: string) => string):
             value += item[3] + lines[end].replace(/(?:\r\n|\n|\r)$/, '');
             lines[end++] = '';
           }
-          if (!/^\[REDACTED_SOURCE(?:_\d+)?\]$/.test(value)) lines[j + 1] = `${item[1]}${replace(value)}${item[3]}`;
+          const purchased = explicit[1].toLowerCase() === 'source' && /^(?:gbrainx|"gbrainx"|'gbrainx')\s*(?:#.*)?$/i.test(item[2]);
+          if (!purchased || value !== item[2]) replace(value);
+          lines[j] = purchased ? `source: gbrainx${item[3]}` : '';
+          lines[j + 1] = '';
           j = end - 1;
           continue;
         }
@@ -70,7 +73,8 @@ function scrubSourceMetadata(input: string, replace: (value: string) => string):
         const newline = lines[j].slice(value.length);
         const purchase = /[{,][ \t]*["']?source["']?[ \t]*:[ \t]*(?:gbrainx|"gbrainx"|'gbrainx')[ \t]*(?=[,}])/i.test(value);
         const indent = /^[ \t]*/.exec(value)![0];
-        lines[j] = `${indent}redacted_source: ${replace(value)}${newline}${purchase ? `${indent}source: gbrainx${newline}` : ''}`;
+        replace(value);
+        lines[j] = purchase ? `${indent}source: gbrainx${newline}` : '';
         continue;
       }
       const match = /^([ \t]*(?:-[ \t]+)*("(?:[^"\\]|\\.)*"|'[^']*'|[A-Za-z_][A-Za-z0-9_-]*)[ \t]*:[ \t]*)([^\r\n]*)(\r\n|\n|\r|$)/.exec(lines[j]);
@@ -91,13 +95,11 @@ function scrubSourceMetadata(input: string, replace: (value: string) => string):
             parts.push(lines[end].replace(/(?:\r\n|\n|\r)$/, ''));
             lines[end++] = '';
           }
-          const indent = /^[ \t]*/.exec(match[1])![0];
-          lines[j] += `${indent}redacted_source: ${replace(parts.join(match[4]))}${match[4]}`;
+          replace(parts.join(match[4]));
           j = end - 1;
         }
         continue;
       }
-      if (/^\[REDACTED_SOURCE(?:_\d+)?\]$/.test(match[3])) continue;
       let value = match[3];
       let end = j + 1;
       const quote = value[0] === '"' || value[0] === "'" ? value[0] : '';
@@ -123,7 +125,8 @@ function scrubSourceMetadata(input: string, replace: (value: string) => string):
           lines[end++] = '';
         }
       }
-      lines[j] = `${match[1]}${replace(value)}${match[4]}`;
+      replace(value);
+      lines[j] = '';
       j = end - 1;
     }
     start = -1;

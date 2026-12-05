@@ -1,6 +1,6 @@
 import type { Page } from './index';
 import { classifyParagraphs, type Paragraph } from './prune';
-import { rescan, type ForbiddenDictionary } from './scrub';
+import { buildForbiddenDictionary, rescan, type ForbiddenDictionary } from './scrub';
 import { resolveLink } from './links';
 
 export type DistilledField = 'symptom' | 'cause' | 'fix' | 'avoid' | 'verify';
@@ -10,7 +10,7 @@ export type DistilledPack = {
   errorSignatures: string[];
   sourceIds: string[];
   nodes: { id: string; links: string[] }[];
-  fallbackCandidates?: { text: string; sourceId: string; confidence: number }[];
+  fallbackCandidates?: { field: DistilledField; text: string; sourceId: string; confidence: number }[];
 };
 
 const fields: DistilledField[] = ['symptom', 'cause', 'fix', 'avoid', 'verify'];
@@ -19,7 +19,7 @@ const headings: [DistilledField, RegExp][] = [
   ['fix', /直し方|fix/i], ['avoid', /避ける|avoid/i], ['verify', /確認|verify/i],
 ];
 
-export function distill(pages: Page[], paragraphs: Paragraph[] = classifyParagraphs(pages)): DistilledPack {
+export function distill(pages: Page[], paragraphs: Paragraph[] = classifyParagraphs(pages), dictionary?: ForbiddenDictionary): DistilledPack {
   const result: DistilledPack = {
     fields: { symptom: [], cause: [], fix: [], avoid: [], verify: [] },
     errorSignatures: [], sourceIds: [], nodes: [],
@@ -48,22 +48,23 @@ export function distill(pages: Page[], paragraphs: Paragraph[] = classifyParagra
       flush();
     }
   }
-  if (result.fields.symptom.length === 0) {
-    const keptIds = new Set(pages.filter((page) => page.keep).map((page) => page.id));
-    const candidates = paragraphs.filter((paragraph) => paragraph.keep && keptIds.has(paragraph.pageId))
-      .map((paragraph) => ({
-        text: paragraph.markdown.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '')
-          .split(/\r?\n/).map((line) => line.replace(/^#+\s*/, '').trim()).filter(Boolean).join(' '),
-        sourceId: paragraph.id,
-        confidence: 0.5,
-      })).filter((candidate) => candidate.text);
-    result.fallbackCandidates = candidates.slice(0, 5);
-  }
-  const signatures = (result.fields.symptom.length ? result.fields.symptom : result.fallbackCandidates ?? [])
+  const keptIds = new Set(pages.filter((page) => page.keep && page.class !== 'purchased').map((page) => page.id));
+  const retained = paragraphs.filter((paragraph) => paragraph.keep && paragraph.class === 'expertise' && keptIds.has(paragraph.pageId));
+  const retainedIds = new Set(retained.map((paragraph) => paragraph.pageId));
+  const derived = buildForbiddenDictionary(pages.filter((page) => !retainedIds.has(page.id)), retained.map((paragraph) => paragraph.markdown));
+  const forbidden: ForbiddenDictionary = { terms: [...new Set([...derived.terms, ...(dictionary?.terms ?? [])])], shared: [] };
+  const candidates = retained.flatMap((paragraph) => paragraph.markdown.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '')
+    .split(/\r?\n/).filter((line) => !/^\s*#/.test(line)).join(' ')
+    .split(/(?<=[。！？!?])\s*|(?<=\.)\s+/)
+    .map((text) => text.trim()).filter((text) => text && rescan(text, forbidden) === 0)
+    .map((text) => ({ text, sourceId: paragraph.id, confidence: 0.5 })));
+  result.fallbackCandidates = fields.filter((field) => result.fields[field].length === 0)
+    .flatMap((field) => candidates.slice(0, 5).map((candidate) => ({ field, ...candidate })));
+  const signatures = (result.fields.symptom.length ? result.fields.symptom : result.fallbackCandidates.filter((candidate) => candidate.field === 'symptom'))
     .flatMap(({ text }) => text.split(/[\n。.!?]+/));
   result.errorSignatures = [...new Set(signatures.map((value) => value
     .replace(/\S*[\\/]\S*/g, ' ').replace(/\d+/g, ' ').replace(/\s+/g, ' ').trim())
-    .filter(Boolean))].slice(0, 5);
+    .filter((value) => Boolean(value) && rescan(value, forbidden) === 0))].slice(0, 5);
   return result;
 }
 
@@ -78,25 +79,53 @@ export type DistillationCheck = {
   cited: boolean;
   withinLength: boolean;
   connected: boolean;
+  isolatedPageIds: string[];
   passed: boolean;
 };
+
+function pageGraph(nodes: DistilledPack['nodes']): Map<string, Set<string>> {
+  const ids = [...new Set(nodes.map(({ id }) => id))];
+  const graph = new Map(ids.map((id) => [id, new Set<string>()]));
+  for (const node of nodes) {
+    for (const target of node.links) {
+      const resolved = resolveLink(target, ids);
+      if (resolved !== undefined && resolved !== node.id) {
+        graph.get(node.id)!.add(resolved);
+        graph.get(resolved)!.add(node.id);
+      }
+    }
+  }
+  return graph;
+}
+
+export function largestConnectedComponent(nodes: DistilledPack['nodes']): string[] {
+  const graph = pageGraph(nodes);
+  const visited = new Set<string>();
+  let largest: string[] = [];
+  for (const id of graph.keys()) {
+    if (visited.has(id)) continue;
+    const pending = [id];
+    const component: string[] = [];
+    visited.add(id);
+    while (pending.length) {
+      const current = pending.pop()!;
+      component.push(current);
+      for (const next of graph.get(current)!) if (!visited.has(next)) { visited.add(next); pending.push(next); }
+    }
+    if (component.length > largest.length) largest = component;
+  }
+  const selected = new Set(largest);
+  return [...graph.keys()].filter((id) => selected.has(id));
+}
 
 export function checkDistillation(pack: DistilledPack): DistillationCheck {
   const sources = new Set(pack.sourceIds);
   const entries = fields.flatMap((field) => pack.fields[field]);
   const cited = entries.every(({ text, sourceId }) => !text.trim() || (Boolean(sourceId.trim()) && sources.has(sourceId)));
   const withinLength = distilledMarkdown(pack).length / 4 <= 2000;
-  const ids = new Set(pack.nodes.map(({ id }) => id));
-  const nodeIds = [...ids];
-  const linked = new Set<string>();
-  for (const node of pack.nodes) {
-    for (const target of node.links) {
-      const resolved = resolveLink(target, nodeIds);
-      if (resolved !== undefined && resolved !== node.id) { linked.add(node.id); linked.add(resolved); }
-    }
-  }
-  const connected = pack.nodes.length > 0 && pack.nodes.every(({ id }) => linked.has(id));
-  return { cited, withinLength, connected, passed: cited && withinLength && connected };
+  const isolatedPageIds = [...pageGraph(pack.nodes)].filter(([, neighbors]) => neighbors.size === 0).map(([id]) => id);
+  const connected = pack.nodes.length > 0 && isolatedPageIds.length === 0;
+  return { cited, withinLength, connected, isolatedPageIds, passed: cited && withinLength && connected };
 }
 
 export type StaticEvaluation = {
@@ -105,6 +134,7 @@ export type StaticEvaluation = {
   rescan: boolean;
   length: boolean;
   copying: boolean;
+  isolatedPageIds: string[];
   passed: boolean;
 };
 export type EvaluationInput = { pack: DistilledPack; testNames: string[]; testCode: string[]; dictionary?: ForbiddenDictionary };
@@ -120,7 +150,7 @@ export function evaluateStatic({ pack, testNames, testCode, dictionary }: Evalua
   const clean = rescan(body, dictionary) === 0;
   const length = check.withinLength;
   const copying = [...testNames, ...testCode].every((value) => !value.trim() || !body.includes(value));
-  return { format, citations, rescan: clean, length, copying, passed: format && citations && clean && length && copying };
+  return { format, citations, rescan: clean, length, copying, isolatedPageIds: check.isolatedPageIds, passed: format && citations && clean && length && copying };
 }
 
 export function evaluateKeywords(markdown: string, keywords: string[]): { passed: boolean; missing: string[] } {

@@ -4,14 +4,21 @@ import { buildForbiddenDictionary, rescan, scrubDetailed } from '../src/scrub';
 import type { Page } from '../src';
 
 describe('layered scrubbing', () => {
-  it('accepts the unnumbered source label used in packed markdown', () => {
-    expect(rescan('---\nraw_source: [REDACTED_SOURCE]\n---\nbody')).toBe(0);
-    expect(rescan('---\n? raw_source\n: [REDACTED_SOURCE]\n---\nbody')).toBe(0);
+  it('preserves purchase source written as an explicit YAML key', () => {
+    const input = '---\n? source\n: gbrainx\n? raw_source\n: example\n---\nbody';
+    const result = scrubDetailed(input);
+    expect(result.markdown).toBe('---\nsource: gbrainx\n---\nbody');
+    expect(result.remaining).toBe(0);
+  });
+  it('removes source keys even when their values have already been redacted', () => {
+    expect(scrubDetailed('---\nraw_source: [REDACTED_SOURCE]\n---\nbody').markdown).toBe('---\n---\nbody');
+    expect(scrubDetailed('---\n? raw_source\n: [REDACTED_SOURCE]\n---\nbody').markdown).toBe('---\n---\nbody');
   });
   it('redacts additional source keys in ordinary, list, flow and explicit forms', () => {
     const input = '---\nsource_uri: firstvalue\n- source_url: secondvalue\nmetadata: {import_source: thirdvalue}\n? transcript_source\n: fourthvalue\n---\nbody';
     const result = scrubDetailed(input);
     for (const value of ['firstvalue', 'secondvalue', 'thirdvalue', 'fourthvalue']) expect(result.markdown).not.toContain(value);
+    for (const key of ['source_uri', 'source_url', 'import_source', 'transcript_source']) expect(result.markdown).not.toContain(key);
     expect(rescan(input)).toBe(4);
     expect(result.remaining).toBe(0);
   });
@@ -27,7 +34,7 @@ describe('layered scrubbing', () => {
     const result = scrubDetailed(input);
     expect(result.markdown).not.toContain('hiddenvalue');
     expect(result.markdown).not.toContain('continuedvalue');
-    expect(result.markdown).toContain(': [REDACTED_SOURCE_1]');
+    expect(result.markdown).not.toContain('raw_source');
     expect(rescan(input)).toBe(1);
     expect(result.remaining).toBe(0);
   });
@@ -94,7 +101,7 @@ describe('layered scrubbing', () => {
     const input = '```yaml\n---\nsource: example\n---\n```\n---\nsource: external\nraw_source_extra: public\n---\nraw_source: public\n~/.gbrainish/example';
     const result = scrubDetailed(input);
     expect(result.markdown).toContain('source: example');
-    expect(result.markdown).toContain('source: [REDACTED_SOURCE_1]');
+    expect(result.markdown).not.toContain('source: external');
     expect(result.markdown).toContain('raw_source_extra: public');
     expect(result.markdown).toContain('raw_source: public');
     expect(result.markdown).toContain('~/.gbrainish/example');
