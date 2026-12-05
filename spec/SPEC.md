@@ -17,7 +17,7 @@ GbrainX は 2段階で作ります。**パートA モック**は発表に必ず�
 | 枝刈り | 固定の 8ページ、押して保持／枝刈りを切替 | Claude API でページを 5分類（B4） |
 | 蒸留 | 固定のナレッジグラフ | Claude API で Markdown とノードを生成（B3） |
 | 秘密除去 | 固定の 3件を表示 | 正規表現＋エントロピーで本当に検出（B2） |
-| 効果検証 | 固定の 0/3 → 3/3 | Brain あり／なしで Claude Code を実行（B5、当日は作らない） |
+| 効果検証 | 固定の 4段階の表示（静的な検査・合言葉・知識テスト・記録した実行テスト） | Brain あり／なしで Claude Code を実行（B5、当日は作らない） |
 | Claude Code の購入と読み込み | 固定のログと数字を時間どおり表示 | 本物の Claude Code が MCP で購入・読み込みし、画面が追従（B1） |
 | 決済 | 数字が変わるだけ | サーバー側の模擬残高と取引台帳（B1 に含む） |
 | サーバーと DB | なし | 既存リポジトリに API と永続化を追加 |
@@ -58,17 +58,20 @@ Claude Code の購入〜解決フロー:
 
 ## A-1 モック: ファクトリー画面
 
-ファクトリー画面では、専門家が自分の GBrain から Expert brain を作って出品するまでを見せます。操作は「GBrain メモリを読み込む」「コンパイル＆検証」「出品してライブへ」の 3つのボタンと、ページのチップ 8個です。文言はすべて A-3 の辞書のキー名で書きます。見た目は LP と同じで、ネイビーのヘッダー、白いカード、丸いボタンを使います。
+ファクトリー画面では、専門家が自分の GBrain から Expert brain を作って出品するまでを、F-8 の 4つのゲート（枝刈り・蒸留・秘密除去・効果測定）に沿って見せます。操作は「GBrain メモリを読み込む」「要確認の段落を判断（残す／外す）」「コンパイル＆検証」「出品してライブへ」の 4つと、ページのチップ 8個です。文言はすべて A-3 の辞書のキー名で書きます。見た目は LP と同じで、ネイビーのヘッダー、白いカード、丸いボタンを使います。
 
 | 領域 | 初期表示 | 操作と反応 |
 | --- | --- | --- |
-| ヘッダー（両画面共通） | ネイビーの帯。ロゴ「GbrainX」と ext のラベル、丸いタブ tabFactory / tabAgent / tabEarn、進行バー 4本、JA / EN、↻（aria-label は restart） | タブで画面切替。言語は即時に切り替わり、状態と進行中の演出はそのまま。↻ で言語以外の全状態を初期値に戻し、動いているタイマーをすべて止める |
-| 進行バー | 1本目が白く長い、他は濃い青 | 終わった段階は緑、現在の段階は白く長い。段階は steps（コンパイル・出品・解決・収益）。現在の段階 = 購入後に収益画面を開いたら 4（全部緑）、解決済みなら 3、出品後なら 2、検証完了なら 1、それ以外は 0 |
+| ヘッダー（3画面共通） | ネイビーの帯。ロゴ「GbrainX」と ext のラベル、丸いタブ tabFactory / tabAgent / tabEarn、進行バー 4本、JA / EN、↻（aria-label は restart） | タブで画面切替。言語は即時に切り替わり、状態と進行中の演出はそのまま。↻ で言語以外の全状態を初期値に戻し、動いているタイマーをすべて止める |
+| 進行バー | 1本目が白く長い、他は濃い青 | 段階は steps（コンパイル・出品・解決・収益）。終わった段階は緑、現在の段階は白く長い。現在の段階 = 購入後に収益画面を開いたら 4（全部緑）、解決済みなら 3、出品後なら 2、検証完了なら 1、それ以外は 0 |
 | あなたの GBrain | 見出し memTitle、破線の枠のボタン upload（アップロードのアイコンと「\~/brain」） | 押すとチップ 8個（A-3 の順）。専門知識 3個は保持（緑の枠）、5個は枝刈り（灰色の破線と取り消し線）。右上に kept。チップを押すと保持と枝刈りが入れ替わる。検証中は押しても変化しない。下に凡例 legendKeep / legendPrune |
+| 段落の判定（読み込み後、凡例の下） | 見出し paraTitle と右上の reviewMeta（未判断なら琥珀色の reviewPending、判断後は緑の reviewDone）。段落カード 3枚: stripe-idempotency#4（para1、灰色のタグ tagDropAuto）、webhook-dedupe#3（para2、薄い黄色の面と黄色の枠、タグ tagAsk、ボタン keepBtn / dropBtn）、payment-retries#2（para3、緑のタグ tagKeepAuto） | keepBtn か dropBtn を押すとボタンが消え、タグが tagKeepOk か tagDropOk に変わり、面が白に戻る |
 | 4ゲート | 白い円 4つ（gates）、下に「—」 | 実行中: 薄い青の円と青い回転リング＋running。通過: 緑の円と白いアイコン＋stats の値。円の間の線は右のゲートが始まると緑 |
-| コンパイルボタン | ネイビーの丸いボタン compile | 押すと A-3 のタイミングで進行。実行中は verifying で押せない。完了後は again で、押すと最初から再生。未読み込みで押したら読み込み済みにしてから開始 |
+| コンパイルボタン | ネイビーの丸いボタン compile | 未読み込みで押すと読み込みだけ行う（開始しない）。要確認が残っている間は needReview の文言で押せない。判断後に押すと A-3 のタイミングで進行。実行中は verifying で押せない。完了後は again で、押すと最初から再生 |
 | Expert brain | 破線の枠と脳の線画、packPlaceholder | 検証完了でネイビーのカード: 脳のアイコン、verifiedPack、パック名「Stripe Double-Charge Prevention」、packLift、packScrub、「$0.50」＋perMount、白い丸いボタン publish。押すと出品済みになり Claude Code 画面へ |
-| 結果カード 3枚 | graphTitle / scrubTitle / evalTitle を不透明度 35% で表示 | 蒸留が通るとグラフが 100%（3ノードのツリー表記）。秘密除去が通ると残り 2枚が 100%（秘密 3行を赤の取り消し線 → 伏せ字、評価は without の 0/3 と with の緑の棒）。緑の棒は完了時に 3px → 88px へ 1秒で伸び、「…」が「3/3」になる |
+| 蒸留カード | 見出し distTitle と distMeta。dist の 5行（項目名・本文・出典の段落 id のチップ）を不透明度 35% で表示 | 蒸留が通ると 100% |
+| 秘密除去カード | 見出し scrubTitle と scrubMeta。4行（sk\_live\_EXAMPLE… / internal.corp.local / [EXAMPLE_EMAIL] / Acme Corp を赤の取り消し線 → 伏せ字。Acme Corp の行には黄色のタグ denyTag）と、scrubLayers の 4つの緑のチップ。不透明度 35% | 秘密除去が通ると 100% |
+| 効果測定カード | 見出し evalTitle と右上「—」。evalStages の 4行（段階名・詳細・呼び出し回数）。各行の左の丸は薄い青で「·」 | 秘密除去が通ると 100%。検証完了で丸が緑の「✓」、右上が緑の evalMetaDone |
 
 ## A-2 モック: Claude Code 画面
 
@@ -76,13 +79,13 @@ Claude Code 画面では、汎用 AI がつまずく専門領域の仕事（決�
 
 | 段階（tPhase） | ターミナルに出る行（辞書のキー） |
 | --- | --- |
-| 0（初期表示） | 上部に hintStuck。ネイビーのターミナル枠（左上に丸 3つと termTitle）。「› prompt」、「● attempt1」と赤の「⎿ ✗ fail · order #1042 · 2 charges」、「● attempt2」と同じ赤の行＋黄色の「↻ loop」 |
+| 0（初期表示） | 情報バーに info.a\[0\]。ネイビーのターミナル枠（左上に丸 3つと termTitle）。「› prompt」、「● attempt1」と赤の「⎿ ✗ fail · order #1042 · 2 charges」、「● attempt2」と同じ赤の行＋黄色の「↻ loop」 |
 | 1 | 「● think」と、ツール呼び出し `gbrainx.search("stripe double charge on retry")`（ツール名は水色） |
 | 2 | 「⎿ Stripe Double-Charge Prevention · $0.50 · evalPass（緑） · secrets0」 |
 | 3 | `gbrainx.buy("stripe-double-charge-prevention")` と「⎿ autoBuy · $10.00 → $9.50」。この時点で購入済み（収益画面に反映） |
 | 4 | `gbrainx.load("stripe-double-charge-prevention")` と「⎿ mountedLine · \[\[stripe-idempotency\]\] \[\[idempotency-key\]\] \[\[webhook-dedupe\]\]」 |
 | 5 | 「● attempt3」と差分の枠（src/checkout.ts の `+ idempotencyKey: order.id`、src/webhooks.ts の `+ if (seen(event.id)) return;`） |
-| 6（解決） | 緑の「⎿ ✓ done」と cite。上部の文が hintSolved に変わる |
+| 6（解決） | 緑の「⎿ ✓ done」と cite。情報バーは段階ごとに info.a\[tPhase\] に変わる |
 
 - 再生中は最終行の後ろに点滅するカーソル「▍」を出す
 - ターミナル下端のステータス行: 「budget $10.00 / $10.00」（段階 3 以降は $9.50 / $10.00）と、「statusMounted」＋パック名（段階 4 以降。それまでは none、丸は緑に変わる）
@@ -115,12 +118,14 @@ type DemoState = {
   view: View                     // 初期値 'factory'
   loaded: boolean                // GBrain を読み込んだか。初期値 false
   keep: Record<string, boolean>  // ページ id → 保持するか。初期値は expertise の値
+  review: null | 'keep' | 'drop' // 要確認の段落（webhook-dedupe#3）の判断。初期値 null
   fPhase: 0 | 1 | 2 | 3 | 4 | 5  // ファクトリーの進行。5 = 検証完了
   published: boolean             // 出品したか
   tPhase: 0 | 1 | 2 | 3 | 4 | 5 | 6  // Claude Code セッションの再生段階。3 以上 = 購入済み、6 = 解決
   earnSeen: boolean              // 購入後に収益画面を開いたか（進行バー用）
 }
 
+// コンパイル押下: 未読み込みなら loaded = true にして終わる。review が null なら何もしない。それ以外は A-3 のタイミングで fPhase を進める
 // 進行バーの現在位置: earnSeen なら 4（全部緑）、tPhase >= 6 なら 3、published なら 2、fPhase >= 5 なら 1、それ以外は 0
 ```
 
@@ -145,8 +150,14 @@ type DemoState = {
 
 ```json
 {"memoryPages": [{"id": "stripe-idempotency", "expertise": true}, {"id": "webhook-dedupe", "expertise": true}, {"id": "payment-retries", "expertise": true}, {"id": "acme-checkout", "expertise": false}, {"id": "standup-notes", "expertise": false}, {"id": "oncall-rotation", "expertise": false}, {"id": "customer-8812", "expertise": false}, {"id": "aws-prod-account", "expertise": false}],
- "pack": {"title": "Stripe Double-Charge Prevention", "slug": "stripe-double-charge-prevention", "nodes": ["stripe-idempotency", "idempotency-key", "webhook-dedupe"], "scrubbed": [{"before": "sk_live_EXAMPLE…", "after": "[REDACTED_STRIPE_KEY]"}, {"before": "internal.corp.local", "after": "[REDACTED_HOST]"}, {"before": "[EXAMPLE_EMAIL]", "after": "[REDACTED_EMAIL]"}], "eval": {"without": "0/3", "with": "3/3"}, "price": "$0.50", "authorShare": "$0.45"},
- "session": {"title": "claude · ~/acme-checkout", "searchQuery": "stripe double charge on retry", "budget": {"before": "$10.00", "after": "$9.50", "perPurchaseCap": "$1.00"}, "tokens": 412, "diff": [{"file": "src/checkout.ts", "line": "+ idempotencyKey: order.id"}, {"file": "src/webhooks.ts", "line": "+ if (seen(event.id)) return;"}], "tests": "12/12"},
+ "pack": {"title": "Stripe Double-Charge Prevention", "slug": "stripe-double-charge-prevention", "nodes": ["stripe-idempotency", "idempotency-key", "webhook-dedupe"],
+  "paragraphReview": [{"id": "stripe-idempotency#4", "decision": "drop", "by": "auto", "reason": "customer name"}, {"id": "webhook-dedupe#3", "decision": "ask", "confidence": 0.62, "reason": "internal incident log"}, {"id": "payment-retries#2", "decision": "keep", "by": "auto", "confidence": 0.94}],
+  "distilled": [{"field": "symptom", "source": "stripe-idempotency#1"}, {"field": "cause", "source": "stripe-idempotency#2"}, {"field": "fix", "source": "payment-retries#2"}, {"field": "avoid", "source": "webhook-dedupe#1"}, {"field": "verify", "source": "payment-retries#3"}],
+  "scrubbed": [{"before": "sk_live_EXAMPLE…", "after": "[REDACTED_STRIPE_KEY_1]", "layer": "pattern"}, {"before": "internal.corp.local", "after": "[REDACTED_HOST_1]", "layer": "pattern"}, {"before": "[EXAMPLE_EMAIL]", "after": "[REDACTED_EMAIL_1]", "layer": "pattern"}, {"before": "Acme Corp", "after": "[REDACTED_NAME_1]", "layer": "denyList"}],
+  "keywords": ["orderKey", "event.id"],
+  "eval": {"static": "pass", "keywords": "pass", "knowledgeTest": {"model": "haiku", "without": "fail", "with": "pass", "calls": 1}, "runTest": {"with": "12/12", "recorded": true}},
+  "price": "$0.50", "authorShare": "$0.45"},
+ "session": {"title": "claude · ~/acme-checkout", "searchQuery": "stripe double charge on retry", "budget": {"before": "$10.00", "after": "$9.50", "perPurchaseCap": "$1.00"}, "tokens": 412, "diff": [{"file": "src/checkout.ts", "line": "+ idempotencyKey: orderKey(order)"}, {"file": "src/webhooks.ts", "line": "+ if (seen(event.id)) return;"}], "tests": "12/12"},
  "earningsSeed": {"testDataLabel": true, "balance": {"before": "$13.36", "after": "$13.81"}, "uses30d": {"before": 86, "after": 87}, "solved30d": {"before": 78, "after": 79}, "earned30d": {"before": "$47.88", "after": "$48.33"}, "lastPayout": "2026-11-30 · $34.52", "nextPayout": "2026-12-31", "payoutMinimum": "$10.00",
   "dailyUses30d": [1, 1, 2, 1, 2, 2, 1, 2, 1, 2, 1, 1, 2, 4, 1, 2, 3, 5, 3, 4, 6, 2, 6, 3, 4, 4, 5, 7, 4, 4],
   "packs": [{"title": "Stripe Double-Charge Prevention", "version": "v1", "domain": "payments", "pages": 3, "price": "$0.50", "uses": 0, "solved": 0, "earned": "$0.00", "isDemoPack": true}, {"title": "Stripe Webhook Signature Errors", "version": "v3", "domain": "payments", "pages": 5, "price": "$0.50", "uses": 52, "solved": 48, "earned": "$23.40"}, {"title": "Postgres Zero-Downtime Migrations", "version": "v2", "domain": "data", "pages": 4, "price": "$0.80", "uses": 34, "solved": 30, "earned": "$24.48"}],
@@ -159,22 +170,29 @@ type DemoState = {
 画面の文言の辞書（`{n}` は保持数、`{id}` はページ id に置き換える）:
 
 ```json
-{"ja": {"ext": "GBrain の拡張", "viewsLabel": "画面切り替え", "tabFactory": "① ファクトリー", "tabAgent": "② Claude Code", "tabEarn": "③ 収益", "progressLabel": "デモの進行", "restart": "デモを最初から", "steps": ["コンパイル", "出品", "解決", "収益"], "memTitle": "あなたの GBrain", "kept": "{n} / 8 件を保持", "upload": "GBrain メモリを読み込む", "legendKeep": "専門知識（出品）", "legendPrune": "枝刈り（端末に残る）", "prune": "{id} を枝刈り", "keepIt": "{id} を保持", "gates": ["枝刈り", "蒸留", "秘密除去", "効果検証"], "stats": ["{n}件保持", "3ノード", "3件除去", "合格"], "running": "実行中…", "compile": "コンパイル＆検証", "verifying": "検証中…", "again": "もう一度実行", "verifiedPack": "検証済みの Expert brain", "packLift": "効果検証 合格（0/3 → 3/3）", "packScrub": "秘密 3件除去", "perMount": "/ 回", "publish": "出品してライブへ", "packPlaceholder": "Expert brain", "graphTitle": "ナレッジグラフ", "graphMeta": "3ノード · 5リンク", "scrubTitle": "秘密情報の除去", "scrubMeta": "再スキャン 0件", "evalTitle": "効果検証", "without": "Brainなし", "with": "Brainあり", "hintStuck": "Claude Code は一般的な修正を 2回試して止まっています。再生すると、ここから自分で専門知識を探して買います。", "hintSolved": "人は何も操作していません。Claude Code が自分で探し、予算内で買い、読み込んで解決しました。", "termTitle": "claude · ~/acme-checkout", "prompt": "注文 #1042 の二重課金を直して", "attempt1": "試行 1 · 決済ボタンの連打を防ぐ", "attempt2": "試行 2 · リトライ回数を減らす", "fail": "テスト失敗", "loop": "まだ二重課金", "think": "一般的な修正では直らない。決済の専門知識が必要と判断し、GbrainX を検索", "evalPass": "効果検証 3/3", "secrets0": "秘密 0件", "autoBuy": "予算内（1回の上限 $1.00）なので自動で購入", "mountedLine": "読み込み完了 · +412 トークン", "attempt3": "試行 3 · Expert brain の手順で修正", "done": "テスト 12/12 · 二重課金なし", "cite": "出典 [1] session#a91f · [2] Stripe docs", "budget": "予算", "statusMounted": "読み込み済み", "none": "なし", "play": "▶ セッションを再生", "playing": "再生中…", "replay": "↻ もう一度再生", "toEarn": "出品者の収益を見る", "resetAgent": "この画面をリセット", "earnTitle": "収益", "earnSub": "あなたの Expert brain が Claude Code に使われるたびに、ここに入ります。", "balance": "残高", "mounts": "利用回数", "justNow": "たった今", "packsTitle": "出品中の Expert brain", "colPack": "パック", "colPrice": "価格", "colMounts": "利用", "colEarned": "収益", "colStatus": "状態", "statusLive": "公開中", "goFactoryBtn": "ファクトリーで作る", "activityTitle": "最近の利用", "actWhat": "checkout の二重課金を修正", "solveRate": "解決率", "splitTitle": "1回 $0.50 の内訳", "splitYou": "あなた", "colSolved": "解決", "colEval": "効果検証", "actArea": "決済", "actPages": "使われたページ", "privacy": "利用者の名前・コード・リポジトリはあなたに共有されません。分かるのは分野と結果、使われたページだけです。", "pagesTitle": "役に立ったページ", "pageUses": "{n} 回", "testData": "デモ用テストデータ", "period": "過去 30日", "payoutNext": "次回の自動出金 · 12月31日", "paidOut": "前回 11/30 · $34.52", "earned30": "30日の収益", "chartLabel": "過去30日の利用回数", "today": "今日", "dayTip": "{n} 回", "statusNew": "公開中", "resOk": "✓ 解決", "resNg": "✗ 未解決", "resRun": "実行中…", "seedMeta": ["v1 · 決済 · 3ページ · たった今公開", "v3 · 決済 · 5ページ", "v2 · データ基盤 · 4ページ"], "seedActs": [["Webhook の署名検証エラーを修正", "決済", "2時間前"], ["本番 DB にロックなしでカラムを追加", "データ基盤", "5時間前"], ["Webhook のタイムアウト後に再試行が止まらない", "決済", "昨日"]], "noPack": "このデモで作るパック（Stripe Double-Charge Prevention）はまだ出品されていません。", "pagesSub": "解決に使われた回数。次に書き足すページの目安になります。", "splitFee": "1回の利用料のうち 90% があなたへ。10% は検証と配信の手数料。"}, "en": {"ext": "Extension for GBrain", "viewsLabel": "Views", "tabFactory": "① Factory", "tabAgent": "② Claude Code", "tabEarn": "③ Earnings", "progressLabel": "Demo progress", "restart": "Restart demo", "steps": ["Compile", "Publish", "Solved", "Earnings"], "memTitle": "Your GBrain", "kept": "{n} / 8 kept", "upload": "Load GBrain memory", "legendKeep": "Expertise (listed)", "legendPrune": "Pruned (stays local)", "prune": "Prune {id}", "keepIt": "Keep {id}", "gates": ["Prune", "Distill", "Scrub", "Verify"], "stats": ["{n} kept", "3 nodes", "3 removed", "passed"], "running": "Running…", "compile": "Compile & verify", "verifying": "Verifying…", "again": "Run again", "verifiedPack": "Verified expert brain", "packLift": "Eval passed (0/3 → 3/3)", "packScrub": "3 secrets removed", "perMount": "/ use", "publish": "Publish and go live", "packPlaceholder": "Expert brain", "graphTitle": "Knowledge graph", "graphMeta": "3 nodes · 5 links", "scrubTitle": "Secrets removed", "scrubMeta": "rescan: 0", "evalTitle": "Effect check", "without": "without", "with": "with", "hintStuck": "Claude Code tried two generic fixes and stalled. Press play: from here it finds and buys the expertise on its own.", "hintSolved": "No one touched anything. Claude Code searched, bought within budget, loaded the brain and fixed it.", "termTitle": "claude · ~/acme-checkout", "prompt": "Fix the double charge on order #1042", "attempt1": "Attempt 1 · block double clicks", "attempt2": "Attempt 2 · fewer retries", "fail": "tests failed", "loop": "still double-charged", "think": "Generic fixes do not work. This needs payments expertise, so searching GbrainX", "evalPass": "eval 3/3", "secrets0": "0 secrets", "autoBuy": "within budget ($1.00 per purchase), bought automatically", "mountedLine": "loaded · +412 tokens", "attempt3": "Attempt 3 · following the expert brain", "done": "tests 12/12 · no double charge", "cite": "Sources [1] session#a91f · [2] Stripe docs", "budget": "Budget", "statusMounted": "Loaded", "none": "none", "play": "▶ Play session", "playing": "Playing…", "replay": "↻ Play again", "toEarn": "See author earnings", "resetAgent": "Reset this screen", "earnTitle": "Earnings", "earnSub": "Each time Claude Code uses your expert brain, it shows up here.", "balance": "Balance", "mounts": "Uses", "justNow": "just now", "packsTitle": "Your listed expert brains", "colPack": "Pack", "colPrice": "Price", "colMounts": "Uses", "colEarned": "Earned", "colStatus": "Status", "statusLive": "Live", "goFactoryBtn": "Build one in the Factory", "activityTitle": "Recent uses", "actWhat": "Fixed a double charge in checkout", "solveRate": "Solve rate", "splitTitle": "Where each $0.50 goes", "splitYou": "You", "colSolved": "Solved", "colEval": "Eval", "actArea": "payments", "actPages": "pages used", "privacy": "Buyers’ names, code and repositories are never shared with you. You see only the domain, the result and the pages used.", "pagesTitle": "Most useful pages", "pageUses": "{n}×", "testData": "Demo test data", "period": "Last 30 days", "payoutNext": "Next automatic payout · Dec 31", "paidOut": "Last Nov 30 · $34.52", "earned30": "Earned, 30 days", "chartLabel": "Uses over the last 30 days", "today": "today", "dayTip": "{n} uses", "statusNew": "Live", "resOk": "✓ solved", "resNg": "✗ not solved", "resRun": "running…", "seedMeta": ["v1 · payments · 3 pages · just listed", "v3 · payments · 5 pages", "v2 · data · 4 pages"], "seedActs": [["Fixed a webhook signature error", "payments", "2 hours ago"], ["Added a column to the prod DB without locks", "data", "5 hours ago"], ["Retries kept firing after a webhook timeout", "payments", "yesterday"]], "noPack": "The pack built in this demo (Stripe Double-Charge Prevention) is not listed yet.", "pagesSub": "How often each page was used in a fix. A hint for what to write next.", "splitFee": "90% of each use goes to you. 10% covers verification and delivery."}}
+{"ja": {"ext": "GBrain の拡張", "viewsLabel": "画面切り替え", "tabFactory": "① ファクトリー", "tabAgent": "② Claude Code", "tabEarn": "③ 収益", "progressLabel": "デモの進行", "restart": "デモを最初から", "steps": ["コンパイル", "出品", "解決", "収益"], "memTitle": "あなたの GBrain", "kept": "{n} / 8 件を保持", "upload": "GBrain メモリを読み込む", "legendKeep": "専門知識（出品）", "legendPrune": "枝刈り（端末に残る）", "prune": "{id} を枝刈り", "keepIt": "{id} を保持", "gates": ["枝刈り", "蒸留", "秘密除去", "効果測定"], "stats": ["{n}ページ保持", "出典 100%", "4件除去", "合格"], "running": "実行中…", "compile": "コンパイル＆検証", "verifying": "検証中…", "again": "もう一度実行", "verifiedPack": "検証済みの Expert brain", "packLift": "知識テスト 合格 · 実行テスト（記録）", "packScrub": "秘密 4件除去 · 出典 100%", "perMount": "/ 回", "publish": "出品してライブへ", "packPlaceholder": "Expert brain", "scrubTitle": "秘密情報の除去", "scrubMeta": "再スキャン 0件", "evalTitle": "効果測定", "info": "（下の情報バーの辞書）", "termTitle": "claude · ~/acme-checkout", "prompt": "注文 #1042 の二重課金を直して", "attempt1": "試行 1 · 決済ボタンの連打を防ぐ", "attempt2": "試行 2 · リトライ回数を減らす", "fail": "テスト失敗", "loop": "まだ二重課金", "think": "一般的な修正では直らない。決済の専門知識が必要と判断し、GbrainX を検索", "evalPass": "知識テスト合格 · 実行テスト（記録）", "secrets0": "秘密 0件", "autoBuy": "予算内（1回の上限 $1.00）なので自動で購入", "mountedLine": "読み込み完了 · +412 トークン", "attempt3": "試行 3 · Expert brain の手順で修正", "done": "テスト 12/12 · 二重課金なし", "cite": "出典 [1] session#a91f · [2] Stripe docs", "budget": "予算", "statusMounted": "読み込み済み", "none": "なし", "play": "▶ セッションを再生", "playing": "再生中…", "replay": "↻ もう一度再生", "toEarn": "出品者の収益を見る", "resetAgent": "この画面をリセット", "earnTitle": "収益", "earnSub": "あなたの Expert brain が Claude Code に使われるたびに、ここに入ります。", "balance": "残高", "mounts": "利用回数", "justNow": "たった今", "packsTitle": "出品中の Expert brain", "colPack": "パック", "colPrice": "価格", "colMounts": "利用", "colEarned": "収益", "colStatus": "状態", "statusLive": "公開中", "goFactoryBtn": "ファクトリーで作る", "activityTitle": "最近の利用", "actWhat": "checkout の二重課金を修正", "solveRate": "解決率", "splitTitle": "1回 $0.50 の内訳", "splitYou": "あなた", "colSolved": "解決", "colEval": "検証", "actArea": "決済", "actPages": "使われたページ", "privacy": "利用者の名前・コード・リポジトリはあなたに共有されません。分かるのは分野と結果、使われたページだけです。", "pagesTitle": "役に立ったページ", "pageUses": "{n} 回", "testData": "デモ用テストデータ", "period": "過去 30日", "payoutNext": "次回の自動出金 · 12月31日", "paidOut": "前回 11/30 · $34.52", "earned30": "30日の収益", "chartLabel": "過去30日の利用回数", "today": "今日", "dayTip": "{n} 回", "statusNew": "公開中", "resOk": "✓ 解決", "resNg": "✗ 未解決", "resRun": "実行中…", "seedMeta": ["v1 · 決済 · 3ページ · たった今公開", "v3 · 決済 · 5ページ", "v2 · データ基盤 · 4ページ"], "seedActs": [["Webhook の署名検証エラーを修正", "決済", "2時間前"], ["本番 DB にロックなしでカラムを追加", "データ基盤", "5時間前"], ["Webhook のタイムアウト後に再試行が止まらない", "決済", "昨日"]], "noPack": "このデモで作るパック（Stripe Double-Charge Prevention）はまだ出品されていません。", "pagesSub": "解決に使われた回数。次に書き足すページの目安になります。", "splitFee": "1回の利用料のうち 90% があなたへ。10% は検証と配信の手数料。", "paraTitle": "段落の判定", "reviewPending": "要確認 1件", "reviewDone": "要確認 0件", "keepBtn": "残す", "dropBtn": "外す", "tagDropAuto": "外す · 自動", "tagKeepAuto": "残す · 自動", "tagAsk": "要確認", "tagDropOk": "外す · 確認済み", "tagKeepOk": "残す · 確認済み", "para1": "顧客名（Acme Corp）を含む", "para2": "社内の障害対応の記録で、社外の人には意味が通りにくい。確信度 0.62", "para3": "一般的なリトライの手順。確信度 0.94", "needReview": "要確認の段落を先に判断", "distTitle": "蒸留", "distMeta": "5項目 · 出典 100%", "dist": [["症状", "リトライで同じ注文に 2回請求される", "stripe-idempotency#1"], ["原因", "リトライが別のリクエストとして扱われる", "stripe-idempotency#2"], ["直し方", "orderKey(order) を Idempotency-Key に使う", "payment-retries#2"], ["避ける", "Webhook を event.id の確認なしで処理しない", "webhook-dedupe#1"], ["確認", "同じ注文で 2回呼んでも課金は 1件", "payment-retries#3"]], "denyTag": "禁止語辞書", "scrubLayers": ["形で検出", "禁止語辞書", "攻撃役の確認", "人の確認"], "evalStages": [["静的な検査", "形式・出典・丸写しなし", "0回"], ["合言葉チェック", "orderKey · event.id", "0回"], ["知識テスト（Haiku）", "なし ✗ → あり ✓", "1回"], ["実行テスト", "あり 12/12 · 記録", "記録"]], "evalMetaDone": "合格", "evalShort": "実行（記録）"}, "en": {"ext": "Extension for GBrain", "viewsLabel": "Views", "tabFactory": "① Factory", "tabAgent": "② Claude Code", "tabEarn": "③ Earnings", "progressLabel": "Demo progress", "restart": "Restart demo", "steps": ["Compile", "Publish", "Solved", "Earnings"], "memTitle": "Your GBrain", "kept": "{n} / 8 kept", "upload": "Load GBrain memory", "legendKeep": "Expertise (listed)", "legendPrune": "Pruned (stays local)", "prune": "Prune {id}", "keepIt": "Keep {id}", "gates": ["Prune", "Distill", "Scrub", "Effect check"], "stats": ["{n} pages kept", "100% cited", "4 removed", "passed"], "running": "Running…", "compile": "Compile & verify", "verifying": "Verifying…", "again": "Run again", "verifiedPack": "Verified expert brain", "packLift": "Knowledge test passed · run test (recorded)", "packScrub": "4 secrets removed · 100% cited", "perMount": "/ use", "publish": "Publish and go live", "packPlaceholder": "Expert brain", "scrubTitle": "Secrets removed", "scrubMeta": "rescan: 0", "evalTitle": "Effect check", "info": "(see the info bar dictionary below)", "termTitle": "claude · ~/acme-checkout", "prompt": "Fix the double charge on order #1042", "attempt1": "Attempt 1 · block double clicks", "attempt2": "Attempt 2 · fewer retries", "fail": "tests failed", "loop": "still double-charged", "think": "Generic fixes do not work. This needs payments expertise, so searching GbrainX", "evalPass": "knowledge test passed · run test (recorded)", "secrets0": "0 secrets", "autoBuy": "within budget ($1.00 per purchase), bought automatically", "mountedLine": "loaded · +412 tokens", "attempt3": "Attempt 3 · following the expert brain", "done": "tests 12/12 · no double charge", "cite": "Sources [1] session#a91f · [2] Stripe docs", "budget": "Budget", "statusMounted": "Loaded", "none": "none", "play": "▶ Play session", "playing": "Playing…", "replay": "↻ Play again", "toEarn": "See author earnings", "resetAgent": "Reset this screen", "earnTitle": "Earnings", "earnSub": "Each time Claude Code uses your expert brain, it shows up here.", "balance": "Balance", "mounts": "Uses", "justNow": "just now", "packsTitle": "Your listed expert brains", "colPack": "Pack", "colPrice": "Price", "colMounts": "Uses", "colEarned": "Earned", "colStatus": "Status", "statusLive": "Live", "goFactoryBtn": "Build one in the Factory", "activityTitle": "Recent uses", "actWhat": "Fixed a double charge in checkout", "solveRate": "Solve rate", "splitTitle": "Where each $0.50 goes", "splitYou": "You", "colSolved": "Solved", "colEval": "Verified", "actArea": "payments", "actPages": "pages used", "privacy": "Buyers’ names, code and repositories are never shared with you. You see only the domain, the result and the pages used.", "pagesTitle": "Most useful pages", "pageUses": "{n}×", "testData": "Demo test data", "period": "Last 30 days", "payoutNext": "Next automatic payout · Dec 31", "paidOut": "Last Nov 30 · $34.52", "earned30": "Earned, 30 days", "chartLabel": "Uses over the last 30 days", "today": "today", "dayTip": "{n} uses", "statusNew": "Live", "resOk": "✓ solved", "resNg": "✗ not solved", "resRun": "running…", "seedMeta": ["v1 · payments · 3 pages · just listed", "v3 · payments · 5 pages", "v2 · data · 4 pages"], "seedActs": [["Fixed a webhook signature error", "payments", "2 hours ago"], ["Added a column to the prod DB without locks", "data", "5 hours ago"], ["Retries kept firing after a webhook timeout", "payments", "yesterday"]], "noPack": "The pack built in this demo (Stripe Double-Charge Prevention) is not listed yet.", "pagesSub": "How often each page was used in a fix. A hint for what to write next.", "splitFee": "90% of each use goes to you. 10% covers verification and delivery.", "paraTitle": "Paragraph review", "reviewPending": "1 to review", "reviewDone": "0 to review", "keepBtn": "Keep", "dropBtn": "Drop", "tagDropAuto": "drop · auto", "tagKeepAuto": "keep · auto", "tagAsk": "review", "tagDropOk": "drop · reviewed", "tagKeepOk": "keep · reviewed", "para1": "Mentions a customer (Acme Corp)", "para2": "An internal incident log that makes little sense outside the company. Confidence 0.62", "para3": "A general retry procedure. Confidence 0.94", "needReview": "Review the flagged paragraph first", "distTitle": "Distill", "distMeta": "5 fields · 100% cited", "dist": [["Symptom", "A retry charges the same order twice", "stripe-idempotency#1"], ["Cause", "Each retry is treated as a new request", "stripe-idempotency#2"], ["Fix", "Use orderKey(order) as the Idempotency-Key", "payment-retries#2"], ["Avoid", "Never process a webhook without checking event.id", "webhook-dedupe#1"], ["Verify", "Two calls for one order make one charge", "payment-retries#3"]], "denyTag": "deny list", "scrubLayers": ["pattern scan", "deny list", "adversarial check", "human review"], "evalStages": [["Static checks", "format · sources · no copied answers", "0 calls"], ["Keyword check", "orderKey · event.id", "0 calls"], ["Knowledge test (Haiku)", "without ✗ → with ✓", "1 call"], ["Run test", "with 12/12 · recorded", "recorded"]], "evalMetaDone": "passed", "evalShort": "run (recorded)"}}
+```
+
+情報バーの辞書（上の辞書の `info` キーに入れる）。ヘッダーのすぐ下に、薄い青（#EAF1FA）の細い帯として 3画面共通で表示します。中身は丸で囲んだ「i」のアイコン、太字の画面名（stepF / stepA / stepE）、今の状態の説明 1文（13px、補助文字色）で、`aria-live="polite"` を付けます。説明文の選び方: ファクトリーは未読み込みなら f0、要確認が残っていれば fReview、fPhase 0 なら fReady、fPhase 1〜4 なら fGate\[fPhase - 1\]、完了なら fDone。Claude Code 画面は a\[tPhase\]。収益画面は購入前なら e0、購入後は eEarned。
+
+```json
+{"ja": {"stepF": "ファクトリー", "stepA": "Claude Code", "stepE": "収益", "f0": "専門家が自分の GBrain（~/brain の Markdown）を読み込みます。中身は端末の外に出ません。", "fReview": "ページと段落を自動で分類しました。迷う段落だけ、人が「残す / 外す」を決めます。", "fReady": "コンパイルすると、枝刈り → 蒸留 → 秘密除去 → 効果測定の順に自動で進みます。", "fGate": ["枝刈り：外すと決めたページと段落を取り除いています。", "蒸留：残した段落を「症状・原因・直し方」などの手順にまとめ、各文に出典を付けています。", "秘密除去：鍵・社内ホスト・メール・社名を伏せ字にし、もう一度スキャンしています。", "効果測定：パックなしとありで同じ問題を解かせ、ありの時だけ正解に届くかを確かめています。"], "fDone": "検証に通りました。出品すると、Claude Code が検索して買えるようになります。", "a": ["Claude Code が一般的な修正を 2回試して止まっています。再生すると、ここから自分で専門知識を探します。", "GbrainX の MCP で、エラーの内容に合うパックを検索しています。", "見つかったパックの価格と検証結果を確かめています。", "予算内なので、人の確認なしで購入しました。作者に $0.45 が入ります。", "パックを読み込みました。中身は「参考情報」としてコンテキストに入ります。", "パックの手順（orderKey と event.id）で修正しています。", "人は何も操作していません。Claude Code が自分で探し、予算内で買い、読み込んで解決しました。"], "e0": "出品者のダッシュボードです。数字はデモ用のテストデータです。", "eEarned": "今の購入で +$0.45 が入りました。どのページが解決に使われたかも分かります。"}, "en": {"stepF": "Factory", "stepA": "Claude Code", "stepE": "Earnings", "f0": "An expert loads their own GBrain (Markdown in ~/brain). Nothing leaves their machine.", "fReview": "Pages and paragraphs were classified automatically. A person decides only the unclear paragraph.", "fReady": "Compiling runs prune → distill → scrub → effect check, in that order.", "fGate": ["Prune: removing the pages and paragraphs marked to drop.", "Distill: turning the kept paragraphs into symptom, cause and fix steps, each sentence with a source.", "Scrub: redacting keys, internal hosts, emails and company names, then scanning again.", "Effect check: solving the same problem without and with the pack, to see that only \"with\" gets it right."], "fDone": "Verified. Once listed, Claude Code can find and buy it.", "a": ["Claude Code tried two generic fixes and stalled. Press play: from here it looks for the expertise on its own.", "Searching GbrainX over MCP for a pack that matches the error.", "Checking the price and verification of the pack it found.", "Within budget, so it bought it with no human approval. The author gets $0.45.", "Pack loaded. Its content enters the context as reference material.", "Fixing it the pack’s way (orderKey and event.id).", "No one touched anything. Claude Code searched, bought within budget, loaded the brain and fixed it."], "e0": "The author’s dashboard. Numbers are demo test data.", "eEarned": "This purchase just added +$0.45. You can also see which pages helped."}}
 ```
 
 配色はモックと 2つの LP で共通です。ヘッダーと強調の面はネイビー #062544、本文の背景 #F5F8FC、カード #FFFFFF、罫線 #DCE5F0、文字 #062544、補助文字 #4A6380、アクセントの青 #1E5AA8、淡い青 #DCE8F7。意味の色は成功 #16A36A（文字 #0E7A4F、面 #E3F6EC）、失敗 #D64545（文字 #B42318、面 #FDECEC）、ループ #F6C343 の 3つです。ボタンは角の丸いピル型。イラストは GbrainX 独自の箱型ロボット（LP だけで使う。バイザーの光で状態を示す。赤 = つまずき、水色 = 読み込み中、緑 = 解決）と、ノードでできた脳の線画だけを使います。モックの Claude Code 画面はネイビーのターミナル、収益画面は白いカードとネイビーの残高カードで構成します。フォントは Inter・Noto Sans JP・JetBrains Mono。画面幅は最大 1320px で中央寄せです。
 
 ## A-4 90秒の発表台本
 
-発表前に ↻ を押し、ブラウザを全画面・ズーム 100% にしてファクトリー画面から始めます。クリックは合計 4回です。
+発表前に ↻ を押し、ブラウザを全画面・ズーム 100% にしてファクトリー画面から始めます。クリックは合計 6回です。
 
 | 時間 | 画面 | 操作 | 話すこと（要旨） |
 | --- | --- | --- | --- |
-| 0:00–0:12 | ファクトリー | なし | 汎用 AI は専門性の高い領域でつまずく。その知識は専門家の GBrain の中にある |
-| 0:12–0:30 | ファクトリー | ① コンパイル＆検証（読み込みも同時に行われる） | 専門知識だけを残し、鍵を 3件消し、Brain ありとなしで 0/3 が 3/3 になることを確かめる。個人のページは端末から出ない |
-| 0:30–0:38 | ファクトリー → Claude Code | ② 出品してライブへ | 効いた知識だけが $0.50 で出品される |
-| 0:38–1:05 | Claude Code | ③ セッションを再生 | 二重課金で 2回失敗した Claude Code が、自分で GbrainX を検索し、予算内で買い、読み込んで専門家の手順で直す。人は何も操作していない |
-| 1:05–1:22 | Claude Code → 収益 | ④ 出品者の収益を見る | 作者には 1回 $0.45 が入る。どのページが役に立ったかも分かる |
+| 0:00–0:10 | ファクトリー | なし | 汎用 AI は専門性の高い領域でつまずく。その知識は専門家の GBrain の中にある |
+| 0:10–0:20 | ファクトリー | ① GBrain メモリを読み込む ② 要確認の段落で「外す」 | 個人や顧客のページ・段落は自動で外れ、端末から出ない。迷う段落だけ人が決める |
+| 0:20–0:34 | ファクトリー | ③ コンパイル＆検証 | 出典付きの手順に蒸留し、鍵と社名を消し、知識テストで「あり」だけが正解に届くことを確かめる |
+| 0:34–0:40 | ファクトリー → Claude Code | ④ 出品してライブへ | 効いた知識だけが $0.50 で出品される |
+| 0:40–1:05 | Claude Code | ⑤ セッションを再生 | 二重課金で 2回失敗した Claude Code が、自分で GbrainX を検索し、予算内で買い、読み込んで専門家の手順で直す。人は何も操作していない |
+| 1:05–1:22 | Claude Code → 収益 | ⑥ 出品者の収益を見る | 作者には 1回 $0.45 が入る。どのページが役に立ったかも分かる |
 | 1:22–1:30 | 収益 | なし | Work with an expert brain. Ship like an expert. |
 
 ## A-5 LP: エージェントを使う人へ（/）
@@ -461,10 +479,15 @@ Exchange API（画面と MCP サーバーが使う）:
 | T23 | mcp: npx gbrainx-mcp（B 完成） | T22 | claude mcp add gbrainx -- npx -y gbrainx-mcp の後、Claude Code から search・buy・load が呼べ、上限を超える購入は needsApproval になり、画面の Claude Code 画面に 1秒以内に行が出る | F-5 | F |
 | T24 | samples: brain と acme-checkout | なし | acme-checkout の npm test が 1本失敗し、パックなしの Claude Code では 2回以内に直らず、パックを読み込むと直る（3回試して確認） | F-6 | F |
 | T25 | 通し練習と録画 | T21, T23, T24 | B の実演が 3回続けて成功し、1回分を録画した。失敗時にブラウザ版の再生へ戻せる | F-7 | F |
+| T26 | カナリア入りサンプルと 4ゲートの自動テスト | T18 | samples/brain-canary に偽の秘密 20種類があり、npm test で全部の検出と、枝刈り・蒸留・効果測定の合格条件が確認される | F-8 | F |
+| T27 | 秘密除去の 4段構え | T26 | カナリア 100% 検出。禁止語辞書の一覧と差分の確認画面があり、確認しないと出品できない。B では攻撃役の指摘が確認画面に出る | F-8 | F |
+| T28 | 段落単位の枝刈りと確認画面 | T20 | 段落ごとに分類と理由が出て、確信度 0.7 未満は黄色。未確認の黄色があるとコンパイルできない。B では claude -p の判定が加わる | F-8 | F |
+| T29 | 出典付きの蒸留 | T19, T22 | B では全文に段落 id の出典が付き、禁止語は置き換わり、2,000 トークン以内。A では見出しから 5つの欄が埋まり、空欄を作者が書ける | F-8 | F |
+| T30 | 効果測定（最安構成） | T22, T24 | 段階 0〜2 が動き、パックなしの結果が使い回され、上限を超えると審査待ちになる。デモのパックの実行テストの結果と録画が保存され、画面に「実行テスト 合格（記録）」と出る | F-8 | F |
 
 ## F 動くプロトタイプ（A ブラウザ版 ＋ B ローカル版）
 
-工場の `factory/plan.md` では F18〜F25 と呼ぶ。
+handoff の T18〜T30 は工場では F18〜F30。
 
 パートA のモックの次に作る、実データで動く版です。DB と認証は使いません。**A** は公開する Web 版で、本物の GBrain フォルダを読み込み、枝刈り・秘密除去・出品・検索・購入・収益までを localStorage だけで動かし、買ったパックを Claude Code のスキルとして書き出せます。**B** は `npx gbrainx` で起動するローカル版で、本物の Claude Code が MCP で検索・購入・読み込みを行い、その様子が画面に反映されます。保存先は JSON ファイル 1つです。見た目と文言はパートA の 3画面（A-1・A-2・A-2b）をそのまま使い、表示する値だけを実データに置き換えます。
 
@@ -578,3 +601,53 @@ type Store = {
 ### F-7 発表での扱い
 
 本物の Claude Code は毎回同じ動きをするとは限らないため、発表の本編はパートA の再生デモで行う。B は事前に録画した動画を見せるか、質疑で実演する。B の実演が失敗したら、ヘッダーの ↻ でブラウザ版の再生に切り替える。
+
+### F-8 4つのゲートの作り込み（ハッカソン版）
+
+F-3 のルールを土台に、枝刈り・蒸留・秘密除去・効果測定を作り込みます。A（ブラウザ版）はルールだけで動かし、B（ローカル版）はルールに Claude を足します。B の Claude は、local が子プロセスで起動する `claude -p` を使います。ハッカソン中は `--bare` を付けず、ログイン中の Claude のプランで動かして従量課金を発生させません。結果はすべて `--output-format json --json-schema` で決めた形の JSON として受け取り、`structured_output` がない場合は失敗として人の確認に回します。
+
+**枝刈り（判定の単位は段落）**
+
+- ページを空行で段落に分け、段落 id（`<ページ id>#<番号>`）を振る。keep は段落ごとに持つ
+- A: F-3 の classify を段落に適用する。加えて、個人・顧客のページからしかリンクされていないページは確信度を低いとして人の確認に回す
+- B: ページごとに `claude -p` を 1回呼び、そのページの全段落について「分類・確信度（0〜1）・理由 1行・社外の人が読んでも意味が通るか」を返させる。ルールと Claude の判定が食い違う場合は、厳しい方（出さない方）を採る
+- 画面: 確信度 0.7 未満の段落を黄色で表示し、全段落に「なぜそう判断したか」を出す。黄色が 1つでも未確認ならコンパイルを押せない
+- 合格: 顧客・秘密の段落が keep に残っていない。未確認の黄色が 0
+
+**蒸留（出典付きの手順にする）**
+
+- 出力の形は固定: 症状 / 原因 / 直し方 / やってはいけないこと / 確認方法 / 出典、と検索用の errorSignatures 3〜5件（数字とパスを除いた形）
+- B: パックごとに `claude -p` を 1回。各文に元の段落 id を付けさせ、段落 id のない文と存在しない id を付けた文は捨てる。秘密除去の禁止語辞書（下記）にある社名・人名・プロジェクト名は `<your-app>` などに置き換え、API 名・ヘッダー名・エラー文は残す
+- A: 見出し（`##`）ごとに切り出し、見出し名に「症状・原因・直し方・避ける・確認」や symptom / cause / fix / avoid / verify を含むものを対応する欄に入れる。入らない欄は作者が画面で書く
+- 合格: 出典の付いた文が 100%、本文が 2,000 トークン以内（文字数 ÷ 4 で概算）、孤立したノードがない
+
+**秘密除去（4段構え）**
+
+1. 形で見つける: F-3 の正規表現に、PEM の秘密鍵（`-----BEGIN .*PRIVATE KEY-----`）、接続文字列（`\w+://[^:\s]+:[^@\s]+@`）、URL のクエリに入ったトークン（`[?&](token|key|secret|sig)=`）、`.env` 形式（`^[A-Z_]{3,}=\S{8,}`）、エントロピー判定（20文字以上で 1文字あたりの Shannon エントロピーが 4.0 以上）を足す
+2. グラフで見つける: 枝刈りで外したページのタイトルと id、そこに出てくる大文字始まりの固有名詞を「禁止語辞書」にする。残す段落に禁止語があれば \[REDACTED\_NAME\] にする。「外したページにも残すページにも出てくる語」は画面で一覧にして人に確認させる
+3. Claude に攻撃役をさせる（B のみ）: 伏せ字後の本文を `claude -p` に 1回渡し、「会社・人・環境を特定できる情報をすべて挙げよ」と聞く。挙がったものは人の確認に回す
+4. 人の最終確認: 伏せ字の前と後の差分を見せ、「確認した」を押さないと出品できない
+
+- 同じ秘密は毎回同じ記号にする（`[REDACTED_STRIPE_KEY_1]`、`_2` …）
+- カナリアテスト: `samples/brain-canary/` に形の違う偽の秘密を 20種類仕込み、全部が検出されることを自動テストにする
+- 合格: 再スキャン 0件、カナリア 100% 検出、人の確認あり
+
+**効果測定（最安構成）**
+
+出品時に作者が、再現できる課題 1つ（失敗するテストの出力）と、「直すなら必ず出てくる合言葉」を 2〜3個（例: `orderKey`、`event.id`）入力します。
+
+| 段階 | やること | 呼び出し |
+| --- | --- | --- |
+| 0. 静的な検査 | 形式・出典・再スキャン・長さ・丸写し（課題のテスト名やテストコードがパックに入っていたら不合格） | 0回 |
+| 1. 合言葉チェック | 合言葉がすべてパック本文に入っているかを文字列で確認 | 0回 |
+| 2. 知識テスト | `claude -p --model haiku` に失敗テストの出力を渡し「直し方を 3行で」と聞く。パックなしとあり（`--append-system-prompt-file` で本文を渡す）で 1回ずつ。答えに合言葉が入っているかを文字列で判定（判定に LLM は使わない）。合格 = ありで全部入り、なしで全部は入らない | 2回。なしの結果は課題のハッシュごとに保存して使い回すので実質 1回 |
+| 3. 実行テスト | デモのパックだけ。事前に samples/acme-checkout のコピーで Claude Code をあり・なし 1回ずつ走らせ、こちらで `npm test` を実行した結果と録画を保存する | デモのパック 1つにつき 1回だけ |
+
+- パックなしで合言葉が全部出た課題は「簡単すぎる」として作者に差し戻す
+- 結果はパックのバージョンごとに 1度だけ測って保存する。同じバージョンは再測定しない
+- 1日の呼び出し上限を環境変数 `GBRAINX_EVAL_DAILY_LIMIT`（既定 100）で決め、超えたら「審査待ち」と表示する
+- 画面の表示は段階で分ける: 段階 2 までは「知識テスト 合格」、段階 3 を実行したパックは「実行テスト 合格（記録）」。A では段階 0 と 1 だけを実行し、B で記録した結果があれば表示する
+
+**1パックあたりの Claude 呼び出し（B）**: 枝刈りはページ数、蒸留 1回、秘密除去の攻撃役 1回、知識テスト 1〜2回。実行テストはデモのパックのみ。
+
+**本番で足すもの（ハッカソンでは作らない）**: 変種の課題の自動生成、実行テストの複数回実行と途中でやめる判定、`--bare` と API キーでの公平な比較、費用上限 `--max-budget-usd`、Message Batches API での一括処理、出品後の実際の利用結果による順位付け。
