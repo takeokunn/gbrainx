@@ -34,8 +34,17 @@ test("sample pack can be published, found, purchased, and earned from", async ({
   const result = page.getByRole("listitem").filter({ hasText: "E2E Duplicate Charge Prevention" });
   await expect(result).toBeVisible();
   await expect(result.getByRole("button", { name: "スキルを書き出す" })).toBeDisabled();
+  const expectedEarnings = `作者収益 $${(Number(before!.match(/\$(\d+\.\d{2})/)![1]) + 0.45).toFixed(2)}`;
+  const started = performance.now();
   await result.getByRole("button", { name: "購入する" }).click();
+  await expect(secondEarnings).toHaveText(expectedEarnings, { timeout: 1000 });
+  expect(performance.now() - started).toBeLessThanOrEqual(1000);
   await expect(result.getByRole("button", { name: "スキルを書き出す" })).toBeEnabled();
+  const downloadPromise = page.waitForEvent("download");
+  await result.getByRole("button", { name: "スキルを書き出す" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("e2e-duplicate-charge-prevention.zip");
+  expect(await download.failure()).toBeNull();
   await expect(page.getByRole("status")).toHaveText("E2E Duplicate Charge Prevention を購入しました。");
   const after = await earnings.textContent();
   expect(after).toMatch(/^作者収益 \$\d+\.\d{2}$/);
