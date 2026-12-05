@@ -275,12 +275,16 @@ export function ParagraphCard({ id, tag, kind, reason, controls }: { id: string;
 const askOutline = { flex: "1 1 0", minHeight: 34, border: "1.5px solid #062544", background: "#FFFFFF", color: "#062544", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer" } as const;
 const askSolid = { flex: "1 1 0", minHeight: 34, border: 0, background: "#062544", color: "#FFFFFF", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer" } as const;
 
+// The chosen side of a decision the author can change is light, so the one primary action on the screen stays the solid one.
+const askChosen = { ...askOutline, background: palette.bluePale } as const;
+
 // Without `selected` the pair keeps the static look of the demo: Keep outlined, Drop solid.
 export function AskButtons({ t, selected, disabled, onKeep, onDrop }: { t: Dict; selected?: "keep" | "drop"; disabled?: boolean; onKeep: () => void; onDrop: () => void }) {
+  const dim = (style: CSSProperties) => disabled ? { ...style, opacity: 0.5, cursor: "default" } : style;
   return (
     <div style={{ display: "flex", gap: 6 }}>
-      <button type="button" disabled={disabled} aria-pressed={selected === undefined ? undefined : selected === "keep"} onClick={onKeep} style={selected === "keep" ? askSolid : askOutline}>{t.keepBtn}</button>
-      <button type="button" disabled={disabled} aria-pressed={selected === undefined ? undefined : selected === "drop"} onClick={onDrop} style={selected === "keep" ? askOutline : askSolid}>{t.dropBtn}</button>
+      <button type="button" disabled={disabled} aria-pressed={selected === undefined ? undefined : selected === "keep"} onClick={onKeep} style={dim(selected === undefined ? askOutline : selected === "keep" ? askChosen : askOutline)}>{t.keepBtn}</button>
+      <button type="button" disabled={disabled} aria-pressed={selected === undefined ? undefined : selected === "drop"} onClick={onDrop} style={dim(selected === undefined ? askSolid : selected === "drop" ? askChosen : askOutline)}>{t.dropBtn}</button>
     </div>
   );
 }

@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
-import { buy as buyPack, createInitialStore, createSkillZip, decideBuy, hasPurchased, load, setTxResult, type Pack, type Page, type SearchResult, type Store } from "../../packages/core/src/index";
+import { buy as buyPack, createInitialStore, createSkillZip, decideBuy, hasPurchased, load, setTxResult, type Pack, type SearchResult, type Store } from "../../packages/core/src/index";
 import { readStore, saveStore, subscribeStore } from "../../packages/web/src/index";
 import { createImportZip } from "../../packages/web/src/import-zip";
 import { fill, getT, type Lang } from "./i18n";
+
+// The browser refused the write for size; nothing smaller can stand in for the pack's text.
+const isQuotaError = (error: unknown) => error instanceof DOMException && (error.name === "QuotaExceededError" || error.code === 22);
 
 export function useStore(lang: Lang = "en") {
   const t = getT(lang);
@@ -34,14 +37,14 @@ export function useStore(lang: Lang = "en") {
     saveStore(window.localStorage, next, store.rev);
     setStore(next);
   }
-  function publish(draft: Pack | null, pages: Page[]): boolean {
+  function publish(draft: Pack | null): boolean {
     if (!draft) return false;
     if (store.packs.some((pack) => pack.id === draft.id)) { say(t.msgDuplicateId); return false; }
     try {
-      persist({ ...store, rev: store.rev + 1, brain: { pages }, packs: [...store.packs, draft] });
+      persist({ ...store, rev: store.rev + 1, packs: [...store.packs, draft] });
       confirmed(t.msgPublished);
       return true;
-    } catch { say(t.msgSaveFailed); return false; }
+    } catch (error) { say(isQuotaError(error) ? t.msgPackTooLarge : t.msgSaveFailed); return false; }
   }
   // Returns the id of the purchase transaction, or null when nothing was bought.
   function buy(result: SearchResult): string | null {

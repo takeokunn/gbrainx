@@ -66,5 +66,5 @@ export function BuyerScreen({ lang, app, packId, onEarnings, onStartOver }: { la
 
 export function EarningsScreen({ store, lang, onStartOver }: { store: Store; lang: Lang; onStartOver: () => void }) {
   const dt = getDict(lang);
-  return <EarningsView t={dt} onGoFactory={onStartOver} data={earningsData(store, dt)} showTestData={hasSeedData(store)} />;
+  return <EarningsView t={dt} onGoFactory={onStartOver} startOver={{ label: getT(lang).startOver, onClick: onStartOver }} data={earningsData(store, dt)} showTestData={hasSeedData(store)} />;
 }

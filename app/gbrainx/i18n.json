@@ -75,6 +75,7 @@
     "msgDuplicateId": "同じ ID のパックが既にあります。別のパック名を指定してください。",
     "msgPublished": "パックを出品しました。",
     "msgSaveFailed": "保存に失敗しました。",
+    "msgPackTooLarge": "このパックはブラウザの保存容量を超えるため、出品できません。残すページを減らしてください。",
     "msgBuyFailed": "購入できませんでした: {reason}",
     "buyReasons": {
       "pack_not_found": "このパックが見つかりません。検索し直してください。",
@@ -122,7 +123,7 @@
     "runningN": "検証中… {n}/4",
     "doneLabel": "検証済み",
     "keptOf": "{n} / {m} 件を保持",
-    "toReview": "要確認 {n} 件",
+    "reviewSummary": "推奨のまま {n} 件 · 自分で選択 {m} 件",
     "moreChips": "ほか {n} 件",
     "showMoreCards": "さらに {n} 件を表示",
     "autoDropped": "{n} 件の段落は自動で外しました（秘密・顧客・個人メモ・購入済み）。",
@@ -242,6 +243,7 @@
     "msgDuplicateId": "A pack with the same ID already exists. Choose a different pack name.",
     "msgPublished": "The pack was published.",
     "msgSaveFailed": "Could not save.",
+    "msgPackTooLarge": "This pack is larger than the browser can store, so it cannot be listed. Keep fewer pages.",
     "msgBuyFailed": "Could not buy: {reason}",
     "buyReasons": {
       "pack_not_found": "This pack was not found. Search again.",
@@ -289,7 +291,7 @@
     "runningN": "Verifying… {n}/4",
     "doneLabel": "Verified",
     "keptOf": "{n} / {m} kept",
-    "toReview": "{n} to review",
+    "reviewSummary": "{n} on recommendation · {m} chosen by you",
     "moreChips": "+{n} more",
     "showMoreCards": "Show {n} more",
     "autoDropped": "{n} paragraphs were left out automatically (secrets, customers, personal notes, purchased packs).",

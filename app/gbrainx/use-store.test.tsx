@@ -38,3 +38,20 @@ it("returns export success and failure with a reason", async () => {
   expect(current.message).toBe("ZIP failed");
   await act(async () => root.unmount());
 });
+
+it("keeps the store unchanged and says why when the pack is larger than the browser can store", async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  let current!: ReturnType<typeof useStore>;
+  function Harness() { current = useStore(); return null; }
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(<Harness />));
+  const draft = { ...createInitialStore().packs[0], id: "huge-pack", author: "you" as const };
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
+  let published = true;
+  await act(async () => { published = current.publish(draft); });
+  expect(published).toBe(false);
+  expect(current.message).toBe("This pack is larger than the browser can store, so it cannot be listed. Keep fewer pages.");
+  expect(current.quiet).toBe(false);
+  expect(current.store.packs.some((pack) => pack.id === "huge-pack")).toBe(false);
+  await act(async () => root.unmount());
+});

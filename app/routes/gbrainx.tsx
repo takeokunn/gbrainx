@@ -33,7 +33,7 @@ export default function Gbrainx() {
     <Header t={getDict(lang)} app={{ view, lang, current, setLang, restart: () => { if (app.reset()) startOver(); }, resetDisabled: !app.ready, undo: app.previous ? app.undo : undefined, undoLabel: t.undo, restartLabel: t.reset }} />
     {app.message && <p role="status" className={quietMessage ? "app-vh" : undefined} style={quietMessage ? undefined : { maxWidth: 1320, margin: "12px auto 0", padding: "0 24px", fontSize: 14, color: palette.muted }}>{app.message}</p>}
     <main style={{ maxWidth: 1320, margin: "0 auto" }}>
-      {view === "factory" && <FactoryScreen factory={factory} ready={app.ready} publish={(draft, pages) => { if (app.publish(draft, pages)) { factory.reset(); setPackId(draft.id); setView("agent"); } }} />}
+      {view === "factory" && <FactoryScreen factory={factory} ready={app.ready} publish={(draft) => { if (app.publish(draft)) { factory.reset(); setPackId(draft.id); setView("agent"); } }} />}
       {view === "agent" && <BuyerScreen lang={lang} app={app} packId={packId} onEarnings={() => setView("earnings")} onStartOver={startOver} />}
       {view === "earnings" && <EarningsScreen store={app.store} lang={lang} onStartOver={startOver} />}
     </main>

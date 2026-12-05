@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canaries } from '../../../samples/brain-canary/canaries';
-import { buildForbiddenDictionary, rescan, scrubDetailed } from '../src/scrub';
+import { buildForbiddenDictionary, rescan, scrubDetailed, scrubOnly } from '../src/scrub';
 import type { Page } from '../src';
 
 describe('layered scrubbing', () => {
@@ -170,7 +170,7 @@ describe('layered scrubbing', () => {
   });
 
   it('does not treat sentence-initial function words from excluded pages as names', () => {
-    const page: Page = { id: 'customer-note', title: 'Customer note', markdown: 'The Acme team reported it. This happened for Tanaka. When it failed, Use retries.', links: [], class: 'personal', keep: false };
+    const page: Page = { id: 'customer-note', title: 'Customer note', markdown: 'The Acme team reported it. This happened for Tanaka. When it failed. Use retries.', links: [], class: 'personal', keep: false };
     const dictionary = buildForbiddenDictionary([page], ['The fix is to retry. This is safe. When it fails, use the key.']);
     for (const word of ['The', 'This', 'When', 'Use']) expect(dictionary.terms).not.toContain(word);
     expect(dictionary.terms).toEqual(expect.arrayContaining(['Acme', 'Tanaka', 'customer-note', 'Customer note']));
@@ -178,6 +178,36 @@ describe('layered scrubbing', () => {
     expect(result.markdown).toMatch(/^The fix is to retry\. This is safe\. \[REDACTED_NAME_\d\] and \[REDACTED_NAME_\d\] stay private\.$/);
     expect(result.markdown).not.toMatch(/Acme|Tanaka/);
     expect(result.remaining).toBe(0);
+  });
+
+  it('keeps a name that is spelled like a listed word whenever it is not at the start of a sentence', () => {
+    const page: Page = { id: 'client-note', title: 'Client note', markdown: 'Our client Here signed. We met Once Pricing was Zorblax.\n- See the plan\n1. Use Tanaka\n## Then Kovacs', links: [], class: 'personal', keep: false };
+    const dictionary = buildForbiddenDictionary([page], []);
+    // Here and Once follow a word, so they stay terms; Our, See and Then start a sentence, a list item or a heading.
+    expect(dictionary.terms).toEqual(expect.arrayContaining(['Here', 'Once', 'Pricing', 'Zorblax', 'Tanaka', 'Kovacs']));
+    for (const word of ['Our', 'See', 'Then', 'Use']) expect(dictionary.terms).not.toContain(word);
+    const result = scrubDetailed('Here and Once and Zorblax were named.', dictionary);
+    expect(result.markdown).not.toMatch(/Here|Once|Zorblax/);
+    expect(result.remaining).toBe(0);
+  });
+
+  it('treats a listed word after a list or heading marker, or at the start of the text, as a sentence start', () => {
+    const page: Page = { id: 'p', title: 'p', markdown: 'The start.\n\n  - This item\n> When quoted\n# Use headings\n3) Here we go', links: [], class: 'personal', keep: false };
+    const dictionary = buildForbiddenDictionary([page], []);
+    for (const word of ['The', 'This', 'When', 'Use', 'Here']) expect(dictionary.terms).not.toContain(word);
+  });
+
+  it('scrubs with the dictionary as it is now, even when its terms change after an earlier scrub', () => {
+    const dictionary = { terms: ['Foo'], shared: [] as string[] };
+    expect(scrubOnly('Foo', dictionary).markdown).toBe('[REDACTED_NAME_1]');
+    (dictionary.terms as string[]).push('Bar');
+    expect(scrubOnly('Bar', dictionary).markdown).toBe('[REDACTED_NAME_1]');
+    expect(scrubDetailed('Bar', dictionary).remaining).toBe(0);
+    expect(rescan('Bar', dictionary)).toBeGreaterThan(0);
+    const stale = { terms: ['Foo'], shared: [] as string[] };
+    expect(rescan('Bar', stale)).toBe(0);
+    (stale.terms as string[]).push('Bar');
+    expect(rescan('Bar', stale)).toBeGreaterThan(0);
   });
 
   it('handles long adversarial connection strings without an at sign', () => {

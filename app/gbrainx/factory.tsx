@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { resolveLink, type DistilledField, type Pack, type Page } from "../../packages/core/src/index";
-import { factoryReducer, initialFactoryState, isKept, LIST_PRICE_USD, recommendedKeep, type FactoryState } from "./factory-state";
+import { resolveLink, type DistilledField, type Pack } from "../../packages/core/src/index";
+import { factoryReducer, initialFactoryState, isKept, LIST_PRICE_USD, type FactoryState } from "./factory-state";
 import { firstBlocker, issueMessage } from "./blockers";
 import { FIELDS } from "./pipeline";
 import { createFactoryClient, type FactoryClient } from "./factory-client";
@@ -156,12 +156,12 @@ export function useFactory(setMessage: (message: string) => void, lang: Lang = "
   }
 
   // The human final check: confirm the redactions, then make the pack where the state lives; it still refuses anything that holds a secret.
-  async function confirm(): Promise<{ draft: Pack; pages: Page[] } | null> {
+  async function confirm(): Promise<Pack | null> {
     flushEdits();
     setPackError("");
     const outcome = await request<ConfirmOutcome>((id) => client().send({ type: "confirm", id, existingIds, now: new Date().toISOString() })).catch((error) => { if (error === CANCELLED) return null; throw error; });
     if (!outcome) return null;
-    if (outcome.ok) return { draft: outcome.draft, pages: outcome.pages };
+    if (outcome.ok) return outcome.draft;
     setPackError(outcome.reason === "scrub" ? t.blockedScrub
       : outcome.reason === "issues" ? (outcome.issues.map((issue) => issueMessage(issue, lang)).find(Boolean) ?? t.packFailed)
         : outcome.reason === "message" ? (outcome.message || t.packFailed) : t.packFailed);
@@ -229,7 +229,12 @@ function MemoryBody({ factory, chips }: { factory: Factory; chips: ReturnType<ty
   const dt = getDict(factory.lang);
   const [cardLimit, setCardLimit] = useState(CARD_STEP);
   const busy = gate !== 5;
+  // The cards appear once the first run has finished; a later re-run only disables them.
+  const [seen, setSeen] = useState(false);
+  useEffect(() => { if (gate === 5) setSeen(true); }, [gate]);
   const asks = useMemo(() => state.paragraphs.filter((paragraph) => paragraph.confidence < 0.7), [state.paragraphs]);
+  // The recommendation already counts as a decision; a click records the author's own.
+  const chosen = asks.filter((paragraph) => state.choices[paragraph.id] !== undefined).length;
   const droppedAuto = useMemo(() => state.paragraphs.filter((paragraph) => !paragraph.keep && paragraph.confidence >= 0.7).length, [state.paragraphs]);
   // A left-out paragraph on a page with no link to or from a kept page would be dropped again as isolated.
   const keptIds = useMemo(() => new Set(state.paragraphs.filter((paragraph) => paragraph.keep).map((paragraph) => paragraph.pageId)), [state.paragraphs]);
@@ -244,7 +249,7 @@ function MemoryBody({ factory, chips }: { factory: Factory; chips: ReturnType<ty
     <ChipList chips={chips.slice(0, CHIP_CAP)} busy={busy} label={(chip) => fill(chip.keep ? dt.prune : dt.keepIt, { id: chip.id })} onToggle={(id) => factory.choose(pageParagraphs(id), !chips.find((chip) => chip.id === id)!.keep)} />
     {chips.length > CHIP_CAP && <span style={{ fontFamily: MONO, fontSize: 12, color: palette.muted }}>{fill(t.moreChips, { n: chips.length - CHIP_CAP })}</span>}
     <ChipLegend t={dt} />
-    {state.paragraphs.length > 0 && <ParagraphSection title={dt.paraTitle} status={fill(t.toReview, { n: asks.length })} statusColor={asks.length ? "#B45309" : palette.greenText}>
+    {state.paragraphs.length > 0 && (seen || !busy) && <ParagraphSection title={dt.paraTitle} status={fill(t.reviewSummary, { n: asks.length - chosen, m: chosen })} statusColor={palette.greenText}>
       {droppedAuto > 0 && <span style={{ fontSize: 12, color: palette.muted, lineHeight: 1.5 }}>{fill(t.autoDropped, { n: droppedAuto })}</span>}
       {asks.slice(0, cardLimit).map((paragraph) => {
         const wanted = isKept(paragraph, state.choices);
@@ -252,9 +257,9 @@ function MemoryBody({ factory, chips }: { factory: Factory; chips: ReturnType<ty
         return <div key={paragraph.id} data-testid={`paragraph-${paragraph.id}`}>
           <ParagraphCard
             id={paragraph.id}
-            tag={dt.tagAsk}
-            kind="ask"
-            reason={<>{recommendedKeep(paragraph) ? t.recKeep : t.recDrop} · {t.askReason}<br />“{excerpt}”{wanted && !paragraph.keep && gate === 5 && <><br />{t.isolatedNote}</>}{!wanted && gate === 5 && wouldBeIsolated(paragraph.pageId) && <><br />{t.keepNoEffect}</>}</>}
+            tag={state.choices[paragraph.id] === undefined ? (wanted ? t.recKeep : t.recDrop) : wanted ? dt.tagKeepOk : dt.tagDropOk}
+            kind={wanted ? "keep" : "drop"}
+            reason={<>{t.askReason}<br />“{excerpt}”{wanted && !paragraph.keep && gate === 5 && <><br />{t.isolatedNote}</>}{!wanted && gate === 5 && wouldBeIsolated(paragraph.pageId) && <><br />{t.keepNoEffect}</>}</>}
             controls={<AskButtons t={dt} disabled={busy} selected={wanted ? "keep" : "drop"} onKeep={() => factory.choose([paragraph.id], true)} onDrop={() => factory.choose([paragraph.id], false)} />}
           />
         </div>;
@@ -321,7 +326,7 @@ function EvalBody({ state, lang }: { state: FactoryState; lang: Lang }) {
   </>;
 }
 
-export function FactoryScreen({ factory, ready, publish }: { factory: Factory; ready: boolean; publish: (draft: Pack, pages: Page[]) => void }) {
+export function FactoryScreen({ factory, ready, publish }: { factory: Factory; ready: boolean; publish: (draft: Pack) => void }) {
   const { state, gate, blocker } = factory;
   const t = getT(factory.lang);
   const dt = getDict(factory.lang);
@@ -357,7 +362,7 @@ export function FactoryScreen({ factory, ready, publish }: { factory: Factory; r
   const slots: FactorySlots = {};
   slots.button = !loaded
     ? { label: t.hintUpload, disabled: true, opacity: 0.6 }
-    : finished ? { label: blocker ? t.gateFailed : t.doneLabel, disabled: true, opacity: 1 }
+    : finished ? { label: blocker ? t.gateFailed : t.doneLabel, disabled: true, opacity: blocker ? 1 : 0.55 }
       : { label: fill(t.runningN, { n: gate }), disabled: true, opacity: 0.6 };
   if (!loaded) slots.leftBody = <UploadBox factory={factory} />;
   else slots.leftBody = <MemoryBody factory={factory} chips={chips} />;
@@ -374,7 +379,7 @@ export function FactoryScreen({ factory, ready, publish }: { factory: Factory; r
       unit: dt.perMount,
       buttonLabel: t.confirmPublish,
       disabled: !ready || !!blocker,
-      onClick: () => { void factory.confirm().then((made) => { if (made) publish(made.draft, made.pages); }); },
+      onClick: () => { void factory.confirm().then((draft) => { if (draft) publish(draft); }); },
       note: <small data-testid="pack-note" role={factory.packError ? "alert" : undefined} style={{ fontSize: 12, lineHeight: 1.5, color: palette.textOnNavy }}>{factory.packError || (blocker ? fill(t.whyBlocked, { reason: blocker.text }) : t.finalCheck)}</small>,
     };
   }

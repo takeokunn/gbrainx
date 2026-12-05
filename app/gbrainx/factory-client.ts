@@ -7,28 +7,68 @@ export type FactoryClient = {
   dispose: () => void;
 };
 
-// The pipeline in the page itself: the fallback where there is no Worker (tests) or one cannot be made.
+// A worker that has not answered by now is taken to have failed to start.
+const HANDSHAKE_MS = 10_000;
+
+// The pipeline in the page itself: the fallback where there is no Worker (tests) or it cannot run.
 function directClient(onEvent: (event: FactoryEvent) => void): FactoryClient {
   const engine = createEngine(onEvent);
   return { send: engine.handle, cancel: engine.reset, dispose: engine.reset };
 }
 
-function workerClient(onEvent: (event: FactoryEvent) => void): FactoryClient {
-  const spawn = () => {
-    const worker = new Worker(new URL("./factory.worker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = (message: MessageEvent<FactoryEvent>) => onEvent(message.data);
-    return worker;
-  };
-  let worker = spawn();
-  return {
-    send: (command) => worker.postMessage(command),
-    // A synchronous stage cannot be interrupted, so a stale run is stopped by replacing its thread.
-    cancel: () => { worker.terminate(); worker = spawn(); },
-    dispose: () => worker.terminate(),
-  };
-}
-
 export function createFactoryClient(onEvent: (event: FactoryEvent) => void): FactoryClient {
   if (typeof Worker === "undefined") return directClient(onEvent);
-  try { return workerClient(onEvent); } catch { return directClient(onEvent); }
+  let worker: Worker | undefined;
+  let fallback: FactoryClient | undefined;
+  // What was sent since the worker started, until its first event shows it runs; a worker that never starts is replaced
+  // by the page itself, which then gets the same commands.
+  let unanswered: Command[] = [];
+  let proven = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function failOver() {
+    if (fallback) return;
+    clearTimeout(timer);
+    worker?.terminate();
+    worker = undefined;
+    fallback = directClient(onEvent);
+    const replay = unanswered;
+    unanswered = [];
+    for (const command of replay) fallback.send(command);
+  }
+  function spawn() {
+    const mine = new Worker(new URL("./factory.worker.ts", import.meta.url), { type: "module" });
+    worker = mine;
+    proven = false;
+    unanswered = [];
+    mine.onmessage = (message: MessageEvent<FactoryEvent>) => {
+      if (mine !== worker) return;
+      proven = true;
+      unanswered = [];
+      clearTimeout(timer);
+      onEvent(message.data);
+    };
+    mine.onerror = mine.onmessageerror = () => { if (mine === worker && !proven) failOver(); };
+  }
+  try { spawn(); } catch { return directClient(onEvent); }
+
+  return {
+    send: (command) => {
+      if (fallback) { fallback.send(command); return; }
+      if (!proven) {
+        unanswered.push(command);
+        timer ??= setTimeout(failOver, HANDSHAKE_MS);
+      }
+      worker!.postMessage(command);
+    },
+    // A synchronous stage cannot be interrupted, so a stale run is stopped by replacing its thread.
+    cancel: () => {
+      if (fallback) { fallback.cancel(); return; }
+      clearTimeout(timer);
+      timer = undefined;
+      worker?.terminate();
+      spawn();
+    },
+    dispose: () => { clearTimeout(timer); worker?.terminate(); fallback?.dispose(); },
+  };
 }

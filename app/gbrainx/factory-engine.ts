@@ -1,4 +1,4 @@
-import { parse, StaticEvaluationError, type DistilledField, type Pack, type Page } from "../../packages/core/src/index";
+import { parse, StaticEvaluationError, type DistilledField, type Pack } from "../../packages/core/src/index";
 import { createFactoryPack, factoryReducer, initialFactoryState, type FactoryState } from "./factory-state";
 import { FACTORY_TIMELINE_MS } from "../demo/model";
 import { refreshAfterEdit, stageDecide, stageDistill, stageEvaluate, stageScrub } from "./pipeline";
@@ -18,7 +18,7 @@ export type Command =
   | { type: "confirm"; id: number; existingIds: string[]; now: string };
 
 export type ConfirmOutcome =
-  | { ok: true; draft: Pack; pages: Page[] }
+  | { ok: true; draft: Pack }
   | { ok: false; reason: "scrub" | "failed" }
   | { ok: false; reason: "issues"; issues: StaticEvaluationError["issues"] }
   | { ok: false; reason: "message"; message: string };
@@ -85,7 +85,7 @@ export function createEngine(post: (event: FactoryEvent) => void) {
       try {
         const draft = createFactoryPack(next, now, existingIds);
         next = factoryReducer(next, { type: "draft", draft });
-        outcome = next.draft ? { ok: true, draft: next.draft, pages: next.pages } : { ok: false, reason: "failed" };
+        outcome = next.draft ? { ok: true, draft: next.draft } : { ok: false, reason: "failed" };
       } catch (error) {
         outcome = error instanceof StaticEvaluationError ? { ok: false, reason: "issues", issues: error.issues }
           : { ok: false, reason: "message", message: error instanceof Error ? error.message : "" };

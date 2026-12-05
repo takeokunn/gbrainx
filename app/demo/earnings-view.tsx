@@ -29,13 +29,13 @@ export interface EarningsData {
   pageMax: number;
 }
 
-type EarningsProps = { data: EarningsData; showTestData?: boolean } & (
+type EarningsProps = { data: EarningsData; showTestData?: boolean; startOver?: { label: string; onClick: () => void } } & (
   | { view: DemoView; t?: never; onGoFactory?: never }
   | { view?: never; t: Dict; onGoFactory: () => void }
 );
 
 export function EarningsView(props: EarningsProps) {
-  const { data, showTestData = true } = props;
+  const { data, showTestData = true, startOver } = props;
   const view = props.view;
   const t = view ? view.t : props.t;
   const goFactory = view ? () => view.actions.setView("factory") : props.onGoFactory;
@@ -45,7 +45,7 @@ export function EarningsView(props: EarningsProps) {
     <EarningsShell>
       <style>{`@media(max-width:640px){.demo-earnings{padding-left:14px!important;padding-right:14px!important}.demo-earnings table{min-width:0!important;table-layout:fixed}.demo-earnings .demo-mhide{display:none}.demo-earnings td,.demo-earnings th{overflow-wrap:anywhere}.demo-earnings p,.demo-earnings small{overflow-wrap:anywhere}}`}</style>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-        <div><h1>{t.earnTitle}</h1><p>{t.earnSub}</p></div>
+        <div><h1>{t.earnTitle}</h1><p>{t.earnSub}</p>{startOver && <button type="button" onClick={startOver.onClick} style={{ border: 0, padding: 0, minHeight: 36, background: "transparent", color: palette.muted, fontSize: 13, textDecoration: "underline", cursor: "pointer" }}>{startOver.label}</button>}</div>
         <div>
           {showTestData && <><strong style={{ background: palette.yellowPale, color: palette.yellowText, padding: "5px 10px", borderRadius: 999 }}>
             {t.testData}

@@ -2,7 +2,7 @@ import type { Page } from './index';
 
 export type ScrubChange = { kind: string; before: string; after: string };
 export type ScrubResult = { markdown: string; scrubbed: { kind: string; count: number }[]; changes: ScrubChange[]; remaining: number };
-export type ForbiddenDictionary = { terms: string[]; shared: string[] };
+export type ForbiddenDictionary = { terms: readonly string[]; shared: readonly string[] };
 
 // `needle` is necessary for a match: when it is absent the (slow) pattern cannot match and is skipped.
 const patterns: { kind: string; pattern: RegExp; group?: number; needle?: string | RegExp }[] = [
@@ -172,15 +172,15 @@ function entropySecret(value: string): boolean {
   return true;
 }
 
-// One alternation per terms array: no match means no term occurs anywhere in the text.
-const probes = new WeakMap<string[], RegExp>();
-function termProbe(terms: string[]): RegExp {
-  let probe = probes.get(terms);
-  if (!probe) {
-    probe = new RegExp(terms.filter(Boolean).map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '(?!)');
-    probes.set(terms, probe);
+// One alternation over all terms: no match means no term occurs anywhere in the text. The cache is keyed on the
+// terms themselves, so a dictionary changed after a scrub gets a fresh probe.
+let lastProbe: { key: string; probe: RegExp } | undefined;
+function termProbe(terms: readonly string[]): RegExp {
+  const key = JSON.stringify(terms);
+  if (lastProbe?.key !== key) {
+    lastProbe = { key, probe: new RegExp(terms.filter(Boolean).map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '(?!)') };
   }
-  return probe;
+  return lastProbe.probe;
 }
 
 const markerSplit = /(\[REDACTED_[A-Z_]+_\d+\])/g;
@@ -206,20 +206,39 @@ function replaceTerm(text: string, term: string, replace: () => string): string 
   return parts.join('');
 }
 
-// Capitalised only because they start a sentence; a name is never one of these. Words that double as
-// names (Will, May, Mark) are deliberately absent.
+// Capitalised only because they start a sentence; a name is never one of these there. Words that double as
+// names (Will, May, Mark) are deliberately absent, and a listed word anywhere else in a sentence stays a term.
 const SENTENCE_STARTERS = new Set([
   'The', 'This', 'That', 'These', 'Those', 'There', 'Then', 'When', 'Where', 'What', 'Which', 'While', 'Who', 'Why', 'How',
   'And', 'But', 'For', 'From', 'With', 'Without', 'Not', 'Its', 'Our', 'Your', 'Their', 'Also', 'Each', 'Any', 'All', 'Some',
   'After', 'Before', 'Because', 'Since', 'Until', 'Once', 'Use', 'Using', 'Do', 'Does', 'Did', 'Are', 'Was', 'Were', 'Has',
   'Have', 'Had', 'Can', 'Could', 'Should', 'Would', 'Must', 'Only', 'Both', 'Either', 'Neither', 'Here', 'Note', 'See', 'Let',
 ]);
+// After a line break or sentence punctuation, optionally behind list or heading markers. Only the text just before
+// the word is looked at, so a marker run longer than the window counts as mid-sentence, which keeps the term.
+const startAfter = '(?:[\\r\\n]|[.!?:][ \\t]+)';
+const markers = '(?:[ \\t]*(?:[-*+>]|\\d+[.)]|#{1,6})[ \\t]+)*[ \\t]*$';
+const sentenceStartInside = new RegExp(startAfter + markers);
+const sentenceStartAtText = new RegExp('(?:^|' + startAfter + ')' + markers);
+const START_WINDOW = 24;
+
+function startsSentence(text: string, index: number): boolean {
+  const from = Math.max(0, index - START_WINDOW);
+  return (from === 0 ? sentenceStartAtText : sentenceStartInside).test(text.slice(from, index));
+}
+
+function capitalisedWords(text: string): string[] {
+  const words: string[] = [];
+  for (const match of text.matchAll(/\b[A-Z][a-zA-Z]{2,}\b/g)) {
+    if (!SENTENCE_STARTERS.has(match[0]) || !startsSentence(text, match.index)) words.push(match[0]);
+  }
+  return words;
+}
 
 export function buildForbiddenDictionary(excluded: Page[], retained: string[]): ForbiddenDictionary {
   const terms = new Set<string>();
   for (const page of excluded) {
-    const words = (page.markdown.match(/\b[A-Z][a-zA-Z]{2,}\b/g) ?? []).filter((word) => !SENTENCE_STARTERS.has(word));
-    for (const term of [page.title, page.id, ...words]) {
+    for (const term of [page.title, page.id, ...capitalisedWords(page.markdown)]) {
       if (term.trim()) terms.add(term.trim());
     }
   }

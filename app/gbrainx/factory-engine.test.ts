@@ -66,7 +66,6 @@ describe("engine", () => {
     expect(confirmed).toMatchObject({ type: "confirmed", id: 9, outcome: { ok: true } });
     if (confirmed.type !== "confirmed" || !confirmed.outcome.ok) throw new Error("not confirmed");
     expect(confirmed.outcome.draft.markdown).toContain("idempotency");
-    expect(confirmed.outcome.pages.some((page) => page.markdown.includes("duplicate charge"))).toBe(true);
     expect(confirmed.view.draft).toBeNull();
   });
 

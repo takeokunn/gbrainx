@@ -54,4 +54,43 @@ describe("createFactoryClient", () => {
     client.dispose();
     expect(FakeWorker.all[1].terminated).toBe(true);
   });
+
+  it("runs in the page, with the commands already sent, when the worker fails to start", () => {
+    FakeWorker.all = [];
+    vi.stubGlobal("Worker", FakeWorker);
+    const events: FactoryEvent[] = [];
+    const client = createFactoryClient((event) => events.push(event));
+    client.send({ type: "load", id: 4, source });
+    expect(events).toEqual([]);
+    FakeWorker.all[0].onerror?.();
+    expect(FakeWorker.all[0].terminated).toBe(true);
+    expect(events[0]).toMatchObject({ type: "loaded", id: 4, pages: 1 });
+    client.send({ type: "load", id: 5, source: [] });
+    expect(events.at(-1)).toEqual({ type: "rejected", id: 5 });
+    client.dispose();
+  });
+
+  it("gives up on a worker that never answers, but not on one that has answered", async () => {
+    vi.useFakeTimers();
+    FakeWorker.all = [];
+    vi.stubGlobal("Worker", FakeWorker);
+    const events: FactoryEvent[] = [];
+    const silent = createFactoryClient((event) => events.push(event));
+    silent.send({ type: "load", id: 6, source });
+    await vi.advanceTimersByTimeAsync(10_001);
+    expect(FakeWorker.all[0].terminated).toBe(true);
+    expect(events[0]).toMatchObject({ type: "loaded", id: 6 });
+    silent.dispose();
+
+    events.length = 0;
+    const live = createFactoryClient((event) => events.push(event));
+    const worker = FakeWorker.all[1];
+    live.send({ type: "load", id: 7, source });
+    worker.onmessage?.({ data: { type: "gate", gate: 1 } } as MessageEvent);
+    await vi.advanceTimersByTimeAsync(20_000);
+    worker.onerror?.();
+    expect(worker.terminated).toBe(false);
+    expect(events).toEqual([{ type: "gate", gate: 1 }]);
+    live.dispose();
+  });
 });

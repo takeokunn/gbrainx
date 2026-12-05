@@ -11,12 +11,12 @@ let container: HTMLElement;
 beforeEach(() => { vi.useFakeTimers(); (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; });
 afterEach(async () => { await act(async () => root?.unmount()); root = undefined; document.body.innerHTML = ""; vi.useRealTimers(); });
 
-type Published = { draft: Pack; pages: unknown[] };
+type Published = { draft: Pack };
 async function mount(lang: Lang, published: Published[] = []) {
   let factory!: ReturnType<typeof useFactory>;
   function Harness() {
     factory = useFactory(vi.fn(), lang);
-    return <FactoryScreen factory={factory} ready publish={(draft, pages) => published.push({ draft, pages })} />;
+    return <FactoryScreen factory={factory} ready publish={(draft) => published.push({ draft })} />;
   }
   container = document.createElement("div");
   document.body.appendChild(container);
