@@ -58,6 +58,27 @@ function entropySecret(value: string): boolean {
   return true;
 }
 
+function replaceTerm(text: string, term: string, replace: () => string): string {
+  const bounded = /^[A-Za-z0-9]+$/.test(term);
+  let cursor = 0;
+  let search = 0;
+  const parts: string[] = [];
+  while (true) {
+    const index = text.indexOf(term, search);
+    if (index < 0) break;
+    const end = index + term.length;
+    if (bounded && (/[A-Za-z0-9]/.test(text[index - 1] ?? '') || /[A-Za-z0-9]/.test(text[end] ?? ''))) {
+      search = index + 1;
+      continue;
+    }
+    parts.push(text.slice(cursor, index), replace());
+    cursor = end;
+    search = end;
+  }
+  parts.push(text.slice(cursor));
+  return parts.join('');
+}
+
 export function buildForbiddenDictionary(excluded: Page[], retained: string[]): ForbiddenDictionary {
   const terms = new Set<string>();
   for (const page of excluded) {
@@ -130,8 +151,7 @@ export function scrubDetailed(input: string, dictionary: ForbiddenDictionary = {
     if (!term || !markdown.includes(term)) continue;
     markdown = markdown.split(/(\[REDACTED_[A-Z_]+_\d+\])/g).map((part) => {
       if (/^\[REDACTED_[A-Z_]+_\d+\]$/.test(part)) return part;
-      const pieces = part.split(term);
-      return pieces.map((piece, index) => index === 0 ? piece : record('NAME', term) + piece).join('');
+      return replaceTerm(part, term, () => record('NAME', term));
     }).join('');
   }
   const scrubbed = [...new Set(changes.map((change) => change.kind))].map((kind) => ({ kind, count: changes.filter((change) => change.kind === kind).length }));
@@ -150,8 +170,17 @@ function scanWithoutRescan(markdown: string, dictionary: ForbiddenDictionary): n
   for (const match of markdown.matchAll(/[A-Za-z0-9+/_=-]{20,}/g)) {
     if (entropySecret(match[0])) count++;
   }
-  const unmasked = markdown.replace(/\[REDACTED_[A-Z_]+_\d+\]/g, '');
-  for (const term of dictionary.terms) if (term && unmasked.includes(term)) count++;
+  const parts = markdown.split(/\[REDACTED_[A-Z_]+_\d+\]/g);
+  for (const term of dictionary.terms) {
+    if (!term) continue;
+    let found = false;
+    for (const part of parts) {
+      if (!part.includes(term)) continue;
+      replaceTerm(part, term, () => { found = true; return ''; });
+      if (found) break;
+    }
+    if (found) count++;
+  }
   return count;
 }
 

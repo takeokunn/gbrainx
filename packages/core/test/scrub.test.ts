@@ -4,6 +4,16 @@ import { buildForbiddenDictionary, rescan, scrubDetailed } from '../src/scrub';
 import type { Page } from '../src';
 
 describe('layered scrubbing', () => {
+  it('matches ASCII dictionary terms at alphanumeric boundaries only', () => {
+    const dictionary = { terms: ['Key', '日本語'], shared: [] };
+    const input = 'orderKey Key Key! (Key) Key2 2Key _Key_ key 日本語文';
+    const result = scrubDetailed(input, dictionary);
+    expect(result.markdown).toBe('orderKey [REDACTED_NAME_1] [REDACTED_NAME_1]! ([REDACTED_NAME_1]) Key2 2Key _[REDACTED_NAME_1]_ key [REDACTED_NAME_2]文');
+    expect(result.changes.filter(({ kind }) => kind === 'NAME')).toHaveLength(5);
+    expect(result.remaining).toBe(0);
+    expect(rescan('orderKey Key2 2Key key', dictionary)).toBe(0);
+    expect(rescan('orderKey Key!', dictionary)).toBe(1);
+  });
   it('detects and removes all twenty canaries and passes a fresh scan', () => {
     expect(canaries).toHaveLength(20);
     for (const canary of canaries) {
