@@ -1,5 +1,5 @@
 ---
-description: チーム向けに 1 画面で状態を出す。工場の各段階、シナリオの合格数、承認待ち、公開の段、次の時刻ゲート。
+description: チーム向けに 1 画面で状態を出す。工場の各段階、シナリオの合格数、承認待ち、公開の段、提出の作業の開始までの時間。
 ---
 
 `factory/log.jsonl`、`factory/DECISIONS.md`、`factory/state.json`、`publish/config.json` を読み、`bash factory/clock.sh` を実行する。`scenarios/` は読まない。
@@ -11,5 +11,5 @@ description: チーム向けに 1 画面で状態を出す。工場の各段階�
 3. 人への問い。G1 と G2 の行を先に、次に期限を過ぎたゲート外の行を出す。
 4. 最後の実行のあとに `Stops` に書かれたこと。
 5. 公開の段（`log.jsonl` の `publish` の行、`submission` のうち `unset` の項目）。
-6. 次の時刻ゲートと残りの分数（`clock.sh` の出力）。
+6. 提出の作業の開始（`submit_start`）までの残りの分数（`clock.sh` の出力）。
 7. 次にすべきことを 1 つ。

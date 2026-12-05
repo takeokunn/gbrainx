@@ -64,19 +64,6 @@ case "$tool" in
     ;;
 esac
 
-# Demo freeze: after the freeze time nobody edits app/ unless the human started the session with FREEZE_OVERRIDE=1.
-case "$tool" in
-  Edit | Write)
-    case "$path" in
-      "$root"/app/* | app/*)
-        if [ "${FREEZE_OVERRIDE:-}" != 1 ] && bash "$root/factory/clock.sh" --past freeze >/dev/null 2>&1; then
-          block "app/ is frozen after the freeze time. Only a session started with FREEZE_OVERRIDE=1 may fix a broken demo."
-        fi
-        ;;
-    esac
-    ;;
-esac
-
 if [ "${FACTORY_ROLE:-}" = builder ]; then
   case "$tool" in
     Edit | Write) case "$path" in "$root"/app/* | app/*) ;; *) block "builder may edit only app/ (got: $path)" ;; esac ;;

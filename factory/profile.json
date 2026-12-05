@@ -12,13 +12,8 @@
     "scenarios_done": "14:30",
     "factory_loop": "16:00",
     "script_ready": "17:30",
-    "freeze": "18:30",
-    "publish": "18:45",
-    "public_deploy": "19:00",
-    "url_lock": "19:15",
-    "video_uploaded": "19:20",
     "submit_open": "19:30",
-    "fallback_deadline": "20:00",
+    "submit_start": "20:00",
     "submit_close": "20:30"
   },
   "submission": {

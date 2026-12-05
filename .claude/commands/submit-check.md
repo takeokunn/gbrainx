@@ -8,4 +8,4 @@ description: 提出前に、demo-and-submit の確認項目 SC01〜SC10 を確�
 
 - 何も直さない。`publish/push.sh` を勧めるのは SC02 が合格したときだけ。
 - 不合格の項目を先に並べ、それぞれに直す段（`/publish p1` など）を添える。
-- 20:00（`times.fallback_deadline`）を過ぎていれば、不合格の項目を直すより、README に正直に書いてすぐ出すことを勧める。
+- `submit_start`（20:00）を過ぎていれば、不合格の項目を直すより、README に正直に書いてすぐ出すことを勧める。

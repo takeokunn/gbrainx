@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Export the files publish/manifest.txt allows from one jj revision into .work/publish/tree.
 # Reads committed content only (jj file show), so untracked and ignored files never leave.
-# Usage: bash publish/export.sh [<revision>]   (default: main)
+# Usage: bash publish/export.sh [<revision>]   (default: fetch, then main@origin, the commit push.sh replaces)
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-rev="${1:-main}"
 cd "$root"  # jj prints paths relative to the current directory
+if [ $# = 0 ]; then jj git fetch --remote origin --branch main; fi
+rev="${1:-main@origin}"
 manifest="$root/publish/manifest.txt"
 work="$root/.work/publish"
 tree="$work/tree"

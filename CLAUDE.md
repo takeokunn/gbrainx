@@ -27,7 +27,7 @@
 | ゲート | 時刻 | 承認の形 |
 | --- | --- | --- |
 | G1 アイデアの確定 | 12:30 | 人が `spec/SPEC.md` の先頭（利用者と課題）と `factory/profile.json` の `product` を書く |
-| G2 公開 | 18:45〜19:15 | 人が端末で `bash publish/push.sh` を実行し `y` を入力して、履歴を 1 commit に置き換える。そのあと人が Terraform で repo を public にし、提出する URL を確定する（`publish-submission`） |
+| G2 公開 | 遅くとも 20:00 に始める | 人が端末で `bash publish/push.sh` を実行し `y` を入力して、履歴を 1 commit に置き換える。そのあと人が Terraform で repo を public にし、提出する URL を確定する（`publish-submission`） |
 
 仕様の変更、設計、コード、`main` への push、dev 環境へのデプロイに承認は要らない。品質はシナリオの合格数で測る。
 
@@ -37,7 +37,7 @@
 - `jj git push` と `git push` を直接使わない（`guard.sh` が止める）。
 - 隠しシナリオは push の後に並行で回す（`bash factory/adopt.sh <app-dir> <label>`）。合格数が減ったら、直す変更か `jj revert` を次の ship で出す。
 - dev の URL が壊れたら、まず `bash factory/rollback.sh dev` で直前のバージョンに戻し、それから直す。
-- 18:30 以降は `guard.sh` が `app/` の編集を止める（デモの凍結）。人が `FREEZE_OVERRIDE=1` で起動したセッションだけが、デモが動かない不具合を直せる。
+- 時刻（`factory/profile.json` の `times`）は目安。時刻を理由に開発を止めない。凍結もない。提出の作業は遅くとも `submit_start`（20:00）に始め、そのあいだも締め切りまで ship を続ける。
 
 ## 迷ったとき
 

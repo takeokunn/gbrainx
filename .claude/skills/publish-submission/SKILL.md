@@ -24,26 +24,30 @@ description: 提出直前に、開発に使っている takeokunn/c0mpiled15 を
 
 ## 手順と承認の地点
 
-| 段 | 時刻 | すること | 誰が | 承認 | 確かめ方 |
-| --- | --- | --- | --- | --- | --- |
-| P0 準備 | 18:30 まで | 下の「事前の準備」を済ませる | 工場担当と操作者 | なし | `bash factory/doctor.sh` に `denylist.local` の警告がない |
-| P1 走査 | 18:45 | `bash publish/export.sh main` と `bash publish/scan.sh` を実行し、結果を人に見せる | agent | なし | `scan passed` が出る |
-| P2 履歴の置き換え | 18:50 | 端末で `bash publish/push.sh` を実行し、`y` を入力する | 工場担当 | G2 | `push.sh` が `main of … is now the single commit …` を出し、`FAIL` を出さない |
-| P3 公開 | 18:55 | private-terraform で `visibility = "public"` にして apply する | 操作者 | G2 | `bash publish/check-public.sh` が `public` を出し、`FAIL` を出さない |
-| P4 確認 | 19:05 | `bash publish/smoke.sh <deploy.dev_url>` を実行する。人がログアウトした状態のブラウザで repo とアプリを開く | agent と発表担当 | なし | `smoke.sh` が `ok` だけを出す。repo の commit が 1 つだけ見える |
-| P5 URL の確定 | 19:15 | repo、アプリ、動画の URL を `publish/config.json` の `submission` と `factory/DECISIONS.md` の G2 の行に書く | 発表担当と工場担当 | G2 | `/submit-check` がすべて合格する |
-| 提出 | 19:30–20:30 | 提出フォームに P5 の URL を入力する | 発表担当（手作業） | なし | フォームの送信の確認画面 |
+提出の作業は P1 から P5 までで約 15 分 [推測: P1 は 3 秒で終わった [確認済]、ほかは計測していない]。1 段のやり直しと会場の回線の遅さを見込み、締め切り（20:30）の 30 分前の 20:00（`times.submit_start`）を、遅くとも始める時刻にした。開発はそのあいだも止めない。
 
-- P2 の push は `app/` を含むので、Actions がそのまま dev の Worker にデプロイし直す。中身は同じアプリになる。
-- P2 のあとに直すときは、`main@origin` から新しい jj workspace を作ってそこで直し、`ship.sh` で push する。古い workspace からは `ship.sh` が止める（古い commit を積み直すと、調査資料ごと公開されるため）。
-- P3 が 20:00（`times.fallback_deadline`）までに済まなければ、操作者が判断する。agent は Terraform の外での変更を勧めない。
+| 段 | 開始からの目安 | すること | 誰が | 承認 | 確かめ方 |
+| --- | --- | --- | --- | --- | --- |
+| P0 準備 | 開発中 | 下の「事前の準備」を済ませる | 工場担当と操作者 | なし | `bash factory/doctor.sh` に `denylist.local` の警告がない |
+| P1 走査 | 0 分 | `bash publish/export.sh`（GitHub の `main` を取得して書き出す）と `bash publish/scan.sh` を実行し、結果を人に見せる | agent | なし | `scan passed` が出る |
+| P2 履歴の置き換え | 1 分 | 端末で `bash publish/push.sh` を実行し、`y` を入力する | 工場担当 | G2 | `push.sh` が `main of … is now the single commit …` を出し、`FAIL` を出さない |
+| P3 公開 | 4 分 | private-terraform で `visibility = "public"` にして apply する | 操作者 | G2 | `bash publish/check-public.sh` が `public` を出し、`FAIL` を出さない |
+| P4 確認 | 8 分 | `bash publish/smoke.sh <deploy.dev_url>` を実行する。人がログアウトした状態のブラウザで repo とアプリを開く | agent と発表担当 | なし | `smoke.sh` が `ok` だけを出す。repo の commit が 1 つだけ見える |
+| P5 URL の確定と提出 | 11 分 | repo、アプリ、動画の URL を `publish/config.json` の `submission` と `factory/DECISIONS.md` の G2 の行に書き、提出フォームに入力して 1 回だけ送る | 発表担当 | G2 | フォームの送信の確認画面 |
+
+- P1 のあとに誰かが ship すると、`push.sh` は置き換えずに止まる。P1 からやり直す。
+- P2 の push は `app/` を含むので、Actions が dev の Worker にデプロイし直す。中身は同じアプリになる。
+- P2 のあとの ship は、`main@origin` から作った新しい jj workspace で行う。古い workspace からは `ship.sh` が止める（古い commit を積み直すと、調査資料ごと公開されるため）。public にしたあとの ship は、公開の `main` にそのまま積まれる。
+- 送ったあとも URL は変わらないので、締め切りまで ship を続けてよい。送ったあとの更新を審査がどう扱うかは確かめていない [未確認]。
+- 20:20 までに P3 が済まなければ、操作者が提出の仕方を決める。agent は Terraform の外での変更を勧めない。
 
 ## 事前の準備（P0）
 
 1. `publish/denylist.example` を `publish/denylist.local` に写し、チームの氏名、勤務先と取引先の名前、私的なホスト名、Cloudflare のアカウント ID を 1 行ずつ足す。追跡しない（`.gitignore`）。開発の初日に済ませると、`guard.sh` と `ship.sh` がその日から止める。
 2. private-terraform の `github_repository.c0mpiled15` を確かめる。`description` は公開されるので、提出用の文に変える。使わなくなった `github_repository.submission` の扱いは Terraform の側で決める。
-3. `publish/README.md` の `TODO(` をすべて埋める。数字は `factory-core` の「数字の扱い」の出所から取る。
+3. `publish/README.md` の `TODO(` をすべて埋める。数字は `factory-core` の「数字の扱い」の出所から取る。動画の URL は P1 の前に入れる。
 4. `deploy.dev_url` が開けることと、workers.dev のサブドメインに個人の名前が入っていないことを確かめる。入っていれば操作者が決める。
+5. 開発中に `/publish p1` を何度か実行する。何も変えないので、走査の失敗を 20:00 より前に見つけて直せる。
 
 ## agent がしてよいこと、しないこと
 

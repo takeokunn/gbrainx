@@ -35,6 +35,11 @@ jj -R "$repo" git remote add origin "https://github.com/$name.git"
 jj -R "$repo" git fetch --remote origin --branch main
 jj -R "$repo" bookmark track main --remote origin
 old="$(jj -R "$repo" --ignore-working-copy log --no-graph -r 'main@origin' -T 'commit_id')"
+# Development keeps shipping during the submission work; a ship after the export would be dropped silently.
+if [ "$old" != "$(cat "$work/source-commit.txt")" ]; then
+  echo "main on GitHub is $old, not the scanned $(cat "$work/source-commit.txt"). Something shipped after the export: run export.sh and scan.sh again." >&2
+  exit 1
+fi
 
 rsync -a --delete --exclude .jj --exclude .git "$tree/" "$repo/"
 # A global gitignore may hide paths such as .claude/; every exported file must be tracked anyway.

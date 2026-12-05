@@ -12,14 +12,14 @@
 | `factory/verify.sh <app> <scenarios>` | `app/` で `npm test` を実行し、続けて隠しシナリオをすべて実行して `scenarios: X/Y passed` を出す | 誰でも |
 | `factory/adopt.sh <app> <label>` | `verify.sh` の合格数を `state.json` の最良と比べ、`adopt`、`keep`、`revert`、`error` を JSON で返す | agent |
 | `factory/doctor.sh` | セッションの最初に、道具（gitleaks を含む）、設定、仕様、シナリオの数、デプロイと公開の準備を確かめる | agent |
-| `factory/clock.sh` | `profile.json` の `times` から次の時刻ゲートを出す。`--past <gate>` で過ぎたかを返す | agent、`guard.sh` |
+| `factory/clock.sh` | `profile.json` の `times`（目安）から、次の時刻と、提出の作業を始める `submit_start` までの分数を出す | agent |
 | `factory/event.sh <stage> <status> [detail]` | `factory/log.jsonl` に 1 行を足す | agent |
 
 ## ファイル
 
 | ファイル | 中身 |
 | --- | --- |
-| `factory/profile.json` | イベント、時刻ゲート、提出の条件、チーム、プロダクト、デプロイのコマンド。`unset` と `unconfirmed` は人が埋める |
+| `factory/profile.json` | イベント、目安の時刻（`times`）、提出の条件、チーム、プロダクト、デプロイのコマンド。`unset` と `unconfirmed` は人が埋める |
 | `factory/state.json` | これまでの最良の合格数。`adopt.sh` だけが書く |
 | `factory/DECISIONS.md` | 人への問いの受信箱（`Pending`、`Decided`、`Stops`） |
 | `factory/plan.md` | lead の計画（`Queue`、`Runs`、`Assumptions`、`Held`） |

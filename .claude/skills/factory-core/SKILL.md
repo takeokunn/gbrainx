@@ -16,11 +16,11 @@ description: すべての /コマンドと agent が最初に読む共通規則�
 | ゲート | 決めること | 決める人 | いつ | 承認の形 | 機械による強制 | AI が用意するもの |
 | --- | --- | --- | --- | --- | --- | --- |
 | G1 アイデアの確定 | RFS、利用者、課題の 1 文、最初の顧客 | チーム全員 | 12:30 まで | 人が `spec/SPEC.md` の先頭と `factory/profile.json` の `product` を書く | なし。`/spec` が G1 と食い違う変更を拒む | `/kickoff` の案の比較表 |
-| G2 公開 | 履歴を 1 commit に置き換えること、repo を public にすること、提出フォームに載せる URL | 工場担当（置き換え）、操作者（Terraform）、発表担当（URL） | 18:45〜19:15 | 人が端末で `bash publish/push.sh` を実行し `y` を入力する。操作者が Terraform で `visibility` を変えて apply する。URL は `factory/DECISIONS.md` の G2 の行 | agent は `push.sh`、visibility の変更、ref と Actions の実行記録の削除を実行できない（`guard.sh`、`settings.json`） | `/publish` の走査結果と `check-public.sh` の結果 |
+| G2 公開 | 履歴を 1 commit に置き換えること、repo を public にすること、提出フォームに載せる URL | 工場担当（置き換え）、操作者（Terraform）、発表担当（URL） | 遅くとも 20:00 に始める | 人が端末で `bash publish/push.sh` を実行し `y` を入力する。操作者が Terraform で `visibility` を変えて apply する。URL は `factory/DECISIONS.md` の G2 の行 | agent は `push.sh`、visibility の変更、ref と Actions の実行記録の削除を実行できない（`guard.sh`、`settings.json`） | `/publish` の走査結果と `check-public.sh` の結果 |
 
 - G1 と G2 は既定値で進めない。ほかの問いは `factory/DECISIONS.md` の `Pending` に既定値を付けて書き、その既定値で進む（書き方は `factory-loop` の「承認待ちの書き方」）。
 - 人の作業だが承認ではないもの: 隠しシナリオを書く（工場担当、エディタで直接）、台本と動画（発表担当）。AI はこれを待たずに進む。
-- 速度のために外した承認: 仕様の差分の承認、`main` への push とデプロイの承認、デモの凍結の判断（18:30 の時刻で `guard.sh` が自動で止める）、毎回の review。理由と残した仕組みは `docs/10-human-in-the-loop.md`。
+- 速度のために外した承認: 仕様の差分の承認、`main` への push とデプロイの承認、デモの凍結（時刻で開発を止める仕組みごと外した）、毎回の review。理由と残した仕組みは `docs/10-human-in-the-loop.md`。
 
 ## 変更してよい範囲
 
@@ -30,7 +30,7 @@ description: すべての /コマンドと agent が最初に読む共通規則�
 | 禁止 | 他チームの成果物、審査員への連絡、SNS やフォームへの投稿、Cloudflare と GitHub の認証や課金の操作、secret の値の読み書き、repo の設定の変更 |
 | 禁止 | 実在の行政サイトや外部サービスへの自動アクセス。デモのデータは架空か公開資料から作る |
 | 人の承認が要る | G1、G2。`factory/profile.json` の `times`、`submission`、`team` の変更 |
-| 許可 | `app/` の中のすべて（凍結まで）、`spec/SPEC.md`（G1 の部分を除く）、`factory/plan.md`、`factory/DECISIONS.md` への追記、`publish/README.md` と `publish/config.json` の編集、`factory/ship.sh` による `main` への push、`factory/rollback.sh dev` |
+| 許可 | `app/` の中のすべて、`spec/SPEC.md`（G1 の部分を除く）、`factory/plan.md`、`factory/DECISIONS.md` への追記、`publish/README.md` と `publish/config.json` の編集、`factory/ship.sh` による `main` への push、`factory/rollback.sh dev` |
 
 - 持ち込みのコード（この雛形）は使ってよいと操作者が判断している。主催者の規則には記載がない [確認済: `hackathon-brief`]。README の「Built before the event」と「Built today」で必ず分けて申告する。
 

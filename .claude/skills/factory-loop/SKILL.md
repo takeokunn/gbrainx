@@ -13,11 +13,12 @@ description: 作業の開始時に読む。/kickoff、/spec、/build、/pitch、
 | 項目 | 規則 |
 | --- | --- |
 | 質問 | チャットでしない。迷ったら推奨の既定値を決め、`factory/DECISIONS.md` の `Pending` に書いて続ける |
-| 人を待つ地点 | G1（12:30）と G2（18:45〜19:15）だけ。シナリオと台本は人の作業だが、待たずに進める |
+| 人を待つ地点 | G1（12:30）と G2（遅くとも 20:00 に始める）だけ。シナリオと台本は人の作業だが、待たずに進める |
 | 1 周 | 候補 1 件を実装し、`ship.sh` で push してデプロイまで済ませる。1 周の目安は 15 分 [推測: 実装 8 分、ship とデプロイ 4 分、確認と次の判断 3 分。計測で置き換える] |
 | 並列 | 触るパスが重ならない候補を 2〜3 件同時に回す。重なる候補は直列にする |
 | 待ち時間の長い確認 | 隠しシナリオと judge は ship の後に並行で回し、次の候補の実装を止めない |
-| 時刻 | `bash factory/clock.sh` で判断する。体感で決めない |
+| 時刻 | `bash factory/clock.sh` で知る。体感で決めない。時刻は目安で、過ぎても候補を止めない。開発を止めるのは人の指示だけ |
+| 提出の作業の開始 | `submit_start`（20:00）の 30 分前から、周ごとの報告の先頭に残り分数を書く。過ぎても `/publish p1` が始まっていなければ、`bash factory/event.sh publish due "submit_start passed"` を出し、始まるまで毎周、人に知らせる |
 | 許可のプロンプト | 同じことを許可済みの手段でできるならそれを使い、`Stops` に記録する。なければその操作をやめ、次の候補に進む |
 | hooks に止められた | そこが境界。同じ操作を別の書き方で試さない。`Stops` に書き、計画を変える |
 
@@ -36,7 +37,7 @@ description: 作業の開始時に読む。/kickoff、/spec、/build、/pitch、
 1. `bash factory/doctor.sh` を実行する。`FAIL` は名指しされたものを直して 1 回だけ再実行し、なお `FAIL` なら `Stops` に書いて、その環境が要る操作をやめる。`warn` は記録して進む。
 2. `bash factory/event.sh cmd start "<コマンド名>"` を出す。
 3. `factory/plan.md`、`factory/DECISIONS.md`、`factory/state.json` を読む。`Pending` の期限切れの行は既定値で決まったものとして扱う。
-4. `bash factory/clock.sh` の出力で、いまの段階と次の時刻ゲートを決める。ゲートの動作は `demo-and-submit` の「時刻ゲート」に従う。
+4. `bash factory/clock.sh` を実行し、提出の作業の開始までの分数を知る。
 
 ## イベント記録
 
@@ -116,7 +117,7 @@ judge（README と台本を渡す。編集しない）:
 | `revert` | `jj revert -r <change> -o @` を作り、`ship.sh` で push する。同じ変更を作り直さない |
 | `error` | `verify.sh` が合格数を出さなかった。原因（依存の導入失敗、起動失敗）を直して 1 回だけ再実行し、なお `error` なら `Stops` に書く |
 
-- 18:30 以降は機能を足す候補を採らない。`demo-and-submit` の「凍結の規則」に従う。
+- 提出の作業のあいだも候補を採り続ける。`publish/push.sh` で履歴が置き換わったら、`main@origin` から新しい workspace を作って続ける（古い workspace からは `ship.sh` が止める）。
 
 ## 承認待ちの書き方
 

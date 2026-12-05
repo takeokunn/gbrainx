@@ -39,28 +39,22 @@
 - [ ] 17:00 までに隠しシナリオを 10 件そろえ、合格数を表示できる
 - [ ] 17:30 までに「仕様を変える → 工場が直す」のデモ手順が通る
 - [ ] 発表担当は 17:30 までに台本を英語で書き、数字（所要時間、合格数）を埋める
-- [ ] 18:30 機能凍結
 
-## 18:30–19:30 動画と README
+## 動画と README（開発と並行）
 
-- [ ] デモ手順を 1 回通して録画する。失敗したら撮り直し、編集で早回しする（倍率を画面に出す）
+- [ ] dev の URL を場面ごとに録画する。撮り直すのはその場面だけで、開発は止めない。編集で早回しする（倍率を画面に出す）
 - [ ] ナレーションを録る。字幕を付ける
 - [ ] 90 秒以内に収める
 - [ ] 公開する README を `publish/README.md` に英語で書き、動画リンクを先頭に置く（構成は `05-ideas-and-pitch.md`）
+- [ ] 19:45 を目安に動画を上げ、URL を README に書く
 
-## 18:45–19:15 公開
+## 遅くとも 20:00 に提出の作業（約 15 分。開発は止めない）
 
 手順は `.claude/skills/publish-submission/SKILL.md`。`/publish p1` のように段ごとに進める。
 
-- [ ] 18:45 P1: `bash publish/export.sh main` と `bash publish/scan.sh` が通る
-- [ ] 18:50 P2: 端末で `bash publish/push.sh` を実行して `y` を入力し、履歴を 1 commit に置き換える（G2）
-- [ ] 18:55 P3: private-terraform で repo を public にして apply する（G2、操作者）
-- [ ] 19:05 P4: `bash publish/check-public.sh` と `bash publish/smoke.sh <URL>` が通り、ログアウトしたブラウザで repo とデモの流れを 1 回通す
-- [ ] 19:15 P5: 提出する repo、アプリ、動画の URL を決め、`factory/DECISIONS.md` に G2 の行を書く
-
-## 19:30 提出
-
-- [ ] `/submit-check` を実行し、不合格の項目を確かめる
-- [ ] 受付開始と同時に提出する
-- [ ] 会場 Wi-Fi が遅ければモバイル回線でアップロードする
-- [ ] 提出後は再提出しない
+- [ ] P1: `bash publish/export.sh` と `bash publish/scan.sh` が通る
+- [ ] P2: 端末で `bash publish/push.sh` を実行して `y` を入力し、履歴を 1 commit に置き換える（G2）
+- [ ] P3: private-terraform で repo を public にして apply する（G2、操作者）
+- [ ] P4: `bash publish/check-public.sh` と `bash publish/smoke.sh <URL>` が通り、ログアウトしたブラウザで repo とデモの流れを 1 回通す
+- [ ] P5: `/submit-check` を実行し、提出する repo、アプリ、動画の URL を `factory/DECISIONS.md` の G2 の行に書いて、提出フォームを 1 回だけ送る
+- [ ] 会場 Wi-Fi が遅ければモバイル回線を使う

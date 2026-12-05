@@ -1,5 +1,5 @@
 ---
-description: 17:30 の GT-B に向けて、90 秒の台本、README の下書き、数字の出所の表を作り、judge に講評させる。動画は作らない。
+description: 17:30 を目安に、90 秒の台本、README の下書き、数字の出所の表を作り、judge に講評させる。動画は作らない。
 ---
 
 `factory-core`、`hackathon-brief`、`demo-and-submit` を読む。
@@ -8,6 +8,6 @@ description: 17:30 の GT-B に向けて、90 秒の台本、README の下書き
 2. `docs/05-ideas-and-pitch.md` の構成で、90 秒の英語の台本を書く（秒、画面、ナレーションの 3 列）。ナレーションは約 130 語にする。
 3. `publish/README.md` の `TODO(` を、分かるものだけ埋める。URL は `publish/config.json` に値があるときだけ書く。
 4. `judge` agent に台本と `publish/README.md` を渡す。返ってきた JSON の指摘のうち、`fix` が台本か README で直せるものを 1 回だけ直す。
-5. 凍結は 18:30 に `guard.sh` が自動で行う。台本は人（発表担当）が確定する。
+5. 台本は人（発表担当）が確定する。
 
 報告は数字の表、台本、judge の点数（直す前と直した後）にする。

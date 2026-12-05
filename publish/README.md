@@ -26,7 +26,7 @@ spec/SPEC.md -> human approval -> plan -> build -> hidden scenarios -> deploy
 | G1 Idea | Who the user is and which problem we solve | `spec/SPEC.md` header and `product` in `factory/profile.json` |
 | G2 Publish | This public snapshot and the submitted URLs | After a secret scan, a human runs `bash publish/push.sh` and makes the repository public |
 
-Everything else is automatic: `factory/ship.sh` scans the diff with gitleaks and builds before every push, GitHub Actions builds again before it deploys, `factory/rollback.sh` restores the previous Worker version, and `guard.sh` freezes `app/` at 18:30.
+Everything else is automatic: `factory/ship.sh` scans the diff with gitleaks and builds before every push, GitHub Actions builds again before it deploys, and `factory/rollback.sh` restores the previous Worker version. Nothing freezes development: the team kept shipping until the deadline while the submission work ran.
 
 ## Numbers
 
