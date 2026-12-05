@@ -61,14 +61,16 @@ for (const lang of ["ja", "en"] as const) test(`only isolated pages are removed 
     await expect(page.getByTestId("orphan-count")).toContainText(lang === "ja" ? "孤立したページ: 1 件" : "Isolated pages: 1");
     await expect(page.getByTestId("evaluation-issue-invalid_input")).toHaveText(lang === "ja" ? "テスト名かテストコードを入力してください。" : "Enter a test name or test code.");
     await page.getByLabel(lang === "ja" ? "テスト名（改行区切り）" : "Test names (one per line)").fill("checks retry safety");
-    await expect(page.getByTestId("evaluation-issue-connected")).toHaveCount(0);
-    await expect(page.getByTestId("gate-distill")).toHaveAttribute("data-status", "passed");
+    // The isolated page keeps the pack disconnected until it is removed.
+    await expect(page.getByTestId("evaluation-issue-connected")).toHaveCount(1);
+    await expect(page.getByTestId("gate-distill")).toHaveAttribute("data-status", "pending");
     await page.getByTestId("select-connected-pages").click();
     await expect(page.getByTestId("paragraph-gamma#1").getByRole("button", { name: lang === "ja" ? "外す" : "Drop" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("paragraph-delta#1").getByRole("button", { name: lang === "ja" ? "残す" : "Keep" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("paragraph-epsilon#1").getByRole("button", { name: lang === "ja" ? "残す" : "Keep" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("removed-isolated-pages")).toContainText(lang === "ja" ? "孤立したページを 1 件外しました" : "Removed 1 isolated page");
     await expect(page.getByTestId("isolated-pages")).toHaveCount(0);
+    await expect(page.getByTestId("evaluation-issue-connected")).toHaveCount(0);
     await expect(page.getByTestId("gate-distill")).toHaveAttribute("data-status", "passed");
   } finally {
     await rm(directory, { recursive: true, force: true });
