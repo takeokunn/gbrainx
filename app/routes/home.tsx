@@ -1,24 +1,22 @@
-import type { Route } from "./+types/home";
-import { cloudflareContext } from "../cloudflare-context";
-import { Welcome } from "../welcome/welcome";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
+import { getLpDict, parseLang } from "../lp/i18n";
+import { Landing } from "../lp/landing";
 
 export function meta() {
-	return [
-		{ title: "c0mpiled15 factory trial run" },
-		{ name: "description", content: "A trial run of the spec-to-URL factory loop." },
-	];
+  // meta() has no access to ?lang, so the head uses the Japanese default.
+  const t = getLpDict("ja");
+  return [
+    { title: `GbrainX | ${t.eyebrow}` },
+    { name: "description", content: t.sub },
+  ];
 }
 
-export function loader({ context }: Route.LoaderArgs) {
-	return { message: context.get(cloudflareContext).env.VALUE_FROM_CLOUDFLARE };
-}
-
-export default function Home({ loaderData }: Route.ComponentProps) {
-	return (
-		<>
-			<h1>c0mpiled15 factory trial run</h1>
-			<p>This page was changed by lane 1 during the factory trial run.</p>
-			<Welcome message={loaderData.message} />
-		</>
-	);
+export default function Home() {
+  const [params] = useSearchParams();
+  const [lang, setLang] = useState(() => parseLang(params.get("lang")));
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+  return <Landing lang={lang} onLang={setLang} />;
 }

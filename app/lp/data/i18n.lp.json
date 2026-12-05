@@ -1,6 +1,7 @@
 {
   "ja": {
     "navLabel": "ページ内",
+    "langLabel": "言語",
     "navHow": "仕組み",
     "navSafety": "安全性",
     "ctaDemo": "デモを見る",
@@ -47,6 +48,7 @@
   },
   "en": {
     "navLabel": "On this page",
+    "langLabel": "Language",
     "navHow": "How it works",
     "navSafety": "Safety",
     "ctaDemo": "Watch the demo",
