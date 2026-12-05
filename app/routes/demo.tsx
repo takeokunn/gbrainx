@@ -46,10 +46,10 @@ export default function Demo() {
       <Header view={view} />
       <div aria-live="polite" style={{ background: "#EAF1FA", padding: "12px 24px", color: palette.navy }}>
         <strong>{view.state.view === "factory" ? view.t.info.stepF : view.state.view === "agent" ? view.t.info.stepA : view.t.info.stepE}</strong>{" · "}
-        {view.state.view === "factory" ? (!view.state.loaded ? view.t.info.f0 : view.state.fPhase === 5 ? view.t.info.fDone : view.state.fPhase > 0 ? view.t.info.fGate[view.state.fPhase - 1] : view.state.review === null ? view.t.info.fReview : view.t.info.fReady) : view.state.view === "agent" ? view.t.info.a[view.state.tPhase] : view.state.tPhase >= 3 ? view.t.info.eEarned : view.t.info.e0}
+        {view.state.view === "factory" ? (!view.state.loaded ? view.t.info.f0 : view.state.fPhase === 5 ? view.t.info.fDone : view.state.fPhase > 0 ? view.t.info.fGate[view.state.fPhase - 1] : view.state.review === null ? view.t.info.fReview : view.t.info.fReady) : view.state.view === "agent" ? (view.state.imported ? view.t.info.aImported : view.t.info.a[view.state.tPhase]) : view.state.tPhase >= 3 ? view.t.info.eEarned : view.t.info.e0}
       </div>
       <main style={{ maxWidth: 1320, margin: "0 auto" }}>
-        {view.state.view === "factory" ? <FactoryView view={view} data={demoFactoryData(view)} /> : view.state.view === "agent" ? <AgentView view={view} data={demoTerminalData(view.t, view.state.tPhase)} /> : <EarningsView view={view} data={demoEarningsData(view)} />}
+        {view.state.view === "factory" ? <FactoryView view={view} data={demoFactoryData(view)} /> : view.state.view === "agent" ? <AgentView view={view} data={demoTerminalData(view.t, view.state.tPhase, view.state.imported)} /> : <EarningsView view={view} data={demoEarningsData(view)} />}
       </main>
     </div>
   );

@@ -102,6 +102,21 @@ describe("demo controller", () => {
     expect(getSnapshot().tPhase).toBe(1);
   });
 
+  it("clears an imported pack when replaying or resetting the agent", () => {
+    const { actions, getSnapshot } = createDemoController("ja");
+    actions.play();
+    vi.advanceTimersByTime(4300);
+    actions.importPack();
+    expect(getSnapshot()).toMatchObject({ tPhase: 6, imported: true });
+    actions.play();
+    expect(getSnapshot()).toMatchObject({ tPhase: 1, imported: false });
+    vi.advanceTimersByTime(4300);
+    actions.importPack();
+    expect(getSnapshot().imported).toBe(true);
+    actions.resetAgent();
+    expect(getSnapshot()).toMatchObject({ tPhase: 0, imported: false });
+  });
+
   it("publishes to agent and changes language without disturbing state or timers", () => {
     const { actions, getSnapshot } = createDemoController("en");
     expect(getSnapshot()).toEqual({ ...initialState("en"), source: "mock", fallback: [] });

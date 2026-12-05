@@ -10,7 +10,7 @@ function render(lang: Lang, tPhase: 0 | 3 | 6, published = false, custom = false
   const view: DemoView = {
     state: { ...initialState(lang), view: "earnings", tPhase, published },
     t: getDict(lang),
-    actions: { setLang: noop, setView: noop, restart: noop, upload: noop, toggleKeep: noop, reviewParagraph: noop, compile: noop, publish: noop, play: noop, resetAgent: noop },
+    actions: { setLang: noop, setView: noop, restart: noop, upload: noop, toggleKeep: noop, reviewParagraph: noop, compile: noop, publish: noop, play: noop, importPack: noop, resetAgent: noop },
   };
   const data = demoEarningsData(view);
   if (custom) {

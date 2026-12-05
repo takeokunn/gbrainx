@@ -20,6 +20,7 @@ function makeView(patch: Partial<DemoState> = {}, lang: "ja" | "en" = "ja"): Dem
       compile: noop,
       publish: noop,
       play: noop,
+      importPack: noop,
       resetAgent: noop,
     },
   };

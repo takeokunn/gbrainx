@@ -184,6 +184,33 @@ test.describe("factory screen", () => {
 test.describe("Claude Code and earnings", () => {
   const t = demoDict("ja");
 
+  for (const lang of ["ja", "en"] as const) {
+    test(`imports the resolved pack and clears it on replay and reset (${lang})`, async ({ page }) => {
+      const dict = demoDict(lang);
+      await open(page, lang);
+      await page.getByRole("button", { name: dict.tabAgent }).click();
+      await expect(page.getByRole("button", { name: dict.importBtn })).toHaveCount(0);
+      await page.getByRole("button", { name: dict.play, exact: true }).click();
+      await expect(page.getByText(dict.cacheLine)).toBeVisible({ timeout: 4000 });
+      await expect(page.getByText(dict.mountedLine, { exact: false })).toBeVisible();
+      await expect(page.getByRole("button", { name: dict.importBtn })).toBeVisible({ timeout: 6000 });
+      await page.getByRole("button", { name: dict.importBtn }).click();
+      await expect(page.getByRole("button", { name: dict.importDone })).toBeDisabled();
+      await expect(page.getByText(`$ gbrainx import ${pack.slug} --to ~/brain`, { exact: false })).toBeVisible();
+      await expect(page.getByText(dict.importLine, { exact: false })).toBeVisible();
+      await expect(page.locator('[aria-live="polite"]')).toContainText(dict.info.aImported);
+      await page.getByRole("button", { name: dict.replay }).click();
+      await expect(page.getByRole("button", { name: dict.importDone })).toHaveCount(0);
+      await expect(page.getByText(dict.importLine, { exact: false })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: dict.importBtn })).toBeVisible({ timeout: 6000 });
+      await page.getByRole("button", { name: dict.importBtn }).click();
+      await page.getByRole("button", { name: dict.resetAgent }).click();
+      await expect(page.getByRole("button", { name: dict.importDone })).toHaveCount(0);
+      await expect(page.getByText(dict.importLine, { exact: false })).toHaveCount(0);
+      await expect(page.locator('[aria-live="polite"]')).toContainText(dict.info.a[0]);
+    });
+  }
+
   test("publish opens the session with its initial failures", async ({ page }) => {
     await open(page);
     await toAgentViaPublish(page);

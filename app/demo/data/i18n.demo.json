@@ -55,7 +55,7 @@
     "evalPass": "知識テスト合格 · 実行テスト（記録）",
     "secrets0": "秘密 0件",
     "autoBuy": "予算内（1回の上限 $1.00）なので自動で購入",
-    "mountedLine": "読み込み完了 · +412 トークン",
+    "mountedLine": "読み込み完了 · 要約だけ +412 トークン",
     "attempt3": "試行 3 · Expert brain の手順で修正",
     "done": "テスト 12/12 · 二重課金なし",
     "cite": "出典 [1] session#a91f · [2] Stripe docs",
@@ -229,8 +229,13 @@
         "人は何も操作していません。Claude Code が自分で探し、予算内で買い、読み込んで解決しました。"
       ],
       "e0": "出品者のダッシュボードです。数字はデモ用のテストデータです。",
-      "eEarned": "今の購入で +$0.45 が入りました。どのページが解決に使われたかも分かります。"
-    }
+      "eEarned": "今の購入で +$0.45 が入りました。どのページが解決に使われたかも分かります。",
+      "aImported": "購入したパックを自分の GBrain にページとして取り込みました。GBrain の検索や出典付きの回答から、どのエージェントでも使えます。"
+    },
+    "cacheLine": "~/.gbrainx/cache に保存 · 詳しいページは必要なときに load(id, page)",
+    "importBtn": "自分の GBrain に取り込む",
+    "importDone": "取り込み済み ✓",
+    "importLine": "~/brain/packs/stripe-double-charge-prevention/ に 3ページ追加（source: gbrainx）"
   },
   "en": {
     "ext": "Extension for GBrain",
@@ -288,7 +293,7 @@
     "evalPass": "knowledge test passed · run test (recorded)",
     "secrets0": "0 secrets",
     "autoBuy": "within budget ($1.00 per purchase), bought automatically",
-    "mountedLine": "loaded · +412 tokens",
+    "mountedLine": "loaded · summary only, +412 tokens",
     "attempt3": "Attempt 3 · following the expert brain",
     "done": "tests 12/12 · no double charge",
     "cite": "Sources [1] session#a91f · [2] Stripe docs",
@@ -462,7 +467,12 @@
         "No one touched anything. Claude Code searched, bought within budget, loaded the brain and fixed it."
       ],
       "e0": "The author’s dashboard. Numbers are demo test data.",
-      "eEarned": "This purchase just added +$0.45. You can also see which pages helped."
-    }
+      "eEarned": "This purchase just added +$0.45. You can also see which pages helped.",
+      "aImported": "The purchased pack is now pages in your own GBrain, usable by any agent through GBrain search and cited answers."
+    },
+    "cacheLine": "saved to ~/.gbrainx/cache · detailed pages on demand with load(id, page)",
+    "importBtn": "Import into my GBrain",
+    "importDone": "Imported ✓",
+    "importLine": "3 pages added to ~/brain/packs/stripe-double-charge-prevention/ (source: gbrainx)"
   }
 }

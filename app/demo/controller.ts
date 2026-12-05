@@ -115,8 +115,9 @@ export function createDemoController(initialLang: Lang, options: { mode?: "mock"
       }).catch(fallback);
     },
     publish: () => { update({ published: true, view: "agent" }); const current = generation; if (client && !state.fallback.includes("publish")) void client.publish(packId).catch(() => { fail("publish", current); }); },
-    play: () => { if (!client || sessionFailed) mockBuy(); },
-    resetAgent: () => { clear(agentTimers); update({ tPhase: 0 }); },
+    play: () => { if (state.tPhase > 0 && state.tPhase < 6) return; update({ imported: false }); if (!client || sessionFailed) mockBuy(); },
+    importPack: () => { if (state.tPhase === 6) update({ imported: true }); },
+    resetAgent: () => { clear(agentTimers); update({ tPhase: 0, imported: false }); },
   };
   return { getSnapshot: () => state, subscribe: (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); }, actions, start, dispose };
 }

@@ -15,7 +15,7 @@ export interface TerminalData {
   loadedPack: string;
 }
 
-export function demoTerminalData(t: Dict, phase: TerminalPhase): TerminalData {
+export function demoTerminalData(t: Dict, phase: TerminalPhase, imported = false): TerminalData {
   return {
     rows: [
       { phase: 0, content: <>› {t.prompt}</> },
@@ -24,9 +24,10 @@ export function demoTerminalData(t: Dict, phase: TerminalPhase): TerminalData {
       { phase: 1, content: <>● {t.think}<div style={{ color: palette.cyan }}>gbrainx.search("{SESSION.searchQuery}")</div></> },
       { phase: 2, content: <>⎿ {PACK.title} · {PACK.price} · <span style={{ color: palette.mint }}>{t.evalPass}</span> · {t.secrets0}</> },
       { phase: 3, content: <><span style={{ color: palette.cyan }}>gbrainx.buy("{PACK.slug}")</span><div>⎿ {t.autoBuy} · {SESSION.budget.before} → {SESSION.budget.after}</div></> },
-      { phase: 4, content: <><span style={{ color: palette.cyan }}>gbrainx.load("{PACK.slug}")</span><div>⎿ {t.mountedLine} · {PACK.nodes.map(id => `[[${id}]]`).join(" ")}</div></> },
+      { phase: 4, content: <><span style={{ color: palette.cyan }}>gbrainx.load("{PACK.slug}")</span><div>⎿ {t.mountedLine} · {PACK.nodes.map(id => `[[${id}]]`).join(" ")}</div><div style={{ color: palette.mutedOnNavy }}>⎿ {t.cacheLine}</div></> },
       { phase: 5, content: <>● {t.attempt3}<div style={{ background: palette.navyPanel, padding: 12, borderRadius: 8 }}>{SESSION.diff.map(item => <div key={item.file}>{item.file}<br /><span style={{ color: palette.mint }}>{item.line}</span></div>)}</div></> },
       { phase: 6, content: <span style={{ color: palette.mint }}>⎿ ✓ {t.done}<div>{t.cite}</div></span> },
+      ...(imported ? [{ phase: 6 as const, content: <><div><span style={{ color: palette.cyan }}>$</span> gbrainx import {PACK.slug} --to ~/brain</div><div style={{ color: palette.mint }}>⎿ {t.importLine}</div></> }] : []),
     ],
     budget: phase >= 3 ? SESSION.budget.after : SESSION.budget.before,
     budgetLimit: SESSION.budget.before,

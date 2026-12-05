@@ -7,7 +7,7 @@ import { initialState, type DemoActions, type DemoState, type DemoView } from ".
 
 const actions: DemoActions = {
   setLang() {}, setView() {}, restart() {}, upload() {}, toggleKeep() {}, reviewParagraph() {},
-  compile() {}, publish() {}, play() {}, resetAgent() {},
+  compile() {}, publish() {}, play() {}, importPack() {}, resetAgent() {},
 };
 
 function render(state: DemoState): string {

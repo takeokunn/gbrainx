@@ -5,14 +5,14 @@ import { getDict } from "./i18n";
 import { demoTerminalData } from "./terminal-data";
 import { PACK, SESSION, initialState, type DemoView, type Lang } from "./model";
 
-function render(lang: Lang, tPhase: 0 | 1 | 2 | 3 | 4 | 5 | 6, customRows = false) {
+function render(lang: Lang, tPhase: 0 | 1 | 2 | 3 | 4 | 5 | 6, customRows = false, imported = false) {
   const noop = vi.fn();
   const view: DemoView = {
-    state: { ...initialState(lang), view: "agent", tPhase },
+    state: { ...initialState(lang), view: "agent", tPhase, imported },
     t: getDict(lang),
-    actions: { setLang: noop, setView: noop, restart: noop, upload: noop, toggleKeep: noop, reviewParagraph: noop, compile: noop, publish: noop, play: noop, resetAgent: noop },
+    actions: { setLang: noop, setView: noop, restart: noop, upload: noop, toggleKeep: noop, reviewParagraph: noop, compile: noop, publish: noop, play: noop, importPack: noop, resetAgent: noop },
   };
-  const data = demoTerminalData(view.t, tPhase);
+  const data = demoTerminalData(view.t, tPhase, imported);
   if (customRows) data.rows = [{ phase: 0, content: "A live session line" }];
   return renderToStaticMarkup(<AgentView view={view} data={data} />).replaceAll("&amp;", "&");
 }
@@ -42,5 +42,15 @@ describe.each(["ja", "en"] as const)("Claude Code session (%s)", (lang) => {
     expect(html).toContain("gbrainx.buy");
     expect(html).toContain("gbrainx.load");
     expect(html).toContain(t.done);
+  });
+  it("shows the cache at load and imported output only after import", () => {
+    expect(render(lang, 3)).not.toContain(t.cacheLine);
+    expect(render(lang, 4)).toContain(t.cacheLine);
+    expect(render(lang, 6)).toContain(t.importBtn);
+    expect(render(lang, 6)).not.toContain(t.importLine);
+    const imported = render(lang, 6, false, true);
+    expect(imported).toContain(t.importDone);
+    expect(imported).toContain(t.importLine);
+    expect(imported).toContain("gbrainx import");
   });
 });

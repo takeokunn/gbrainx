@@ -17,6 +17,7 @@ export interface DemoState {
   fPhase: FactoryPhase; // initial 0
   published: boolean; // initial false
   tPhase: TerminalPhase;
+  imported: boolean;
   earnSeen: boolean;
 }
 
@@ -43,6 +44,7 @@ export function initialState(lang: Lang): DemoState {
     fPhase: 0,
     published: false,
     tPhase: 0,
+    imported: false,
     earnSeen: false,
   };
 }
@@ -57,6 +59,7 @@ export interface DemoActions {
   compile(): void; // uploads first when not loaded; replays from the start when finished
   publish(): void; // published = true and view = "agent"
   play(): void;
+  importPack(): void;
   resetAgent(): void; // stops session timers and resets the session
 }
 
