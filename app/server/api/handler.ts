@@ -1,9 +1,12 @@
-import { AGENT, FACTORY_TIMELINE_MS, MEMORY_PAGES, PACK } from "../../demo/model";
+import { AGENT, FACTORY_TIMELINE_MS, PACK } from "../../demo/model";
 import { Ledger } from "../ledger";
+import { demoMemoryPages } from "../demo-data";
 import { AUTO_BUY_MIN_PREDICTION, CREATOR_SHARE, PRICE_USD, type GBrainPack, type MemoryPage, type SessionEvent } from "../types";
 import { MAX_SESSION_EVENTS, readSessionEvent, validSessionId } from "./session-event";
+import { createGates } from "./gates";
 
-interface Job { id: string; result: Promise<GBrainPack> }
+type GateSource = "live" | "mock" | undefined;
+interface Job { id: string; result: Promise<GBrainPack>; progress: Promise<GateSource>[] }
 export interface Store {
   pages: Map<string, MemoryPage>;
   packs: Map<string, GBrainPack>;
@@ -29,12 +32,11 @@ export class MemoryStore implements Store {
   constructor() { this.reset(); }
   reset() {
     this.pages.clear(); this.packs.clear(); this.jobs.clear(); this.sessions.clear();
-    for (const { id, expertise } of MEMORY_PAGES) this.pages.set(id, { id, title: id, markdown: `# ${id}`, class: expertise ? "expertise" : "project", keep: expertise });
+    for (const page of demoMemoryPages) this.pages.set(page.id, { ...page });
     const pack = demoPack(); this.packs.set(pack.id, pack);
   }
 }
-export interface GateRunner { run(pages: MemoryPage[]): Promise<GBrainPack> }
-const mockGates: GateRunner = { async run() { return { ...demoPack(), status: "verified" }; } };
+export interface GateRunner { run(pages: MemoryPage[], env?: unknown, onGate?: (gate: number, source: "live" | "mock") => void, sessionDiff?: string): Promise<GBrainPack> }
 function jsonError(error: string, status: number) { return Response.json({ error }, { status }); }
 function object(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null && !Array.isArray(value); }
 function page(value: unknown): value is MemoryPage {
@@ -59,7 +61,8 @@ function prediction(pack: GBrainPack, signature: string): number {
   return Math.max(0, ...pack.errorSignatures.map((item) => similarity(item, signature))) * (pack.eval.tasks.length ? pack.eval.passedWith / pack.eval.tasks.length : 0);
 }
 export function createApi(options: { store?: Store; gates?: GateRunner; ledger?: Ledger } = {}) {
-  const store = options.store ?? new MemoryStore(), gates = options.gates ?? mockGates, ledger = options.ledger ?? new Ledger();
+  const store = options.store ?? new MemoryStore(), gates = options.gates ?? createGates(), ledger = options.ledger ?? new Ledger();
+  let sessionDiff: string | undefined;
   const listeners = new Map<string, Set<(event: SessionEvent) => void>>();
   const sequences = new Map<string, number>();
   const record = (sessionId: string, event: SessionEvent) => {
@@ -69,13 +72,14 @@ export function createApi(options: { store?: Store; gates?: GateRunner; ledger?:
     for (const listener of listeners.get(sessionId) ?? []) listener(event);
     return seq;
   };
-  return async function api(request: Request, _env?: unknown): Promise<Response> {
+  return async function api(request: Request, env?: unknown): Promise<Response> {
     const url = new URL(request.url), path = url.pathname.replace(/^\/api(?=\/|$)/, ""), method = request.method;
-    if (method === "POST" && path === "/demo/reset") { store.reset(); ledger.reset(); sequences.clear(); return Response.json({ ok: true }); }
+    if (method === "POST" && path === "/demo/reset") { store.reset(); ledger.reset(); sequences.clear(); sessionDiff = undefined; return Response.json({ ok: true }); }
     if (method === "POST" && path === "/memory") {
       const data = await body(request);
-      if (!data || (data.pages !== undefined && (!Array.isArray(data.pages) || !data.pages.every(page)))) return jsonError("invalid_request", 400);
-      if (Array.isArray(data.pages)) for (const item of data.pages as MemoryPage[]) store.pages.set(item.id, item);
+      if (!data || (data.pages !== undefined && (!Array.isArray(data.pages) || !data.pages.every(page))) || (data.sessionDiff !== undefined && typeof data.sessionDiff !== "string")) return jsonError("invalid_request", 400);
+      if (Array.isArray(data.pages)) { store.pages.clear(); for (const item of (data.pages.length ? data.pages as MemoryPage[] : demoMemoryPages)) store.pages.set(item.id, { ...item }); }
+      if (typeof data.sessionDiff === "string") sessionDiff = data.sessionDiff;
       return Response.json({ pages: [...store.pages.values()] });
     }
     let match = path.match(/^\/memory\/([^/]+)$/);
@@ -87,8 +91,13 @@ export function createApi(options: { store?: Store; gates?: GateRunner; ledger?:
     }
     if (method === "POST" && path === "/packs/compile") {
       const id = crypto.randomUUID();
-      const pages = [...store.pages.values()];
-      const job: Job = { id, result: Promise.resolve().then(() => gates.run(pages)) };
+      const pages = [...store.pages.values()], diff = sessionDiff;
+      const resolve: ((source: GateSource) => void)[] = [], reject: ((error: unknown) => void)[] = [];
+      const progress = Array.from({ length: 4 }, () => new Promise<GateSource>((yes, no) => { resolve.push(yes); reject.push(no); }));
+      for (const promise of progress) void promise.catch(() => {});
+      const result = Promise.resolve().then(() => gates.run(pages, env, (gate, source) => resolve[gate - 1]?.(source), diff));
+      void result.then(() => resolve.forEach((done) => done(undefined)), (error) => reject.forEach((fail) => fail(error)));
+      const job: Job = { id, result, progress };
       store.jobs.set(id, job);
       void job.result.then((pack) => { if (store.jobs.get(id) === job) store.packs.set(pack.id, pack); }, () => {});
       return Response.json({ jobId: id }, { status: 202 });
@@ -100,16 +109,20 @@ export function createApi(options: { store?: Store; gates?: GateRunner; ledger?:
       let cancelled = false;
       return new Response(new ReadableStream({
         async start(controller) {
+          const startedAt = Date.now();
           for (let index = 0; index < FACTORY_TIMELINE_MS.length; index++) {
             const atMs = FACTORY_TIMELINE_MS[index];
-            if (index) await new Promise((resolve) => setTimeout(resolve, atMs - FACTORY_TIMELINE_MS[index - 1]));
+            const delay = atMs - (Date.now() - startedAt);
+            if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
             if (cancelled) return;
-            if (index === FACTORY_TIMELINE_MS.length - 1) {
+            if (index > 0) {
               try {
-                const pack = await job.result;
-                if (!cancelled) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ phase: index + 1, atMs, pack })}\n\n`));
+                const source = await job.progress[index - 1];
+                const pack = index === FACTORY_TIMELINE_MS.length - 1 ? await job.result : undefined;
+                if (!cancelled) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ phase: index + 1, atMs, ...(source ? { source } : {}), ...(pack ? { pack } : {}) })}\n\n`));
               } catch {
                 if (!cancelled) controller.enqueue(encoder.encode('data: {"error":"gate_failed"}\n\n'));
+                break;
               }
             } else controller.enqueue(encoder.encode(`data: ${JSON.stringify({ phase: index + 1, atMs })}\n\n`));
           }
