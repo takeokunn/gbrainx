@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createInitialStore, parse } from "../../packages/core/src/index";
-import { createFactoryPack, factoryReducer, initialFactoryState, type FactoryState } from "./factory-state";
+import { createInitialStore, parse, previewPackRedactions } from "../../packages/core/src/index";
+import { buildFactoryPackInput, createFactoryPack, factoryReducer, initialFactoryState, type FactoryState } from "./factory-state";
 
 const pages = parse([
   { name: "a.md", markdown: "# Guide\n\n## symptom\nDuplicate charge. Retry charge. Charge repeated.\n\n## cause\nRetry lacks a key.\n\n## fix\nUse orderKey and event.id.\n\nSee [[b]]" },
@@ -14,6 +14,26 @@ function classified(): FactoryState {
 }
 
 describe("factory state", () => {
+  it("removes isolated pages while retaining all connected components", () => {
+    const inputs = parse([
+      { name: "a.md", markdown: "# A\n\n## symptom\nA failure. See [[b]]." },
+      { name: "b.md", markdown: "# B\n\n## fix\nFix the failure. See [[a]]." },
+      { name: "c.md", markdown: "# C\n\n## cause\nOther issue. See [[d]]." },
+      { name: "d.md", markdown: "# D\n\n## verify\nVerify. See [[c]]." },
+      { name: "orphan.md", markdown: "# Orphan\n\nUnconnected note." },
+    ]);
+    let state = factoryReducer(factoryReducer(initialFactoryState, { type: "load", pages: inputs }), { type: "classify" });
+    state = { ...state, paragraphs: state.paragraphs.map((p) => ({ ...p, class: "expertise", keep: true, confirmed: true })), unconfirmed: false, pruningPassed: true };
+    state = factoryReducer(state, { type: "compile" });
+    expect(state.distillationCheck?.isolatedPageIds).toEqual(["orphan"]);
+    state = factoryReducer(state, { type: "select-connected" });
+    expect(state.pages.filter((page) => page.keep).map((page) => page.id)).toEqual(["a", "b", "c", "d"]);
+    expect(state.paragraphs.filter((p) => p.pageId === "orphan").every((p) => !p.keep)).toBe(true);
+    expect(state.distilled?.nodes.map((node) => node.id)).toEqual(["a", "b", "c", "d"]);
+    expect(state.removedIsolatedCount).toBe(1);
+    expect(state.distillationCheck?.isolatedPageIds).toEqual([]);
+  });
+
   it("blocks compilation until low-confidence paragraphs are decided and excluded classes cannot be retained", () => {
     let state = classified();
     expect(state.unconfirmed).toBe(true);
@@ -33,7 +53,7 @@ describe("factory state", () => {
     expect(state.scrub?.result.remaining).toBe(0);
   });
 
-  it("exposes the redaction diff and clears confirmation when distilled text changes", () => {
+  it("does not confirm redactions before the pack can be previewed", () => {
     let state = classified();
     for (const paragraph of state.paragraphs.filter((item) => item.confidence < 0.7)) state = factoryReducer(state, { type: "review", id: paragraph.id, keep: false });
     state = factoryReducer(state, { type: "compile" });
@@ -44,7 +64,7 @@ describe("factory state", () => {
     expect(state.scrub!.result.markdown).not.toContain("Review the orderKey");
     expect(state.scrub!.result.changes.some((change) => change.kind === "NAME")).toBe(true);
     state = factoryReducer(state, { type: "confirm-scrub" });
-    expect(state.scrub!.confirmed).toBe(true);
+    expect(state.scrub!.confirmed).toBe(false);
     state = factoryReducer(state, { type: "distill-field", field: "fix", entries: [{ text: "Changed fix", sourceId }] });
     expect(state.scrub!.confirmed).toBe(false);
   });
@@ -76,6 +96,14 @@ describe("factory state", () => {
     expect(copied.evaluation.static?.copying).toBe(false);
     expect(factoryReducer(copied, { type: "draft", draft: placeholder }).draft).toBeNull();
     const draft = createFactoryPack(state, "2026-01-01");
+    const packInput = buildFactoryPackInput(state, "2026-01-01");
+    const redactions = previewPackRedactions(packInput.pages, packInput.input);
+    expect(redactions.some((item) => typeof item.location === "object" && item.location.pageId === "a" && item.kind === "NAME" && draft.pages.find((page) => page.id === "a")!.markdown.includes(item.symbol))).toBe(true);
+    for (const item of redactions) {
+      const location = item.location;
+      const text = location === "summary" ? draft.summary : draft.pages.find((page) => page.id === location.pageId)?.markdown;
+      expect(text).toContain(item.symbol);
+    }
     state = factoryReducer(state, { type: "draft", draft });
     expect(state.draft).toEqual(draft);
     const output = state.draft!.pages.find((page) => page.id === "a")!.markdown;

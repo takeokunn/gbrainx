@@ -2,12 +2,17 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { previewPackRedactions } from "../../packages/core/src/index";
 import { createFactoryPack } from "./factory-state";
 import { FactoryScreen, useFactory } from "./factory";
 
 vi.mock("./factory-state", async (importOriginal) => ({
   ...await importOriginal<typeof import("./factory-state")>(),
   createFactoryPack: vi.fn(),
+}));
+vi.mock("../../packages/core/src/index", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../packages/core/src/index")>(),
+  previewPackRedactions: vi.fn(),
 }));
 
 afterEach(() => { document.body.innerHTML = ""; vi.resetAllMocks(); });
@@ -75,5 +80,31 @@ it("shows low-confidence candidates with sources and lets the author select one"
   expect(container.querySelector<HTMLTextAreaElement>('[data-testid="distill-symptom"]')?.value).toBe("");
   await act(async () => candidates.querySelector("button")!.click());
   expect(dispatch).toHaveBeenCalledWith({ type: "distill-field", field: "symptom", entries: [{ text: "A retry can charge twice", sourceId: "notes#2" }] });
+  await act(async () => root.unmount());
+});
+
+it.each([ ["ja", "要約", "ページ", "既存か生成か判別できません"], ["en", "Summary", "Page", "Cannot determine whether existing or generated"] ] as const)("shows pack redactions in %s", async (lang, summary, page, ambiguous) => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.mocked(previewPackRedactions).mockReturnValue([
+    { location: "summary", symbol: "[REDACTED_EMAIL]", kind: "EMAIL", origin: "generated" },
+    { location: { pageId: "notes" }, symbol: "[REDACTED_NAME_1]", kind: "NAME", origin: "ambiguous" },
+  ]);
+  function Harness() {
+    const factory = useFactory(vi.fn(), lang);
+    return <FactoryScreen factory={{ ...factory, state: { ...factory.state, stage: 3, distilled: {
+      fields: { symptom: [], cause: [], fix: [], avoid: [], verify: [] }, errorSignatures: [], sourceIds: [], nodes: [],
+    }, scrub: { dictionary: { terms: [], shared: [] }, result: { markdown: "", scrubbed: [], changes: [], remaining: 0 }, before: "", confirmed: false, adversarialReview: "not-applicable" } } }} ready={false} publish={() => {}} />;
+  }
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  await act(async () => root.render(<Harness />));
+  const gate = container.querySelector('[data-testid="gate-scrub"]')!;
+  expect(gate.textContent).toContain(summary);
+  expect(gate.textContent).toContain(`${page} notes`);
+  expect(gate.textContent).toContain("[REDACTED_EMAIL]");
+  expect(gate.textContent).toContain("EMAIL");
+  expect(gate.textContent).toContain("[REDACTED_NAME_1]");
+  expect(gate.textContent).toContain(ambiguous);
   await act(async () => root.unmount());
 });

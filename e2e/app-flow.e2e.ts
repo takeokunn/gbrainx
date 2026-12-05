@@ -16,13 +16,60 @@ test("a page without a symptom heading offers a cited candidate for author revie
     await page.getByRole("button", { name: "コンパイル＆検証" }).click();
 
     const candidates = page.getByTestId("distill-fallback-candidates");
-    await expect(candidates).toContainText("Payments A charge is repeated on retry.");
+    await expect(candidates).toContainText("A charge is repeated on retry.");
     await expect(candidates).toContainText("payments#1");
     await expect(candidates).toContainText(/(?:0\.5|50%)/);
     const symptom = page.getByTestId("distill-symptom");
     await expect(symptom).toHaveValue("");
     await candidates.getByRole("button", { name: "症状に使う" }).first().click();
-    await expect(symptom).toHaveValue("Payments A charge is repeated on retry.");
+    await expect(symptom).toHaveValue("A charge is repeated on retry.");
+    const cause = page.getByTestId("distill-cause");
+    await expect(cause).toHaveValue("");
+    const causeCandidates = page.getByTestId("distill-fallback-cause");
+    await expect(causeCandidates).toContainText("payments#1");
+    await causeCandidates.getByRole("button", { name: "原因に使う" }).first().click();
+    await expect(cause).toHaveValue("A charge is repeated on retry.");
+    for (const field of ["fix", "avoid", "verify"]) {
+      await expect(page.getByTestId(`distill-fallback-${field}`)).toContainText("payments#1");
+      await expect(page.getByTestId(`distill-${field}`)).toHaveValue("");
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+for (const lang of ["ja", "en"] as const) test(`only isolated pages are removed (${lang})`, async ({ page }) => {
+  const directory = await mkdtemp(join(tmpdir(), "gbrainx-connected-"));
+  try {
+    await writeFile(join(directory, "alpha.md"), "# Alpha\n\nA retry may cause a duplicate charge. See [[beta]].\n");
+    await writeFile(join(directory, "beta.md"), "# Beta\n\nUse an idempotency key for the retry. See [[alpha]].\n");
+    await writeFile(join(directory, "gamma.md"), "# Gamma\n\nA separate issue has no related pages.\n");
+    await writeFile(join(directory, "delta.md"), "# Delta\n\nAn independent solution links [[epsilon]].\n");
+    await writeFile(join(directory, "epsilon.md"), "# Epsilon\n\nRelated advice links [[delta]].\n");
+    await page.goto(`/app?lang=${lang}`);
+    await expect(page.getByRole("button", { name: "初期状態に戻す" })).toBeEnabled();
+    await page.getByLabel("GBrain フォルダを選択").setInputFiles(directory);
+    await expect(page.getByRole("status")).toHaveText("5 ページを読み込みました。");
+    await page.getByRole("button", { name: "分類する" }).click();
+    const pending = page.getByTestId("paragraph-review-pending");
+    const count = await pending.count();
+    for (let remaining = count; remaining > 0; remaining--) {
+      await pending.first().getByRole("button", { name: "残す" }).click();
+      await expect(pending).toHaveCount(remaining - 1);
+    }
+    await page.getByRole("button", { name: "コンパイル＆検証" }).click();
+    await expect(page.getByTestId("isolated-pages")).toContainText(lang === "ja" ? "孤立したページ: 1 件" : "Isolated pages: 1");
+    await expect(page.getByTestId("evaluation-issue-invalid_input")).toHaveText(lang === "ja" ? "テスト名かテストコードを入力してください。" : "Enter a test name or test code.");
+    await page.getByLabel("テスト名（改行区切り）").fill("checks retry safety");
+    await expect(page.getByTestId("evaluation-issue-connected")).toHaveText(lang === "ja" ? "ページ間のリンクを確認してください。" : "Check the links between pages.");
+    await expect(page.getByRole("button", { name: "パックを作る" })).toBeDisabled();
+    await page.getByTestId("select-connected-pages").click();
+    await expect(page.getByTestId("paragraph-gamma#1").getByRole("button", { name: "外す" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("paragraph-delta#1").getByRole("button", { name: "残す" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("paragraph-epsilon#1").getByRole("button", { name: "残す" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("removed-isolated-pages")).toContainText(lang === "ja" ? "孤立したページを 1 件外しました" : "Removed 1 isolated page");
+    await expect(page.getByTestId("isolated-pages")).toHaveCount(0);
+    await expect(page.getByTestId("gate-distill")).toHaveAttribute("data-status", "passed");
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -70,17 +117,16 @@ test("sample flows through review, compilation, sale, purchase and earnings", as
     await input.fill(text);
   }
   await page.getByLabel("検索語（改行区切り）").fill("duplicate charge\ndouble charge\nrepeated payment");
-  await expect(page.getByTestId("gate-scrub")).toContainText(/再スキャン\s*0\s*件/);
   await expect(page.getByTestId("gate-evaluation")).toBeVisible();
   await page.getByTestId("evaluation-problem").fill("Expected a single charge after an order retry.");
   await page.getByLabel("テスト名（改行区切り）").fill("prevents duplicate order charges");
   await page.getByTestId("evaluation-keywords").fill("orderKey, event.id");
   await expect(page.getByTestId("evaluation-stage-0")).toHaveAttribute("data-status", "passed");
   await expect(page.getByTestId("evaluation-stage-1")).toHaveAttribute("data-status", "passed");
-  await page.getByRole("button", { name: "確認した" }).click();
-
   await page.getByLabel("パック名").fill("E2E Duplicate Charge Prevention");
   await page.getByLabel("エラー文の例").fill("duplicate charge");
+  await expect(page.getByTestId("gate-scrub")).toContainText(/出品物の伏せ字\s+\d+\s+件/);
+  await page.getByRole("button", { name: "確認した" }).click();
   await page.getByRole("button", { name: "パックを作る" }).click();
   await page.getByRole("button", { name: /出品/ }).click();
   await page.getByRole("tab", { name: "Claude Code" }).click();

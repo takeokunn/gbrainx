@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { demoDict } from "./dict";
 
-async function preparePack(page: Page) {
+async function preparePack(page: Page, title?: string) {
   await page.getByRole("button", { name: "サンプルの GBrain で試す" }).click();
   await expect(page.getByText("8 ページ", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "分類する" }).click();
@@ -28,7 +28,11 @@ async function preparePack(page: Page) {
   await page.getByTestId("evaluation-keywords").fill("orderKey, event.id");
   await expect(page.getByTestId("evaluation-stage-0")).toHaveAttribute("data-status", "passed");
   await expect(page.getByTestId("evaluation-stage-1")).toHaveAttribute("data-status", "passed");
-  await expect(page.getByTestId("gate-scrub")).toContainText(/再スキャン\s*0\s*件/);
+  if (title) await page.getByLabel("パック名").fill(title);
+  const redactions = page.getByTestId("gate-scrub");
+  await expect(redactions).toContainText("出品物の伏せ字 2 件");
+  await expect(redactions).toContainText("ページ stripe-idempotency");
+  await expect(redactions).toContainText("[REDACTED_NAME_1]");
   await page.getByRole("button", { name: "確認した" }).click();
 }
 
@@ -51,9 +55,7 @@ test("sample pack can be published, found, purchased, and earned from", async ({
   expect(before).toMatch(/^作者収益 \$\d+\.\d{2}$/);
   await page.getByRole("tab", { name: "ファクトリー" }).click();
 
-  await preparePack(page);
-  await page.getByLabel("パック名").fill("E2E Duplicate Charge Prevention");
-  await page.getByLabel("エラー文の例").fill("duplicate charge");
+  await preparePack(page, "E2E Duplicate Charge Prevention");
   await page.getByRole("button", { name: "パックを作る" }).click();
   await page.getByRole("button", { name: "出品する" }).click();
   await expect(page.getByRole("status")).toHaveText("パックを出品しました。");
