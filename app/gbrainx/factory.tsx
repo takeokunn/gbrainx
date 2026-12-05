@@ -77,7 +77,7 @@ type Factory = ReturnType<typeof useFactory>;
 function InputGate({ factory }: { factory: Factory }) {
   return <>
     <div onDragOver={(event) => event.preventDefault()} onDrop={(event) => { void factory.drop(event); }} style={{ border: `2px dashed ${palette.borderStrong}`, borderRadius: 16, padding: "2rem", background: palette.background }}>
-      <label>GBrain フォルダを選択 <input ref={(element) => { element?.setAttribute("webkitdirectory", ""); }} type="file" multiple onChange={(event) => { void factory.loadSelected(Array.from(event.currentTarget.files ?? [])); }} /></label>
+      <label>GBrain フォルダを選択 <input style={{ display: "block", maxWidth: "100%" }} ref={(element) => { element?.setAttribute("webkitdirectory", ""); }} type="file" multiple onChange={(event) => { void factory.loadSelected(Array.from(event.currentTarget.files ?? [])); }} /></label>
       <p>ここにフォルダまたは Markdown ファイルをドロップ</p>
       <button type="button" style={button} onClick={() => factory.load(sample)}>サンプルの GBrain で試す</button>
     </div>

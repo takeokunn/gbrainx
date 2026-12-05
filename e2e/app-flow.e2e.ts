@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 
 test("sample flows through review, compilation, sale, purchase and earnings", async ({ page }) => {
   await page.goto("/app?lang=ja");
@@ -66,6 +67,14 @@ test("sample flows through review, compilation, sale, purchase and earnings", as
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe("e2e-duplicate-charge-prevention.zip");
   expect(await download.failure()).toBeNull();
+  const archive = await download.path();
+  const skillPath = ".claude/skills/e2e-duplicate-charge-prevention/SKILL.md";
+  const entries = execFileSync("unzip", ["-Z1", archive], { encoding: "utf8" }).trim().split("\n");
+  expect(entries).toEqual([skillPath]);
+  const skill = execFileSync("unzip", ["-p", archive, skillPath], { encoding: "utf8" });
+  const frontmatter = skill.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  expect(frontmatter).not.toBeNull();
+  expect(frontmatter![1]).toMatch(/^source:\s*gbrainx\s*$/m);
   const expected = (Number(before!.match(/\$(\d+\.\d{2})/)![1]) + 0.45).toFixed(2);
   await page.getByRole("tab", { name: "収益" }).click();
   await expect(earnings).toContainText(`$${expected}`);

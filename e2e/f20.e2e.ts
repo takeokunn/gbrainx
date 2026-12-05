@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
+import { demoDict } from "./dict";
 
 async function preparePack(page: Page) {
   await page.getByRole("button", { name: "サンプルの GBrain で試す" }).click();
@@ -30,6 +31,15 @@ async function preparePack(page: Page) {
   await expect(page.getByTestId("gate-scrub")).toContainText(/再スキャン\s*0\s*件/);
   await page.getByRole("button", { name: "確認した" }).click();
 }
+
+test("all app tabs fit a 390px viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/app?lang=ja");
+  for (const name of ["ファクトリー", "Claude Code", "収益"]) {
+    await page.getByRole("tab", { name }).click();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  }
+});
 
 test("sample pack can be published, found, purchased, and earned from", async ({ page }) => {
   await page.goto("/app?lang=ja");
@@ -78,9 +88,9 @@ test("sample pack can be published, found, purchased, and earned from", async ({
   await expect(page.getByRole("status")).toHaveText("利用結果を保存しました。");
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("gbrainx:v1")!).ledger.find((tx: { packId: string }) => tx.packId === "e2e-duplicate-charge-prevention")?.result)).toBe("solved");
   const brainZipPromise = page.waitForEvent("download");
-  await result.getByRole("button", { name: "自分の GBrain に取り込む" }).click();
+  await result.getByRole("button", { name: demoDict("ja").importBtn }).click();
   const brainZip = await brainZipPromise;
-  await expect(result.getByRole("button", { name: "取り込み済み ✓" })).toBeDisabled();
+  await expect(result.getByRole("button", { name: demoDict("ja").importDone })).toBeDisabled();
   expect(brainZip.suggestedFilename()).toBe("e2e-duplicate-charge-prevention-gbrain.zip");
   expect(await brainZip.failure()).toBeNull();
   const archive = await brainZip.path();
