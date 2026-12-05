@@ -53,9 +53,11 @@ fetch_main() {
 # Patterns from publish/denylist.example and publish/denylist.local into $1. Returns 1 when the local list
 # (names that cannot be committed) is missing or empty.
 denylist() {
+  # The local list is untracked, so a lane workspace has none: fall back to the one in home.
+  local_list="$root/publish/denylist.local"; [ -f "$local_list" ] || local_list="$home/publish/denylist.local"
   grep -hvE '^[[:space:]]*(#|$)' "$root/publish/denylist.example" >"$1"
-  [ -f "$root/publish/denylist.local" ] && grep -qvE '^[[:space:]]*(#|$)' "$root/publish/denylist.local" || return 1
-  grep -hvE '^[[:space:]]*(#|$)' "$root/publish/denylist.local" >>"$1"
+  [ -f "$local_list" ] && grep -qvE '^[[:space:]]*(#|$)' "$local_list" || return 1
+  grep -hvE '^[[:space:]]*(#|$)' "$local_list" >>"$1"
 }
 tree_hash() { (cd "$tree" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256) | shasum -a 256 | cut -d' ' -f1; }
 to_min() { echo $((10#${1%%:*} * 60 + 10#${1##*:})); }
@@ -120,7 +122,7 @@ cmd_doctor() (
   [ "$count" -ge 1 ] || ng "no hidden scenario files"
   [ "$count" -ge 10 ] || warn "fewer than 10 hidden scenarios ($count)"
   [ -f "$app/package.json" ] || ng "$app_rel/package.json missing"
-  [ -f "$root/publish/denylist.local" ] || warn "publish/denylist.local missing; ./ops publish scan fails until it exists"
+  [ -f "$root/publish/denylist.local" ] || [ -f "$home/publish/denylist.local" ] || warn "publish/denylist.local missing; ./ops publish scan fails until it exists"
   cmd_clock
   if [ "$fail" = 0 ]; then echo "ok doctor: $count scenarios"; else echo "FAIL doctor: fix the FAIL lines above"; fi
   exit "$fail"
