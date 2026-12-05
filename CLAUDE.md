@@ -36,7 +36,7 @@
 | 時刻と提出の作業までの分数 | `./ops clock` | 要らない |
 | 今動かすレーンの数 | `./ops lanes` | 要らない |
 | レーンの作成と、次の課題への切り替え | `./ops lane <n>` | 要らない |
-| commit、push、dev へのデプロイ | `./ops ship [-m "<msg>" <paths>]`。引数がなければ commit 済みの変更を出す。`SHIP=0` で push の前に止まり、`SHIP_WAIT=0` でデプロイを待たない | 要らない |
+| commit、push、dev へのデプロイ | `./ops ship [-m "<msg>" <paths>]`。引数がなければ commit 済みの変更を出す。`-m` は paths に未 commit の変更があるときだけ commit する。node と pnpm が無い shell では `./ops` が `nix develop path:./nix` で自分を包み直す。`SHIP=0` で push の前に止まり、`SHIP_WAIT=0` でデプロイを待たない | 要らない |
 | 隠しシナリオでの採否 | `./ops verify <app-dir> <label>` | 要らない |
 | 無人の 1 周 | `./ops loop` | 要らない |
 | URL の確認 | `./ops smoke [<url>]` | 要らない |
