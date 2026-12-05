@@ -91,6 +91,41 @@ test.skip("memory, compile and pack purchase flow: public job SSE returns gate_f
 	expect((await response.json()).markdown).toContain(pack.markdown);
 });
 
+test("compile rejects a secret in a page identifier", async ({}, testInfo) => {
+	const url = (path: string) => new URL(path, testInfo.project.use.baseURL).href;
+	const updateMemory = (data: object) => fetch(url("/api/memory"), {
+		method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data),
+	});
+	const memory = await updateMemory({});
+	expect(memory.status).toBe(200);
+	const { pages } = await memory.json();
+	expect(pages.length).toBeGreaterThan(0);
+
+	const compile = async () => {
+		const response = await fetch(url("/api/packs/compile"), { method: "POST" });
+		expect(response.status).toBe(202);
+		const { jobId } = await response.json();
+		return url(`/api/jobs/${jobId}/events`);
+	};
+	const control = await readEvents(await compile(), 5);
+	expect(control.map((event) => (event as { phase?: number }).phase)).toEqual([1, 2, 3, 4, 5]);
+
+	const secret = "AKIA" + "4XZ7Q2EX" + "5NMPLR3T";
+	let jobUrl: string;
+	try {
+		const altered = pages.map((page: Record<string, unknown>, index: number) => index === 0 ? { ...page, id: secret } : page);
+		const update = await updateMemory({ pages: altered });
+		expect(update.status).toBe(200);
+		jobUrl = await compile();
+	} finally {
+		const restore = await updateMemory({ pages });
+		expect(restore.status).toBe(200);
+	}
+	const events = await readEvents(jobUrl, 2);
+	expect(events).toEqual([{ phase: 1, atMs: 0 }, { error: "gate_failed" }]);
+	expect(JSON.stringify(events).includes(secret)).toBe(false);
+});
+
 test.skip("session event replay: public SSE closes without events after successful posts", async ({ request }, testInfo) => {
 	const sessionId = `e2e-${unique()}`;
 	const path = `/api/sessions/${sessionId}/events`;
@@ -106,6 +141,27 @@ test.skip("session event replay: public SSE closes without events after successf
 	const url = new URL(path, testInfo.project.use.baseURL).href;
 	expect(await readEvents(url, events.length)).toEqual(events);
 	expect(await readEvents(url, events.length)).toEqual(events);
+});
+
+test("session events redact credentials before SSE delivery", async ({}, testInfo) => {
+	const path = `/api/sessions/e2e-${unique()}/events`;
+	const url = new URL(path, testInfo.project.use.baseURL).href;
+	const values = [
+		"AKIA" + "IOSFODNN7EXAMPLE",
+		"ghp" + "_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8",
+		"build-01" + ".corp",
+	];
+	const response = await fetch(url, {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ type: "attempt", n: 1, ok: false, message: values.join(" "), at: new Date().toISOString() }),
+	});
+	expect(response.status).toBe(200);
+	const events = await readEvents(url, 1);
+	const event = events[0] as { type?: string; message?: string };
+	expect(event.type).toBe("attempt");
+	for (const value of values) expect(JSON.stringify(event).includes(value)).toBe(false);
+	expect(event.message).toBe("[REDACTED_AWS_KEY] [REDACTED_GH_TOKEN] [REDACTED_HOST]");
 });
 
 test("invalid inputs are rejected", async ({ request }) => {

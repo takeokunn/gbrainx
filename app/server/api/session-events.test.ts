@@ -31,6 +31,21 @@ async function readEvent(reader: ReadableStreamDefaultReader<Uint8Array>): Promi
 }
 
 describe("session event ingestion", () => {
+  it("scrubs secrets before storage and live SSE delivery", async () => {
+    const { request, post, store } = client();
+    const values = ["AKIA" + "IOSFODNN7EXAMPLE", "ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8", "build-01" + ".corp"];
+    const reader = (await request("/sessions/one/events")).body!.getReader();
+    try {
+      const pending = readEvent(reader);
+      expect((await post({ ...attempt, message: values.join(" ") })).status).toBe(200);
+      const delivered = await pending;
+      for (const value of values) {
+        expect(JSON.stringify(delivered)).not.toContain(value);
+        expect(JSON.stringify(store.sessions.get("one"))).not.toContain(value);
+      }
+      expect(delivered).toMatchObject({ message: "[REDACTED_AWS_KEY] [REDACTED_GH_TOKEN] [REDACTED_HOST]" });
+    } finally { await reader.cancel(); }
+  });
   it("accepts every SessionEvent variant and returns its sequence", async () => {
     const { post } = client();
     const events: SessionEvent[] = [

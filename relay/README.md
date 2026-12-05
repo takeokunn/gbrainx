@@ -1,6 +1,6 @@
 # Claude Code セッション中継
 
-Node.js 18 以降が必要です。Claude Code を起動するプロジェクトの `.claude/settings.json` に次の設定を追加します。`relay/hook.mjs` はこのリポジトリからプロジェクトへコピーするか、コマンドを実際の配置先に合わせて変更してください。
+Node.js 18 以降が必要です。Claude Code を起動するプロジェクトに `relay/hook.mjs` と `app/server/scrub/scrub.mjs` を同じ相対配置でコピーし、`.claude/settings.json` に次の設定を追加します。
 
 gbrainx MCP サーバーも Claude Code に登録してください。公開パッケージを使う場合のコマンドは `claude mcp add gbrainx -- npx -y gbrainx-mcp` です。
 
@@ -10,6 +10,12 @@ gbrainx MCP サーバーも Claude Code に登録してください。公開パ�
     "PostToolUse": [
       {
         "matcher": "Bash|mcp__gbrainx__mount",
+        "hooks": [{ "type": "command", "command": "node relay/hook.mjs" }]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash",
         "hooks": [{ "type": "command", "command": "node relay/hook.mjs" }]
       }
     ]
@@ -23,15 +29,15 @@ gbrainx MCP サーバーも Claude Code に登録してください。公開パ�
 - 候補があれば simulate し、予測 0.8 以上かつ予算内なら buy → mount
 - 装着した内容を出典として明記してから修正する
 
-`GBRAINX_API_URL` は接続先のベース URL で、省略時は `https://c0mpiled15-dev.bararararatty.workers.dev` です。`GBRAINX_SESSION_ID` を指定するとそのセッションに送信し、省略時はフック入力の `session_id` を使います。MCP 側と画面でも同じセッション ID を使ってください。ID は英数字、`_`、`-` の 1〜128 文字です。
+`GBRAINX_API_URL` は接続先のベース URL で、省略時は `https://c0mpiled15-dev.bararararatty.workers.dev` です。Claude Code を起動するシェルで `GBRAINX_SESSION_ID` を設定し、MCP とフックに同じ ID を渡してください。画面でも同じ ID を使います。ID は英数字、`_`、`-` の 1〜128 文字です。省略した場合、フックは入力の `session_id` を使い、MCP は別の ID を生成します。
 
 環境変数は Claude Code を起動する前に、そのシェルで設定してください。
 
-Bash の `PostToolUse` 入力から `tool_response.exit_code`、または出力中の `Exit code N` を読み取ります。失敗時は `attempt`、同じエラーが連続した 2回目以降は追加で `loop` を送ります。`mcp__gbrainx__mount` の成功後、次の Bash 成功時に成功の `attempt` と `solved` を送ります。試行回数と直前のエラー、mount 状態はシステムの一時ディレクトリにセッション ID ごとに保存します。デモを最初からやり直すときは新しいセッション ID を使ってください。
+Bash の `PostToolUseFailure` 入力から失敗と中断を読み取ります。失敗時は `attempt`、同じエラーが連続した 2回目以降は追加で `loop` を送ります。`mcp__gbrainx__mount` の成功後に Bash が失敗し、その後に成功すると成功の `attempt` と `solved` を送ります。試行回数、直前のエラーのハッシュ、mount 状態はシステムの一時ディレクトリにセッション ID ごとに保存します。デモを最初からやり直すときは新しいセッション ID を使ってください。
 
-エラー署名は標準エラー、標準出力の順に走査し、`error`、`fatal`、`cannot find`、`undefined reference`、`not found`、`failed` を含む最初の行を選びます。該当行がなければ終了コードの行を除く最初の非空行を使います。この単純な規則は複数行の診断や表記の異なる同一エラーをまとめられません。選んだ行は API に送られるため、出力に秘密や個人情報が含まれない環境で使ってください。終了コードが出力にもフィールドにもない場合は成功と扱います。
+エラー署名は失敗イベントの `error` から、`error`、`fatal`、`cannot find`、`undefined reference`、`not found`、`failed` を含む最初の行を選びます。該当行がなければ終了コードの行を除く最初の非空行を使います。複数行の診断や表記の異なる同一エラーはまとめられません。送信前に秘密除去を行います。
 
-通信や入力の処理が失敗した場合は標準エラーに 1行を出し、フックは終了コード 0 で終了します。送信失敗の再試行はありません。
+通信や入力の処理が失敗した場合は標準エラーに 1行を出し、フックは終了コード 0 で終了します。送信失敗の再試行はありません。同じセッションのフックは最大 3 秒間、先行処理の終了を待ちます。処理中にプロセスが強制終了するとロックが残り、以後の送信は失敗します。その場合は新しいセッション ID を使ってください。
 
 ## 動作確認
 
@@ -51,7 +57,7 @@ POST が `{ "ok": true, "seq": 1 }` を返し、GET の SSE に投稿した `att
 フック自体の送信は、SSE の購読中に別のターミナルで次を実行して確認できます。`GBRAINX_API_URL` と `GBRAINX_SESSION_ID` は先ほどと同じ値を設定してください。
 
 ```sh
-printf '%s\n' '{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_response":{"exit_code":1,"stderr":"ld: cannot find -lssl"}}' | node relay/hook.mjs
+printf '%s\n' '{"hook_event_name":"PostToolUseFailure","tool_name":"Bash","error":"Exit code 1\nld: cannot find -lssl"}' | node relay/hook.mjs
 ```
 
 SSE に失敗の `attempt` が届きます。Claude Code からの実行は、同じ環境変数を設定したシェルで Claude Code を起動し、失敗する Bash コマンドを実行して確認します。

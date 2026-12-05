@@ -1,11 +1,16 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, symlink, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { errorSignature, eventsForHook } from './hook.mjs';
 
 const at = '2026-01-01T00:00:00.000Z';
-const bash = (response) => ({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_response: response });
+const bash = (response) => response.exit_code || response.stderr?.startsWith('Exit code')
+  ? { hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', error: response.stderr || response.stdout }
+  : { hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_response: response };
 
 describe('session relay', () => {
   it('selects a diagnostic line and emits a loop on the second consecutive failure', () => {
@@ -28,10 +33,83 @@ describe('session relay', () => {
   it('reports success only after a successful mount and only once', () => {
     const mount = { hook_event_name: 'PostToolUse', tool_name: 'mcp__gbrainx__mount', tool_response: { content: [] } };
     const state = eventsForHook(mount, { count: 2 }, at).state;
-    const solved = eventsForHook(bash({ exit_code: 0, stdout: 'done' }), state, at);
-    expect(solved.events).toEqual([{ type: 'attempt', n: 3, ok: true, message: 'Command succeeded', at }, { type: 'solved', at }]);
+    const success = eventsForHook(bash({ exit_code: 0, stdout: 'Exit code 1' }), state, at);
+    expect(success.events).toEqual([]);
+    const failed = eventsForHook({ hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', error: 'Exit code 1\nerror', is_interrupt: true }, success.state, at);
+    expect(failed.events).toHaveLength(1);
+    const solved = eventsForHook(bash({ exit_code: 0, stdout: 'done' }), failed.state, at);
+    expect(solved.events).toEqual([{ type: 'attempt', n: 4, ok: true, message: 'Command succeeded', at }, { type: 'solved', at }]);
     expect(eventsForHook(bash({ exit_code: 0 }), solved.state, at).events).toEqual([]);
     expect(eventsForHook({ ...mount, tool_response: { isError: true } }, {}, at).state.mounted).toBe(false);
+  });
+
+  it('does not count unreported successful commands as attempts', () => {
+    const first = eventsForHook(bash({ exit_code: 0 }), {}, at);
+    const second = eventsForHook(bash({ exit_code: 0 }), first.state, at);
+    const failure = eventsForHook(bash({ exit_code: 1, stderr: 'error: failure' }), second.state, at);
+    expect(failure.events).toMatchObject([{ type: 'attempt', n: 1, ok: false }]);
+  });
+
+  it('scrubs diagnostic text before sending or storing state', () => {
+    const values = ['AKIA' + 'IOSFODNN7EXAMPLE', 'ghp_' + 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8', 'build-01' + '.corp'];
+    const result = eventsForHook({ hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', error: `Exit code 1\nerror ${values.join(' ')}` }, {}, at);
+    for (const value of values) expect(JSON.stringify(result)).not.toContain(value);
+    expect(result.events[0].message).toContain('[REDACTED_AWS_KEY]');
+  });
+
+  it('runs through a symlink', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'relay-test-'));
+    try {
+      const link = join(dir, 'hook.mjs');
+      await symlink(resolve('relay/hook.mjs'), link);
+      const result = spawnSync(process.execPath, [link], { input: '{}', encoding: 'utf8' });
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe('gbrainx relay: event delivery failed\n');
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
+  it('refuses a symlink at the state path without changing its target', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'relay-test-'));
+    try {
+      const session = randomUUID();
+      const target = join(dir, 'target');
+      const key = createHash('sha256').update(session).digest('hex');
+      await writeFile(target, 'untouched');
+      await symlink(target, join(dir, `gbrainx-relay-${key}.json`));
+      const result = spawnSync(process.execPath, ['relay/hook.mjs'], {
+        input: JSON.stringify({ ...bash({ exit_code: 1, stderr: 'error: failure' }), session_id: session }),
+        env: { ...process.env, TMPDIR: dir, GBRAINX_SESSION_ID: '' }, encoding: 'utf8', timeout: 5000,
+      });
+      expect(result.stderr).toBe('gbrainx relay: event delivery failed\n');
+      expect(await readFile(target, 'utf8')).toBe('untouched');
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
+  it('serializes concurrent updates to the same session', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'relay-test-'));
+    const received = [];
+    const server = createServer((request, response) => {
+      let body = '';
+      request.on('data', (chunk) => { body += chunk; });
+      request.on('end', () => { received.push(JSON.parse(body)); response.writeHead(200).end('{}'); });
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const session = randomUUID();
+      const env = { ...process.env, TMPDIR: dir, GBRAINX_SESSION_ID: session, GBRAINX_API_URL: `http://127.0.0.1:${server.address().port}` };
+      const run = () => new Promise((resolve, reject) => {
+        const child = spawn(process.execPath, ['relay/hook.mjs'], { env });
+        child.on('error', reject);
+        child.on('close', resolve);
+        child.stdin.end(JSON.stringify(bash({ exit_code: 1, stderr: 'error: failure' })));
+      });
+      expect(await Promise.all([run(), run()])).toEqual([0, 0]);
+      expect(received.filter((event) => event.type === 'attempt').map((event) => event.n)).toEqual([1, 2]);
+      expect(received.filter((event) => event.type === 'loop')).toHaveLength(1);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it('exits zero with a single diagnostic when delivery fails', () => {

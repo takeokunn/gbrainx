@@ -4,6 +4,7 @@ import { demoMemoryPages } from "../demo-data";
 import { AUTO_BUY_MIN_PREDICTION, CREATOR_SHARE, PRICE_USD, type GBrainPack, type MemoryPage, type SessionEvent } from "../types";
 import { MAX_SESSION_EVENTS, readSessionEvent, validSessionId } from "./session-event";
 import { createGates, GateError } from "./gates";
+import { scrub } from "../scrub";
 
 type GateSource = "live" | "mock" | undefined;
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -88,7 +89,21 @@ export function createApi(options: { store?: Store; gates?: GateRunner; ledger?:
   let sessionDiff: string | undefined;
   const listeners = new Map<string, Set<(event: SessionEvent) => void>>();
   const sequences = new Map<string, number>();
-  const record = (sessionId: string, event: SessionEvent) => {
+  const record = (sessionId: string, input: SessionEvent) => {
+    const clean = (value: string) => {
+      const result = scrub(value);
+      return result.rescan ? "[REDACTED]" : result.text;
+    };
+    const at = clean(input.at);
+    let event: SessionEvent;
+    switch (input.type) {
+      case "attempt": event = { ...input, at, message: clean(input.message) }; break;
+      case "search": event = { ...input, at, errorSignature: clean(input.errorSignature), candidates: input.candidates.map(clean) }; break;
+      case "simulate": event = { ...input, at, packId: clean(input.packId), reason: clean(input.reason) }; break;
+      case "buy": event = { ...input, at, packId: clean(input.packId), transactionId: clean(input.transactionId) }; break;
+      case "mount": event = { ...input, at, packId: clean(input.packId) }; break;
+      default: event = { ...input, at };
+    }
     const events = store.sessions.get(sessionId) ?? [];
     if (!store.sessions.has(sessionId) && store.sessions.size >= MAX_SESSIONS) {
       const oldest = store.sessions.keys().next().value!;
