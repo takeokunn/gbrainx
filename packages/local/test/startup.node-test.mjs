@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cp, mkdtemp, mkdir, realpath, stat, symlink, rm } from 'node:fs/promises';
+import { cp, mkdtemp, mkdir, realpath, stat, symlink, rm, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -28,5 +28,17 @@ test('development startup builds missing core once', async () => {
     assert.equal(second.status, 0, second.stderr);
     assert.equal(second.stdout.trim(), 'Cache cleared.');
     assert.equal((await stat(core)).mtimeMs, built.mtimeMs);
+    const source = join(root, 'packages/core/src/index.ts');
+    const now = Date.now();
+    await utimes(core, new Date(now - 10000), new Date(now - 10000));
+    await utimes(source, new Date(now - 1000), new Date(now - 1000));
+    const third = run();
+    assert.equal(third.status, 0, third.stderr);
+    assert.equal(third.stdout.trim(), 'Cache cleared.');
+    const rebuilt = await stat(core);
+    assert.ok(rebuilt.mtimeMs > (await stat(source)).mtimeMs);
+    const fourth = run();
+    assert.equal(fourth.status, 0, fourth.stderr);
+    assert.equal((await stat(core)).mtimeMs, rebuilt.mtimeMs);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
