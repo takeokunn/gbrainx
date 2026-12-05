@@ -1,6 +1,7 @@
 import { scrubDetailed } from './scrub';
 import { buy } from './commerce';
 import { distill, distilledMarkdown } from './distill';
+import { resolveLink } from './links';
 export * from './scrub';
 export * from './prune';
 export * from './distill';
@@ -92,6 +93,7 @@ export function createPack(pages: Page[], input: PackInput): Pack {
   if (metadata.some((value) => scrub(value).scrubbed.length > 0)) throw new Error('Sensitive data in pack metadata');
   const byId = new Map(kept.map((page) => [page.id, page]));
   if (byId.size !== kept.length) throw new Error('Duplicate page id');
+  const ids = [...byId.keys()];
   const ordered: Page[] = [];
   const visited = new Set<string>();
   for (const page of kept) {
@@ -101,7 +103,8 @@ export function createPack(pages: Page[], input: PackInput): Pack {
       if (visited.has(next.id)) continue;
       visited.add(next.id); ordered.push(next);
       for (let i = next.links.length - 1; i >= 0; i--) {
-        const linked = byId.get(next.links[i]);
+        const target = resolveLink(next.links[i], ids);
+        const linked = target === undefined ? undefined : byId.get(target);
         if (linked) pending.push(linked);
       }
     }

@@ -1,4 +1,5 @@
 import { classify, type Page, type PageClass } from './index';
+import { resolveLink } from './links';
 
 export type Paragraph = {
   id: string;
@@ -13,12 +14,14 @@ export type Paragraph = {
 
 export function classifyParagraphs(pages: Page[]): Paragraph[] {
   const incoming = new Map<string, Page[]>();
+  const ids = pages.map((page) => page.id);
   for (const page of pages) {
     for (const link of new Set(page.links)) {
-      if (link === page.id) continue;
-      const sources = incoming.get(link) ?? [];
+      const target = resolveLink(link, ids);
+      if (target === undefined || target === page.id) continue;
+      const sources = incoming.get(target) ?? [];
       sources.push(page);
-      incoming.set(link, sources);
+      incoming.set(target, sources);
     }
   }
 

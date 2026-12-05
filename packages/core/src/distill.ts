@@ -1,6 +1,7 @@
 import type { Page } from './index';
 import { classifyParagraphs, type Paragraph } from './prune';
 import { rescan, type ForbiddenDictionary } from './scrub';
+import { resolveLink } from './links';
 
 export type DistilledField = 'symptom' | 'cause' | 'fix' | 'avoid' | 'verify';
 export type CitedText = { text: string; sourceId: string };
@@ -86,10 +87,12 @@ export function checkDistillation(pack: DistilledPack): DistillationCheck {
   const cited = entries.every(({ text, sourceId }) => !text.trim() || (Boolean(sourceId.trim()) && sources.has(sourceId)));
   const withinLength = distilledMarkdown(pack).length / 4 <= 2000;
   const ids = new Set(pack.nodes.map(({ id }) => id));
+  const nodeIds = [...ids];
   const linked = new Set<string>();
   for (const node of pack.nodes) {
     for (const target of node.links) {
-      if (target !== node.id && ids.has(target)) { linked.add(node.id); linked.add(target); }
+      const resolved = resolveLink(target, nodeIds);
+      if (resolved !== undefined && resolved !== node.id) { linked.add(node.id); linked.add(resolved); }
     }
   }
   const connected = pack.nodes.length > 0 && pack.nodes.every(({ id }) => linked.has(id));
