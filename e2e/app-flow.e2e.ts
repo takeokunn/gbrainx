@@ -302,3 +302,22 @@ test("the load confirmation is announced without pushing the panel down", async 
   await expect(page.getByRole("status").filter({ hasText: "Loaded 8 pages." })).toHaveCount(1);
   expect(await top()).toBe(before);
 });
+
+test("after loading, the sample button is a compact tag, the drop area is gone and a folder can still be chosen", async ({ page }) => {
+  const directory = await mkdtemp(join(tmpdir(), "gbrainx-reselect-"));
+  try {
+    await writeFile(join(directory, "payments.md"), "# Payments\nA charge is repeated on retry.\n");
+    await page.goto("/app?lang=en");
+    await expect(page.getByRole("button", { name: "Reset to initial state" })).toBeEnabled();
+    const sample = page.getByRole("button", { name: "Try with the sample GBrain" });
+    expect((await sample.boundingBox())!.height).toBeGreaterThan(40);
+    await sample.click();
+    await expect(page.getByRole("status").filter({ hasText: "Loaded 8 pages." })).toHaveCount(1);
+    expect((await sample.boundingBox())!.height).toBe(36);
+    await expect(page.locator(".app-drop")).toHaveCount(0);
+    await page.getByLabel("Choose a folder", { exact: true }).setInputFiles(directory);
+    await expect(page.getByRole("status").filter({ hasText: "Loaded 1 pages." })).toHaveCount(1);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
