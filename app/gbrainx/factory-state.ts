@@ -1,5 +1,19 @@
-import { classify, type Pack, type Page } from "../../packages/core/src/index";
+import {
+  buildForbiddenDictionary, checkDistillation, classify, classifyParagraphs, distill, distilledMarkdown,
+  evaluateKeywords, evaluateStatic, hasUnconfirmedParagraphs, passesPruning, rescan, scrubDetailed,
+  type CitedText, type DistilledField, type DistilledPack, type ForbiddenDictionary,
+  type Pack, type Page, type Paragraph, type ScrubResult, type StaticEvaluation,
+} from "../../packages/core/src/index";
 
+export type FactoryEvaluation = {
+  problem: string;
+  testNames: string[];
+  testCode: string[];
+  keywords: string[];
+  static: StaticEvaluation | null;
+  keyword: ReturnType<typeof evaluateKeywords> | null;
+};
+export type FactoryScrub = { dictionary: ForbiddenDictionary; result: ScrubResult; before: string; confirmed: boolean; adversarialReview: "not-applicable" };
 export type FactoryState = {
   pages: Page[];
   stage: 0 | 1 | 2 | 3 | 4;
@@ -7,28 +21,97 @@ export type FactoryState = {
   title: string;
   signature: string;
   domain: string;
+  paragraphs: Paragraph[];
+  unconfirmed: boolean;
+  pruningPassed: boolean;
+  distilled: DistilledPack | null;
+  distillationCheck: ReturnType<typeof checkDistillation> | null;
+  scrub: FactoryScrub | null;
+  evaluation: FactoryEvaluation;
 };
 
+const emptyEvaluation = (): FactoryEvaluation => ({ problem: "", testNames: [], testCode: [], keywords: [], static: null, keyword: null });
 export const initialFactoryState: FactoryState = {
   pages: [], stage: 0, draft: null,
   title: "Stripe Double-Charge Prevention", signature: "duplicate charge", domain: "payments",
+  paragraphs: [], unconfirmed: false, pruningPassed: false,
+  distilled: null, distillationCheck: null, scrub: null, evaluation: emptyEvaluation(),
 };
 
-type Action =
+export type FactoryAction =
   | { type: "load"; pages: Page[] }
   | { type: "classify" }
+  | { type: "review"; id: string; keep: boolean }
+  | { type: "compile" }
+  | { type: "distill-field"; field: DistilledField; entries: CitedText[] }
+  | { type: "signatures"; values: string[] }
+  | { type: "evaluation-input"; problem: string; testNames: string[]; testCode: string[]; keywords: string[] }
+  | { type: "confirm-scrub" }
   | { type: "scrub" }
   | { type: "field"; field: "title" | "domain" | "signature"; value: string }
   | { type: "draft"; draft: Pack }
   | { type: "reset" };
 
-export function factoryReducer(state: FactoryState, action: Action): FactoryState {
+function clearWork(state: FactoryState): FactoryState {
+  return { ...state, draft: null, distilled: null, distillationCheck: null, scrub: null,
+    evaluation: { ...state.evaluation, static: null, keyword: null } };
+}
+
+function recompute(state: FactoryState, distilled: DistilledPack): FactoryState {
+  const retained = state.paragraphs.filter((paragraph) => paragraph.keep);
+  const retainedIds = new Set(retained.map((paragraph) => paragraph.pageId));
+  const dictionary = buildForbiddenDictionary(state.pages.filter((page) => !retainedIds.has(page.id)), retained.map((paragraph) => paragraph.markdown));
+  const before = distilledMarkdown(distilled);
+  const result = scrubDetailed(before, dictionary);
+  const fields = Object.fromEntries(Object.entries(distilled.fields).map(([field, entries]) => [field,
+    entries.map((entry) => ({ ...entry, text: scrubDetailed(entry.text, dictionary).markdown }))])) as DistilledPack["fields"];
+  const sanitized = { ...distilled, fields, errorSignatures: distilled.errorSignatures.map((signature) => scrubDetailed(signature, dictionary).markdown) };
+  const staticResult = evaluateStatic({ pack: sanitized, testNames: state.evaluation.testNames, testCode: [...state.evaluation.testCode, ...state.evaluation.problem.split(/\r?\n/)], dictionary });
+  const hasCopyTargets = [...state.evaluation.testNames, ...state.evaluation.testCode].some((value) => value.trim());
+  return { ...state, draft: null, distilled, distillationCheck: checkDistillation(distilled),
+    scrub: { dictionary, result, before, confirmed: false, adversarialReview: "not-applicable" },
+    evaluation: { ...state.evaluation,
+      static: hasCopyTargets ? staticResult : { ...staticResult, copying: false, passed: false },
+      keyword: evaluateKeywords(result.markdown, state.evaluation.keywords) } };
+}
+
+export function factoryReducer(state: FactoryState, action: FactoryAction): FactoryState {
   switch (action.type) {
-    case "load": return { ...state, pages: action.pages, stage: 1, draft: null };
-    case "classify": return { ...state, pages: state.pages.map((page) => { const category = classify(page); return { ...page, class: category, keep: category === "expertise" }; }), stage: 2 };
+    case "load": return { ...clearWork(state), pages: action.pages, paragraphs: [], unconfirmed: false, pruningPassed: false, evaluation: emptyEvaluation(), stage: 1 };
+    case "classify": {
+      const pages = state.pages.map((page) => { const category = classify(page); return { ...page, class: category, keep: category === "expertise" }; });
+      const paragraphs = classifyParagraphs(pages);
+      return { ...clearWork(state), pages, paragraphs, unconfirmed: hasUnconfirmedParagraphs(paragraphs), pruningPassed: passesPruning(paragraphs), stage: 2 };
+    }
+    case "review": {
+      if (!state.paragraphs.some((paragraph) => paragraph.id === action.id)) return state;
+      const paragraphs = state.paragraphs.map((paragraph) => paragraph.id === action.id ? { ...paragraph, keep: action.keep, confirmed: true } : paragraph);
+      return { ...clearWork(state), paragraphs, unconfirmed: hasUnconfirmedParagraphs(paragraphs), pruningPassed: passesPruning(paragraphs), stage: 2 };
+    }
+    case "compile": {
+      if (!passesPruning(state.paragraphs) || !state.paragraphs.some((paragraph) => paragraph.keep)) return state;
+      const retained = new Set(state.paragraphs.filter((paragraph) => paragraph.keep).map((paragraph) => paragraph.pageId));
+      const pages = state.pages.map((page) => ({ ...page, keep: retained.has(page.id) }));
+      return recompute({ ...state, stage: 3 }, distill(pages, state.paragraphs));
+    }
+    case "distill-field":
+      return state.distilled ? recompute(state, { ...state.distilled, fields: { ...state.distilled.fields, [action.field]: action.entries } }) : state;
+    case "signatures": return state.distilled ? recompute(state, { ...state.distilled, errorSignatures: action.values }) : state;
+    case "evaluation-input": {
+      const next = { ...state, evaluation: { ...state.evaluation, problem: action.problem, testNames: action.testNames, testCode: action.testCode, keywords: action.keywords } };
+      return next.distilled ? recompute(next, next.distilled) : next;
+    }
+    case "confirm-scrub": return state.scrub && state.scrub.result.remaining === 0 ? { ...state, scrub: { ...state.scrub, confirmed: true } } : state;
     case "scrub": return { ...state, stage: 3 };
     case "field": return { ...state, [action.field]: action.value, draft: null, stage: 3 };
-    case "draft": return { ...state, draft: action.draft, stage: 4 };
+    case "draft": {
+      if (!state.pruningPassed || !state.distillationCheck?.passed || !state.scrub?.confirmed || state.scrub.result.remaining !== 0 || !state.evaluation.problem.trim() || !state.evaluation.static?.passed || state.evaluation.keywords.length < 2 || state.evaluation.keywords.length > 3 || !state.evaluation.keyword?.passed) return state;
+      const nodes = state.distilled!.nodes.map((node) => node.id);
+      const signatures = state.distilled!.errorSignatures.map((signature) => scrubDetailed(signature, state.scrub!.dictionary));
+      const metadata = [action.draft.id, action.draft.title, action.draft.domain, action.draft.version, action.draft.createdAt, action.draft.eval.without, action.draft.eval.with, ...nodes];
+      if (metadata.some((value) => rescan(value, state.scrub!.dictionary) !== 0) || signatures.some((result) => result.remaining !== 0)) return state;
+      return { ...state, draft: { ...action.draft, markdown: state.scrub.result.markdown, nodes, errorSignatures: signatures.map((result) => result.markdown), scrubbed: state.scrub.result.scrubbed }, stage: 4 };
+    }
     case "reset": return { ...initialFactoryState, title: state.title, signature: state.signature, domain: state.domain };
   }
 }
