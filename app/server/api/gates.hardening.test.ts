@@ -106,13 +106,13 @@ describe("compile gates hardening", () => {
     expect(sources).toEqual(["live", "live"]);
   });
 
-  it("removes the API key from LLM input and from the returned pack", async () => {
+  it.each(["ANTHROPIC_API_KEY", "OPENAI_API_KEY"])("removes %s from LLM input and the returned pack", async (keyName) => {
     const key = "key-" + "visible-" + "value";
     expect(scrub(key).text).toBe(key);
     const input = pages();
     input[0].markdown += `\n${key}`;
     const complete = vi.fn(fakeLlm(distilled(`leaks ${key}.`)).complete);
-    const pack = await createGates({ llm: { complete } }).run(input, { ANTHROPIC_API_KEY: key });
+    const pack = await createGates({ llm: { complete } }).run(input, { [keyName]: key });
     expect(complete.mock.calls[0][0].user).not.toContain(key);
     expect(complete.mock.calls[0][0].user).toContain("[REDACTED]");
     expect(pack.markdown).not.toContain(key);

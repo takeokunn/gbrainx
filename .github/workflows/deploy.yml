@@ -55,10 +55,25 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - name: Register OpenAI secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          case "$CLOUDFLARE_ENV" in dev) ;; *) exit 1 ;; esac
+          if [ -n "$OPENAI_API_KEY" ]; then
+            node -e 'process.stdout.write(JSON.stringify({OPENAI_API_KEY: process.env.OPENAI_API_KEY}))' | pnpm exec wrangler secret bulk --env dev
+          fi
       - name: Deploy Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
         run: |
           case "$CLOUDFLARE_ENV" in dev) ;; *) exit 1 ;; esac
-          pnpm run deploy
+          args=()
+          if [ -n "$OPENAI_MODEL" ]; then args+=(--var "OPENAI_MODEL:$OPENAI_MODEL"); fi
+          if [ -n "$LLM_PROVIDER" ]; then args+=(--var "LLM_PROVIDER:$LLM_PROVIDER"); fi
+          pnpm exec wrangler deploy "${args[@]}"

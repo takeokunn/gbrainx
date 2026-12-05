@@ -2,12 +2,25 @@ import { SESSION, PACK } from "../../demo/model";
 import { buildDemoSessionLog } from "../demo-data";
 import { distill, hasCitationsForEveryClaim } from "../distill/distill";
 import { createAnthropicClient } from "../llm/anthropic";
+import { createOpenAIClient } from "../llm/openai";
 import { classifyPages, passesPruneGate } from "../prune/classify";
 import { scrub } from "../scrub";
 import { CREATOR_SHARE, PRICE_USD, type LiveEnv, type LlmClient } from "../types";
 import type { GateRunner } from "./handler";
 
 const mockClient: LlmClient = { async complete() { throw new Error("Mock"); } };
+
+export function selectLlmClient(env: LiveEnv): LlmClient {
+  if (env.LLM_PROVIDER !== undefined) {
+    if (env.LLM_PROVIDER === "anthropic") return createAnthropicClient(env);
+    if (env.LLM_PROVIDER === "openai") return createOpenAIClient(env);
+    console.warn("Invalid LLM_PROVIDER; using mock LLM");
+    return mockClient;
+  }
+  if (env.ANTHROPIC_API_KEY) return createAnthropicClient(env);
+  if (env.OPENAI_API_KEY) return createOpenAIClient(env);
+  return mockClient;
+}
 
 export class GateError extends Error {
   constructor(readonly gate: "input" | "prune" | "distill" | "scrub") { super("gate_failed"); }
@@ -17,9 +30,9 @@ export function createGates(options: { llm?: LlmClient; scrub?: typeof scrub } =
   return {
     async run(pages, env, onGate, sessionDiff) {
       const liveEnv = env && typeof env === "object" ? env as LiveEnv : {};
-      const llm = options.llm ?? (liveEnv.ANTHROPIC_API_KEY ? createAnthropicClient(liveEnv) : mockClient);
-      const key = liveEnv.ANTHROPIC_API_KEY;
-      const removeKey = (text: string) => key ? text.split(key).join("[REDACTED]") : text;
+      const llm = options.llm ?? selectLlmClient(liveEnv);
+      const keys = [liveEnv.ANTHROPIC_API_KEY, liveEnv.OPENAI_API_KEY].filter((key): key is string => !!key);
+      const removeKey = (text: string) => keys.reduce((value, key) => value.split(key).join("[REDACTED]"), text);
       const counts = new Map<string, number>();
       const cleanInput = (text: string, collect = false) => {
         const result = scrub(removeKey(text));

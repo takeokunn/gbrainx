@@ -81,8 +81,7 @@ export type SessionEvent =
   | { type: "load"; packId: string; tokens: number; at: string }
   | { type: "solved"; at: string };
 
-// Port to the Claude API. Real implementation reads ANTHROPIC_API_KEY (a Worker secret
-// or .dev.vars on the presenter laptop); tests use a fake. complete() rejects when the
+// LLM port. complete() rejects when the
 // key is missing or the call fails: callers fall back to the mock value (SPEC C).
 export interface LlmClient {
   complete(input: { system: string; user: string; maxTokens?: number }): Promise<string>;
@@ -90,4 +89,7 @@ export interface LlmClient {
 
 export interface LiveEnv {
   ANTHROPIC_API_KEY?: string;
+  OPENAI_API_KEY?: string;
+  OPENAI_MODEL?: string;
+  LLM_PROVIDER?: "anthropic" | "openai";
 }
