@@ -226,7 +226,7 @@ for (const audience of ["buyer", "seller"] as const) {
       await buttons.first().click();
       await expect(dialog).toBeVisible();
       await expect(dialog).toHaveAttribute("aria-modal", "true");
-      await expect(dialog.locator("iframe")).toHaveAttribute("src", /youtube-nocookie\.com\/embed\/sXq7G5g-LhI\?autoplay=1&rel=0&playsinline=1/);
+      await expect(dialog.locator("iframe")).toHaveAttribute("src", /youtube-nocookie\.com\/embed\/2td9Tri2ARw\?autoplay=1&rel=0&playsinline=1/);
       const nextLang = lang === "en" ? "ja" : "en";
       const nextCopy = audience === "buyer" ? lpDict(nextLang) : seller[nextLang];
       await page.getByRole("button", { name: nextLang.toUpperCase(), exact: true }).evaluate((button: HTMLButtonElement) => button.click());
