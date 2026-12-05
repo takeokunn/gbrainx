@@ -118,7 +118,7 @@ The count of 22 verdicts includes tasks that were verified more than once. The l
 
 - The factory: `ops`, `factory/`, `CLAUDE.md`, and `.claude/` (settings, hooks, agents, commands, skills).
 
-## Built during the event
+## Built today
 
 - The product: `app/`, `workers/`, `mcp/`, `relay/`, `e2e/` and `packages/`, written by the factory from `spec/SPEC.md`.
 - The hidden scenarios in `scenarios/`, written by a human.
