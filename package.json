@@ -10,8 +10,9 @@
     "check": "tsc && react-router build && wrangler deploy --dry-run",
     "deploy": "wrangler deploy",
     "dev": "react-router dev",
-    "lint": "oxlint app workers vite.config.ts vitest.config.ts react-router.config.ts",
+    "e2e": "playwright test",
     "format": "oxfmt app workers vite.config.ts vitest.config.ts react-router.config.ts",
+    "lint": "oxlint app workers vite.config.ts vitest.config.ts react-router.config.ts",
     "preview": "pnpm build && vite preview",
     "test": "vitest run",
     "typecheck": "react-router typegen && tsc -b"
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.72.0",
+    "@playwright/test": "1.65.2",
     "@react-router/dev": "8.5.3",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.11",

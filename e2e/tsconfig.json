@@ -1,0 +1,13 @@
+{
+	"extends": "../tsconfig.json",
+	"include": ["./**/*.ts", "../playwright.config.ts"],
+	"compilerOptions": {
+		"noEmit": true,
+		"lib": ["ES2022", "DOM"],
+		"target": "ES2022",
+		"module": "ES2022",
+		"moduleResolution": "bundler",
+		"types": ["node"],
+		"resolveJsonModule": true
+	}
+}
