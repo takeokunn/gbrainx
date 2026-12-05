@@ -1,6 +1,6 @@
-import { useSearchParams } from "react-router";
 import { getLpDict, parseLang } from "../lp/i18n";
 import { Landing } from "../lp/landing";
+import { useLpLanguage } from "../lp/use-lp-language";
 import type { Route } from "./+types/home";
 
 export function meta({ location }: Route.MetaArgs) {
@@ -12,11 +12,6 @@ export function meta({ location }: Route.MetaArgs) {
 }
 
 export default function Home() {
-  const [params, setParams] = useSearchParams();
-  const lang = parseLang(params.get("lang"));
-  return <Landing lang={lang} onLang={(nextLang) => {
-    const next = new URLSearchParams(params);
-    next.set("lang", nextLang);
-    setParams(next);
-  }} />;
+  const [lang, setLang] = useLpLanguage();
+  return <Landing lang={lang} onLang={setLang} />;
 }

@@ -1,6 +1,6 @@
-import { useSearchParams } from "react-router";
 import { Seller, sellerCopy } from "../sell/seller";
 import { parseLang } from "../lp/i18n";
+import { useLpLanguage } from "../lp/use-lp-language";
 
 export function meta({ location }: { location: { search: string } }) {
   const lang = parseLang(new URLSearchParams(location.search).get("lang"));
@@ -9,11 +9,6 @@ export function meta({ location }: { location: { search: string } }) {
 }
 
 export default function Sell() {
-  const [params, setParams] = useSearchParams();
-  const lang = parseLang(params.get("lang"));
-  return <Seller lang={lang} onLang={(nextLang) => {
-    const next = new URLSearchParams(params);
-    next.set("lang", nextLang);
-    setParams(next);
-  }} />;
+  const [lang, setLang] = useLpLanguage();
+  return <Seller lang={lang} onLang={setLang} />;
 }
