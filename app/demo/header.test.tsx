@@ -16,6 +16,10 @@ function render(state: DemoState): string {
 }
 
 describe("Header", () => {
+  it.each([["ja", "/?lang=ja"], ["en", "/"]] as const)("links the %s logo to the matching home language", (lang, href) => {
+    const html = render(initialState(lang));
+    expect(html).toMatch(new RegExp(`<a href="${href.replace("?", "\\?")}"[^>]*>.*GbrainX</span></a>`));
+  });
   it.each([
     ["initial", {}, 0],
     ["verifying", { fPhase: 4 }, 0],

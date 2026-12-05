@@ -12,7 +12,7 @@ it("provides the same dictionary keys in both languages", () => {
   expect(shape(dict.ja)).toEqual(shape(dict.en));
 });
 
-it("uses English for missing Japanese entries, including nested entries", () => {
+it("uses English for missing Japanese strings and array items", () => {
   const ja = dict.ja as unknown as { memTitle?: string; dist: (string | undefined)[][] };
   const title = ja.memTitle;
   const field = ja.dist[0][0];

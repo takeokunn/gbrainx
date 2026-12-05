@@ -13,15 +13,13 @@ function withFallback(fallback: unknown, value: unknown): unknown {
   if (Array.isArray(fallback) && Array.isArray(value)) {
     return fallback.map((item, index) => withFallback(item, value[index]));
   }
-  if (typeof fallback === "object" && fallback !== null && typeof value === "object" && !Array.isArray(value)) {
-    const entries = value as Record<string, unknown>;
-    return Object.fromEntries(Object.entries(fallback).map(([key, item]) => [key, withFallback(item, entries[key])]));
-  }
   return value;
 }
 
 export function getDict(lang: Lang): Dict {
-  const copy = lang === "en" ? dict.en : withFallback(dict.en, dict.ja) as (typeof dict)["ja"];
+  const copy = lang === "en" ? dict.en : Object.fromEntries(
+    Object.entries(dict.en).map(([key, value]) => [key, withFallback(value, (dict.ja as Record<string, unknown>)[key])]),
+  ) as (typeof dict)["ja"];
   return { ...copy, ...accessibility[lang] };
 }
 

@@ -69,6 +69,7 @@ export function EarningsView(props: EarningsProps) {
               }} />;
             })}
           </div>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: palette.muted }}><span>11/06</span><span>{t.today}</span></div>
         </div>
       </div>
       <div style={{ ...card, marginTop: 16, overflowX: "auto" }}>
@@ -80,8 +81,8 @@ export function EarningsView(props: EarningsProps) {
               <tr key={pack.title} style={{ background: pack.highlight ? palette.greenPale : undefined }}>
                 <td style={{ padding: 8 }}><strong>{pack.title}</strong><br /><small>{pack.meta}</small></td>
                 <td className="demo-mhide">{pack.price}</td><td>{pack.uses}</td>
-                <td className="demo-mhide">{pack.solved}</td><td className="demo-mhide">{pack.eval}</td>
-                <td>{pack.earned}</td><td className="demo-mhide">{pack.status}</td>
+                <td className="demo-mhide">{pack.solved}</td><td className="demo-mhide">{showTestData && pack.highlight ? t.evalShort : pack.eval}</td>
+                <td>{pack.earned}</td><td className="demo-mhide">{showTestData && pack.highlight ? t.statusNew : pack.status}</td>
               </tr>
             ))}
           </tbody>
@@ -93,7 +94,7 @@ export function EarningsView(props: EarningsProps) {
           <h2>{t.activityTitle}</h2>
           {data.activity.map((use, i) => <p key={i}>
             {use.description}<br />
-            {use.pages.map(id => `[[${id}]]`).join(" ")}
+            {t.actPages} {use.pages.map(id => `[[${id}]]`).join(" ")}
           </p>)}
           <small>{t.privacy}</small>
         </div>

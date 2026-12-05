@@ -32,6 +32,8 @@ describe.each(["ja", "en"] as const)("Claude Code session (%s)", (lang) => {
     expect(html).toContain(phase >= 4 ? PACK.title : t.none);
     expect(html.includes(t.toEarn)).toBe(phase === 6);
     expect(html).toContain(phase === 0 ? t.play : phase === 6 ? t.replay : t.playing);
+    expect(html).toContain('aria-live="polite"');
+    expect(html).toContain('min-height:470px');
     expect(html.includes('disabled=""')).toBe(phase > 0 && phase < 6);
     expect(html).not.toMatch(/装着|gbrainx\.mount/i);
   });
@@ -42,6 +44,8 @@ describe.each(["ja", "en"] as const)("Claude Code session (%s)", (lang) => {
     expect(html).toContain("gbrainx.buy");
     expect(html).toContain("gbrainx.load");
     expect(html).toContain(t.done);
+    expect(html).toContain(`${t.toEarn} →`);
+    expect(html).toContain("#7E97B3");
   });
   it("shows the cache at load and imported output only after import", () => {
     expect(render(lang, 3)).not.toContain(t.cacheLine);

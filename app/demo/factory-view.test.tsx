@@ -115,7 +115,7 @@ describe("FactoryView after upload", () => {
       false,
     );
     expect(html).toContain(t.needReview);
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>先に要確認/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>.*先に要確認/);
   });
 });
 

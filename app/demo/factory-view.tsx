@@ -266,8 +266,8 @@ export function FactoryView({ view, data }: { view: DemoView; data: FactoryData 
                     </div>
                     <span style={{ fontSize: 12, color: palette.muted, lineHeight: 1.5 }}>{reason}</span>
                     {kind === "ask" && <div style={{ display: "flex", gap: 6 }}>
-                      <button type="button" disabled={busy} aria-pressed={state.review === "keep"} onClick={() => actions.reviewParagraph("keep")} style={{ flex: "1 1 0", minHeight: 34, border: "1.5px solid #062544", background: "#FFFFFF", color: "#062544", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: busy ? "not-allowed" : "pointer" }}>{t.keepBtn}</button>
-                      <button type="button" disabled={busy} aria-pressed={state.review === "drop"} onClick={() => actions.reviewParagraph("drop")} style={{ flex: "1 1 0", minHeight: 34, border: 0, background: "#062544", color: "#FFFFFF", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: busy ? "not-allowed" : "pointer" }}>{t.dropBtn}</button>
+                      <button type="button" onClick={() => actions.reviewParagraph("keep")} style={{ flex: "1 1 0", minHeight: 34, border: "1.5px solid #062544", background: "#FFFFFF", color: "#062544", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{t.keepBtn}</button>
+                      <button type="button" onClick={() => actions.reviewParagraph("drop")} style={{ flex: "1 1 0", minHeight: 34, border: 0, background: "#062544", color: "#FFFFFF", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{t.dropBtn}</button>
                     </div>}
                   </div>
                 ))}
@@ -415,12 +415,13 @@ export function FactoryView({ view, data }: { view: DemoView; data: FactoryData 
               alignItems: "center",
               gap: 8,
               fontSize: 15,
-              padding: "0 24px",
-              minHeight: 48,
+              fontWeight: 700,
+              padding: "0 28px",
+              minHeight: 50,
               opacity: reviewNeeded ? 0.6 : button.opacity,
             }}
           >
-            {reviewNeeded ? t.needReview : button.label}
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" /></svg>{reviewNeeded ? t.needReview : button.label}
           </button>
         </section>
 

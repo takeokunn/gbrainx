@@ -1,11 +1,24 @@
 import { expect, test, type Page } from "@playwright/test";
+import { createServer } from "vite";
 import { demoDict as demoCopy, fixtures, fmt, type Lang } from "./dict";
 import { collect, expectTimeline, progress, startRecording, stopRecording, type Check } from "./timeline";
 
 const { pack, session, earningsSeed, memoryPages } = fixtures;
-const demoDict = (lang: Lang) => ({ ...demoCopy(lang), ...(lang === "ja"
-  ? { title: "GbrainX デモ", language: "言語" }
-  : { title: "GbrainX demo", language: "Language" }) });
+let accessibility: Record<Lang, { title: string; language: string }>;
+test.beforeAll(async () => {
+  const server = await createServer({ configFile: false, server: { middlewareMode: true }, optimizeDeps: { noDiscovery: true } });
+  try {
+    const { getDict } = await server.ssrLoadModule("/app/demo/i18n.ts");
+    accessibility = { ja: getDict("ja"), en: getDict("en") };
+  } finally {
+    await server.close();
+  }
+});
+const demoDict = (lang: Lang) => ({
+  ...demoCopy(lang),
+  get title() { return accessibility[lang].title; },
+  get language() { return accessibility[lang].language; },
+});
 const KEPT_IDS = memoryPages.filter((p) => p.expertise).map((p) => p.id);
 const PRUNED_IDS = memoryPages.filter((p) => !p.expertise).map((p) => p.id);
 
@@ -33,7 +46,7 @@ async function open(page: Page, lang: Lang = "ja") {
 	await expect(page).toHaveTitle(demoDict(lang).title);
 	await expect(page.locator("[data-mode]")).toHaveAttribute("lang", lang);
 	await expect(page.getByRole("group", { name: demoDict(lang).language })).toBeVisible();
-	await expect(page.locator('[data-mode] [aria-live="polite"]')).toHaveCount(0);
+	await expect(page.locator('[data-mode] > header + [aria-live="polite"]')).toHaveCount(0);
 }
 
 async function upload(page: Page, lang: Lang = "ja") {
@@ -192,6 +205,17 @@ test("demo defaults to English", async ({ page }) => {
   await expect(page).toHaveTitle(demoDict("en").title);
 });
 
+test("logo returns home while preserving language", async ({ page }) => {
+  await open(page, "ja");
+  await page.getByRole("link", { name: "GbrainX", exact: true }).click();
+  await expect(page).toHaveURL(/\/\?lang=ja$/);
+  await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+  await open(page, "en");
+  await page.getByRole("link", { name: "GbrainX", exact: true }).click();
+  await expect(page).toHaveURL(new URL("/", page.url()).toString());
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
 test.describe("Claude Code and earnings", () => {
   const t = demoDict("ja");
 
@@ -220,8 +244,20 @@ test.describe("Claude Code and earnings", () => {
       await expect(page.getByText(dict.cacheLine)).toBeVisible({ timeout: 4000 });
       await expect(page.getByText(dict.mountedLine, { exact: false })).toBeVisible();
       await expect(page.getByRole("button", { name: dict.importBtn })).toBeVisible({ timeout: 6000 });
-      const buttonOrder = await page.locator("button").evaluateAll((buttons, labels) => buttons.filter((button) => labels.includes(button.textContent?.trim() ?? "")).map((button) => button.textContent?.trim()), [dict.toEarn, dict.importBtn]);
-      expect(buttonOrder).toEqual([dict.toEarn, dict.importBtn]);
+      const replay = page.getByRole("button", { name: dict.replay });
+      const earn = page.getByRole("button", { name: dict.toEarn });
+      const importButton = page.getByRole("button", { name: dict.importBtn });
+      await expect(replay).toBeVisible();
+      await expect(earn).toBeVisible();
+      await expect(importButton).toBeVisible();
+      expect(await replay.evaluate((node, earnText) => {
+        const buttons = [...document.querySelectorAll("button")];
+        return buttons.findIndex((button) => button.textContent?.includes(earnText)) > buttons.indexOf(node as HTMLButtonElement);
+      }, dict.toEarn)).toBe(true);
+      expect(await earn.evaluate((node, importText) => {
+        const buttons = [...document.querySelectorAll("button")];
+        return buttons.findIndex((button) => button.textContent?.includes(importText)) > buttons.indexOf(node as HTMLButtonElement);
+      }, dict.importBtn)).toBe(true);
       await page.getByRole("button", { name: dict.importBtn }).click();
       await expect(page.getByRole("button", { name: dict.importDone })).toBeDisabled();
       await expect(page.getByText(`$ gbrainx import ${pack.slug} --to ~/brain`, { exact: false })).toBeVisible();
@@ -368,6 +404,29 @@ test.describe("Claude Code and earnings", () => {
 });
 
 test.describe("language switch and restart", () => {
+  test("language switches preserve paragraph review and imported state", async ({ page }) => {
+    const ja = demoDict("ja");
+    const en = demoDict("en");
+    await open(page);
+    await upload(page);
+    await review(page, "ja", "drop");
+    await page.getByRole("button", { name: "EN", exact: true }).click();
+    await expect(page.getByText(en.tagDropOk)).toBeVisible();
+    await expect(page.getByRole("button", { name: en.compile })).toBeEnabled();
+    await page.getByRole("button", { name: "JA", exact: true }).click();
+    await expect(page.getByText(ja.tagDropOk)).toBeVisible();
+    await page.getByRole("button", { name: ja.tabAgent }).click();
+    await page.getByRole("button", { name: ja.play }).click();
+    await expect(page.getByRole("button", { name: ja.importBtn })).toBeVisible({ timeout: 6000 });
+    await page.getByRole("button", { name: ja.importBtn }).click();
+    await page.getByRole("button", { name: "EN", exact: true }).click();
+    await expect(page.getByRole("button", { name: en.importDone })).toBeDisabled();
+    await expect(page.getByText(en.importLine, { exact: false })).toBeVisible();
+    await page.getByRole("button", { name: "JA", exact: true }).click();
+    await expect(page.getByRole("button", { name: ja.importDone })).toBeDisabled();
+    await expect(page.getByText(ja.importLine, { exact: false })).toBeVisible();
+  });
+
   test("language switches while the factory timeline continues", async ({ page }) => {
     const ja = demoDict("ja");
     const en = demoDict("en");

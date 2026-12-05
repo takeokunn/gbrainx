@@ -51,6 +51,7 @@ describe.each(["ja", "en"] as const)("earnings (%s)", (lang) => {
   ] as const)("shows seed and demo transaction at phase %i", (phase, balance, uses, rate, earned) => {
     const html = render(lang, phase, true);
     for (const value of [t.testData, balance, uses, rate, earned, PACK.title, t.privacy, "90%", "10%", "stripe-idempotency", "webhook-dedupe"]) expect(html).toContain(value);
+    for (const value of [t.today, t.actPages, t.statusNew, t.evalShort]) expect(html).toContain(value);
     expect(html.includes(`+${PACK.authorShare} · ${t.justNow}`)).toBe(phase >= 3);
     expect(html.includes(t.resRun)).toBe(phase === 3);
     expect(html).not.toMatch(/装着|gbrainx\.mount/i);

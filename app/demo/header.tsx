@@ -20,6 +20,7 @@ export function Header({ view }: { view: DemoView }) {
       <style>{`.demo-tab{white-space:nowrap}@media(max-width:640px){.demo-hdrtag{display:none}.demo-tab{padding:7px 10px!important;font-size:12px!important}}`}</style>
       <div style={{ maxWidth: 1320, margin: "0 auto", padding: "12px 24px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 20 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <a href={state.lang === "ja" ? "/?lang=ja" : "/"} style={{ display: "inline-flex", alignItems: "center", gap: 10, color: "inherit", textDecoration: "none" }}>
           <svg width="22" height="22" viewBox="0 0 28 28" aria-hidden="true">
             <rect width="28" height="28" rx="6" fill={palette.white} />
             <circle cx="9" cy="9" r="2.6" fill={palette.navy} />
@@ -28,6 +29,7 @@ export function Header({ view }: { view: DemoView }) {
             <path d="M9 9L19 14L9 19" stroke={palette.navy} strokeWidth="1.6" fill="none" strokeLinejoin="round" />
           </svg>
           <span style={{ fontWeight: 600, fontSize: 16 }}>GbrainX</span>
+          </a>
           <span className="demo-hdrtag" style={{ fontSize: 12, color: palette.headerAccent, border: `1px solid ${palette.navyBorder}`, borderRadius: 999, padding: "2px 10px" }}>{t.ext}</span>
         </div>
         <nav aria-label={t.viewsLabel} style={{ display: "flex", gap: 4, padding: 4, background: palette.navyRaised, borderRadius: 999 }}>

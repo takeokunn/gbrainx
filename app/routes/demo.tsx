@@ -9,6 +9,7 @@ import { useDemo } from "../demo/use-demo";
 import { demoTerminalData } from "../demo/terminal-data";
 import { demoEarningsData, demoFactoryData } from "../demo/display-data";
 import { getLang } from "../root-i18n";
+import { getDict } from "../demo/i18n";
 
 export function parseDemoParams(params: URLSearchParams) {
   const session = params.get("session") ?? "";
@@ -23,7 +24,7 @@ export function demoDataAttributes(mode: "mock" | "live", source: "mock" | "live
 }
 
 export function meta({ location }: { location: { search: string } }) {
-  return [{ title: getLang(location.search) === "ja" ? "GbrainX デモ" : "GbrainX demo" }];
+  return [{ title: getDict(getLang(location.search)).title }];
 }
 
 export default function Demo() {

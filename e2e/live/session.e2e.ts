@@ -19,7 +19,7 @@ test("mock demo makes no API requests through the presentation flow", async ({ p
 	await page.getByRole("button", { name: t.compile }).click();
 	await expect(page.getByRole("button", { name: t.publish })).toBeVisible();
 	await page.getByRole("button", { name: t.publish }).click();
-	await expect(page.locator('[aria-live="polite"]')).toContainText(t.info.a[0]);
+	await expect(page.getByRole("button", { name: t.play })).toBeEnabled();
 	await page.getByRole("button", { name: t.play }).click();
 	await expect(page.getByText(t.done, { exact: false })).toBeVisible();
 	await page.getByRole("button", { name: t.toEarn }).click();
@@ -41,9 +41,9 @@ test("live session events advance the screen", async ({ page, request }) => {
 		expect(response.status()).toBe(200);
 	};
 	await send({ type: "attempt", n: 1, ok: false, message: "build failed" });
-	await expect(page.getByText(t.hintStuck)).toBeVisible();
+	await expect(page.getByText(t.attempt1, { exact: false })).toBeVisible();
 	await send({ type: "attempt", n: 2, ok: false, message: "build failed" });
-	await expect(page.getByText(t.hintStuck)).toBeVisible();
+	await expect(page.getByText(t.attempt2, { exact: false })).toBeVisible();
 	await send({ type: "buy", packId: "e2e-pack", transactionId: "e2e-transaction", balanceUsd: 9.5 });
 	await expect(page.locator('[data-t-phase="3"]')).toBeVisible();
 	await send({ type: "load", packId: "e2e-pack", tokens: 42 });
@@ -51,6 +51,6 @@ test("live session events advance the screen", async ({ page, request }) => {
 	await send({ type: "attempt", n: 3, ok: true, message: "build passed" });
 	await send({ type: "solved" });
 	await expect(page.locator('[data-t-phase="6"]')).toBeVisible();
-	await expect(page.getByText(t.hintSolved)).toBeVisible();
+	await expect(page.getByText(t.done, { exact: false })).toBeVisible();
 	await expect(root).not.toHaveAttribute("data-fallback");
 });
