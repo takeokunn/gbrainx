@@ -1,6 +1,6 @@
 {
   "name": "@takeokunn/gbrainx",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Local app and CLI for GBrain: serves the four compile gates (secret scrubbing, pruning, distillation and evaluation) that turn exported pages into knowledge packs, and imports purchased packs into a GBrain folder.",
   "keywords": ["gbrain", "knowledge-pack", "memory", "secret-scrubbing", "claude-code", "mcp", "cli"],
   "homepage": "https://github.com/takeokunn/gbrainx#readme",

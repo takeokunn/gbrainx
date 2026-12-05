@@ -10,7 +10,7 @@ export const doubleChargeSeed: Pack = {
     "charged twice",
     "idempotency",
     "orderKey",
-    "stripe double charge on retry"
+    "stripe double charge retry idempotency key duplicate payment"
   ],
   "nodes": [
     "stripe-idempotency",

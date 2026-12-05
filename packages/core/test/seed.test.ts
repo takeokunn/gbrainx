@@ -4,7 +4,7 @@ import { classifyParagraphs, createInitialStore, createPack, parse, passesPrunin
 
 describe('double-charge seed', () => {
   const ids = ['stripe-idempotency', 'webhook-dedupe', 'payment-retries'];
-  const signatures = ['double charge', 'charged twice', 'idempotency', 'orderKey', 'stripe double charge on retry'];
+  const signatures = ['double charge', 'charged twice', 'idempotency', 'orderKey', 'stripe double charge retry idempotency key duplicate payment'];
   it('is produced from the three sample pages through pruning, distillation, scrubbing and static evaluation', () => {
     const pages = parse(ids.map((id) => ({ name: `${id}.md`, markdown: readFileSync(new URL(`../../../samples/brain/${id}.md`, import.meta.url), 'utf8') })));
     expect(passesPruning(classifyParagraphs(pages))).toBe(true);

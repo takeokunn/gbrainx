@@ -568,9 +568,11 @@ type Store = {
 | classify | Page → PageClass | 上から順に判定。秘密の形の文字列（F-3 の scrub の規則に一致）が 1つでもあれば secret。id が `customer-` で始まる、または本文にメールアドレスか電話番号があれば customer。id か本文に standup・1on1・oncall・retro・休暇 を含めば personal。それ以外は expertise。keep の初期値は expertise だけ true |
 | scrub | 本文 → 伏せ字の本文と件数 | `sk_(live\|test)_[0-9A-Za-z]{8,}` → \[REDACTED\_STRIPE\_KEY\]、`AKIA[0-9A-Z]{16}` → \[REDACTED\_AWS\_KEY\]、`gh[pousr]_[0-9A-Za-z]{20,}` → \[REDACTED\_GITHUB\_TOKEN\]、`eyJ[\w-]+\.[\w-]+\.[\w-]+` → \[REDACTED\_JWT\]、メールアドレス → \[REDACTED\_EMAIL\]、`[\w.-]+\.(local\|internal\|corp)\b` → \[REDACTED\_HOST\]、IPv4 → \[REDACTED\_IP\]。置換後に同じ規則で再スキャンし、0件でなければ出品を止める |
 | pack | keep = true のページ → Pack | ページを links の順につなげ、各ページの先頭に `## [[id]]` を付ける。末尾に出典の一覧。errorSignatures が空なら出品できない |
-| search | 質問文 → 候補と一致度 | 小文字化し、数字・記号・パスを除いて単語に分ける。パックの errorSignatures・title・nodes の単語との Jaccard 係数の最大値を一致度にする。0.2 未満は返さない。上位 5件 |
+| search | 質問文 → 候補と一致度 | 小文字化し、数字・記号・パスを除いて単語に分ける。一致度は下記の方法で算出し、0.2 未満は返さない。上位 5件 |
 | ledger | 購入 → Tx | 残高不足、1回の上限超え、セッション上限超え、同じセッションで同じパックの 2回目は拒否し、理由を返す |
 | skill | Pack → zip | `.claude/skills/<pack.id>/SKILL.md` 1ファイル。frontmatter の description は「\<domain> の専門知識。\<errorSignatures を 2件まで> のときに使う。」で始め、全体を 1,000文字以内にする。本文は pack.markdown |
+
+検索では質問文の異なる単語の集合から `a`、`an`、`and`、`as`、`at`、`by`、`for`、`from`、`in`、`of`、`on`、`or`、`the`、`to`、`with` を除く。各 errorSignatures、title、nodes の単語集合は機能語を除かず、それぞれ質問語の集合との Jaccard 係数を算出する。単一フィールド内で質問語の3語以上が一致した場合は、一致した質問語数を質問語数で割った値も候補とし、これらの最大値を一致度とする。
 
 ### F-4 画面（A-1・A-2・A-2b との差分）
 

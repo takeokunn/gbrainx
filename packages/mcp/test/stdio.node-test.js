@@ -59,7 +59,7 @@ test('stdio tools enforce matching and budget and use one session', async (t) =>
   async function tool(name, args) { return (await rpc('tools/call', { name: `gbrainx.${name}`, arguments: args })).result; }
   const body = (value) => JSON.parse(value.content[0].text);
   const initialized = (await rpc('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '1' } })).result;
-  assert.deepEqual(initialized.serverInfo, { name: 'gbrainx-mcp', version: '0.1.3' });
+  assert.deepEqual(initialized.serverInfo, { name: 'gbrainx-mcp', version: '0.1.4' });
   assert.match(initialized.instructions, /payment|webhook|migration/i);
   assert.match(initialized.instructions, /1.?2/);
   assert.match(initialized.instructions, /search[\s\S]*buy[\s\S]*load/i);
@@ -92,10 +92,20 @@ test('stdio tools enforce matching and budget and use one session', async (t) =>
     deny = { ok: false, code, needsApproval: true };
     assert.deepEqual(body(await tool('buy', { packId: 'pack' })), { bought: false, needsApproval: true, reason: code, nextStep });
   }
+  deny = { ok: false, code: 'revision_conflict' };
+  assert.deepEqual(body(await tool('buy', { packId: 'pack' })), { bought: false, needsApproval: false, reason: 'revision_conflict', nextStep: 'Retry gbrainx.buy once.' });
+  for (const code of ['invalid_amount', 'duplicate_tx_id']) {
+    deny = { ok: false, code, needsApproval: false };
+    const refused = body(await tool('buy', { packId: 'pack' }));
+    assert.equal(refused.reason, code);
+    assert.equal(refused.needsApproval, false);
+  }
+  deny = { ok: false, code: 'unexpected_code', needsApproval: 'true' };
+  assert.equal(body(await tool('buy', { packId: 'pack' })).needsApproval, false);
   deny = { ok: false };
-  assert.deepEqual(body(await tool('buy', { packId: 'pack' })), { bought: false, needsApproval: true, reason: 'Purchase refused', nextStep: 'Ask the user to review the purchase before trying again.' });
+  assert.deepEqual(body(await tool('buy', { packId: 'pack' })), { bought: false, needsApproval: false, reason: 'Purchase refused', nextStep: 'Ask the user to review the purchase before trying again.' });
   deny = { ok: false, reason: 'Legacy refusal' };
-  assert.deepEqual(body(await tool('buy', { packId: 'pack' })), { bought: false, needsApproval: true, reason: 'Legacy refusal', nextStep: 'Ask the user to review the purchase before trying again.' });
+  assert.deepEqual(body(await tool('buy', { packId: 'pack' })), { bought: false, needsApproval: false, reason: 'Legacy refusal', nextStep: 'Ask the user to review the purchase before trying again.' });
   deny = false;
   pauseBuy = true;
   const started = new Promise((resolve) => { buyStarted = resolve; });
@@ -110,7 +120,10 @@ test('stdio tools enforce matching and budget and use one session', async (t) =>
   releaseBuy();
   assert.deepEqual(body(await buying), { bought: true });
   assert.equal(body(await searching)[0].score, 0.4);
-  assert.equal(body(await tool('search', { query: 'owned' }))[0].owned, true);
+  const ownedHit = body(await tool('search', { query: 'owned' }))[0];
+  assert.equal(ownedHit.owned, true);
+  assert.equal(ownedHit.score, 0.4);
+  assert.equal(Object.hasOwn(ownedHit, 'hint'), false);
   assert.equal(body(await tool('buy', { packId: 'pack' })).needsApproval, true);
   assert.match((await tool('load', { packId: 'pack' })).content[0].text, /<gbrain-reference>\nreference\n詳しくは.*page\n<\/gbrain-reference>/);
   assert.match((await tool('load', { packId: 'pack', page: 'page' })).content[0].text, /<gbrain-reference>\npage reference\n<\/gbrain-reference>/);

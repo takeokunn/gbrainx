@@ -47,6 +47,16 @@ describe('pack input and multilingual search', () => {
     expect(hit?.score ?? 0).toBeLessThan(0.5);
   });
 
+  it.each(['postgres migration on stripe payment', 'add column on stripe payment table', 'retry on stripe'])('does not promote unrelated terms for %s', (query) => {
+    const hit = search(query, createInitialStore()).find(({ id }) => id === 'stripe-double-charge-prevention');
+    expect(hit?.score ?? 0).toBeLessThan(0.5);
+  });
+
+  it('ranks webhook signature errors above double-charge prevention for webhook symptoms', () => {
+    const hits = search('stripe webhook payment', createInitialStore());
+    expect(hits[0]?.id).toBe('stripe-webhook-signature-errors');
+  });
+
   it('returns only public metadata and marks purchases across sessions', () => {
     const store = createInitialStore();
     const pack = { ...store.packs[0], markdown: 'PRIVATE BODY', summary: 'PRIVATE SUMMARY', pages: [{ id: 'one', markdown: 'PRIVATE PAGE' }] };
