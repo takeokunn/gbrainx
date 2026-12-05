@@ -31,7 +31,7 @@ Level F, the working prototype: `packages/core` contains the shared processing (
 
 ## Try it with your own GBrain
 
-This is the whole flow on your machine: export your memory, compile a pack from it, let Claude Code search, buy and load the pack, then import the pack back into a GBrain. The local app and the MCP server run on your machine and do not call the deployed app. The one exception is B mode, described below, which sends page text to the model through `claude`.
+The local server can read an exported GBrain, and the MCP server can search, buy and load packs from its store. The CLI can import purchased packs into a GBrain folder. The `/app` screen currently uses browser storage and is not connected to the local store or model-assisted gates, even when it is served by the local server.
 
 You need Node.js 22 or later, the `gbrain` command from your GBrain install (step 1), and, for the MCP steps, Claude Code.
 
@@ -58,15 +58,15 @@ node packages/local/bin/gbrainx.mjs import <pack-id> --to ./brain           # st
    npx @takeokunn/gbrainx ./my-brain-export
    ```
 
-3. Open `http://127.0.0.1:4747/app` and run the four gates: pruning (you confirm the paragraphs the app is unsure about), distillation, secret removal (you review the list of replaced values and confirm it) and effect measurement. The pack can be made only after all four pass, and the page shows the counts at each gate. Pruning decides which paragraphs stay; distillation condenses the kept pages into a short, cited summary.
+3. Open `http://127.0.0.1:4747/app` to try the browser flow. Its packs and purchases stay in browser storage; they are not shared with the local server or MCP server.
 
-4. Register the MCP server in Claude Code. Keep the local app running; the server calls it on `127.0.0.1:4747` (set `GBRAINX_API_URL` to use another address).
+4. Register the MCP server in Claude Code. Keep the local app running; the server calls it on `127.0.0.1:4747` (set `GBRAINX_API_URL` to use another address). A newly created local store contains sample packs; packs made in step 3 are not added to it.
 
    ```sh
    claude mcp add gbrainx -- npx -y @takeokunn/gbrainx-mcp
    ```
 
-   Then ask Claude Code something the pack covers, such as "my retry loop charges the customer twice". Claude Code calls `gbrainx.search`, and `gbrainx.buy` only when the match score is 0.5 or higher and the purchase is within the budget caps the local app enforces. `gbrainx.load` with a pack id returns the short summary, and with a page id it returns that one page. Purchases move a balance inside the local store; no real payment is made. Loaded content is saved in `~/.gbrainx/cache`, so a second load needs no network call.
+   Ask Claude Code about a pack in the local store, for example "webhook signature verification failed" for a sample pack. Claude Code calls `gbrainx.search`, and `gbrainx.buy` only when the match score is 0.5 or higher and the purchase is within the budget caps the local app enforces. `gbrainx.load` with a pack id returns the short summary, and with a page id it returns that one page. Purchases move a balance inside the local store; no real payment is made. Loaded content is saved in `~/.gbrainx/cache`, so a second load needs no network call.
 
 5. Import the pack into a GBrain when you want to keep it. This writes Markdown files with front matter into the target folder and keeps `[[wikilinks]]`. It stops when a file already exists unless you pass `--force`, and it never writes into GBrain itself: it prints the `gbrain import` command for you to run.
 
@@ -78,7 +78,7 @@ node packages/local/bin/gbrainx.mjs import <pack-id> --to ./brain           # st
 
    Imported pages are marked as purchased, so they are left out when you compile your own packs.
 
-B mode uses the `claude` command (`claude -p`) for the model-assisted gate steps, so it needs a terminal where `claude` is already logged in; `GBRAINX_CLAUDE_EXECUTABLE` selects a different executable. The rule-based gates of A mode run in the browser and need no login.
+The local API provides model-assisted gate endpoints using `claude -p`; they require Claude Code to be logged in. `GBRAINX_CLAUDE_EXECUTABLE` selects a different executable. The `/app` screen does not yet call those endpoints.
 
 ## The software factory
 
