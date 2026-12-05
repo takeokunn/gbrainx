@@ -5,9 +5,8 @@
   "compatibility_date": "2025-10-08",
   "compatibility_flags": ["nodejs_compat"],
   "upload_source_maps": true,
-  "vars": { "VALUE_FROM_CLOUDFLARE": "Hello from Cloudflare" },
   "env": {
-    "dev": { "workers_dev": true, "vars": { "VALUE_FROM_CLOUDFLARE": "Hello from Cloudflare" } },
-    "submission": { "workers_dev": true, "vars": { "VALUE_FROM_CLOUDFLARE": "Hello from Cloudflare" } }
+    "dev": { "workers_dev": true },
+    "submission": { "workers_dev": true }
   }
 }
