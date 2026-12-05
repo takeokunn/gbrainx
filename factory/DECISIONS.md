@@ -43,6 +43,7 @@ Inbox for questions to the human. Agents add one row to `Pending` and continue w
 | D38 | 20:55 | - | Which form should the seller CTA open until a dedicated seller form exists? | A: Keep the waitlist form as the fallback, B: The operator creates a dedicated seller form and sets `NEXT_PUBLIC_TYPEFORM_AUTHOR_ID` | A. Applied so sellers can open a form now; the dedicated form takes precedence when configured | 21:10 |
 | D39 | 00:35 | - | How should `/app` import Markdown files with the same name in different folders, which core treats as one page id? | A: Keep the first and show the excluded count (current), B: Import both under folder-qualified ids | A. It is the current behaviour and keeps page ids and wikilink resolution unchanged | 00:50 |
 | D40 | 00:49 | - | How should `/app` publish a pack larger than browser localStorage holds (about 5 M characters; a brain at the 8 MB import limit builds a pack of about 14 M)? | A: Keep localStorage and show why the publish failed (current), B: Move pack bodies to IndexedDB | A. A brain of a few hundred KB publishes fine, and B changes the store layer that the agent and earnings steps read | 01:04 |
+| D41 | 01:47 | - | What should "Start over" in `/app` reset? | A: The whole browser store (wallet, ledger and packs published in this browser) so every run starts from the same state (current), B: Only the screens, keeping the wallet, ledger and published packs | A. A recorded demo can be repeated with the same balance and one pack row, and the store is browser-local prototype data | 02:02 |
 
 ## Decided
 
