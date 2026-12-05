@@ -1,4 +1,4 @@
-import { AGENT, PACK } from "../../demo/model";
+import { SESSION, PACK } from "../../demo/model";
 import { buildDemoSessionLog } from "../demo-data";
 import { distill, hasCitationsForEveryClaim } from "../distill/distill";
 import { createAnthropicClient } from "../llm/anthropic";
@@ -49,7 +49,7 @@ export function createGates(options: { llm?: LlmClient; scrub?: typeof scrub } =
 
       const pack = {
         id: "nixos-native-clib-linking", version: "1.0", title: PACK.title,
-        errorSignatures: [AGENT.symptom], markdown: cleaned.text,
+        errorSignatures: [SESSION.searchQuery], markdown: cleaned.text,
         nodes: result.nodes.map((node) => cleanInput(node)),
         citations: result.citations.map(({ id, source }) => ({ id: cleanInput(id), source: cleanInput(source) })),
         scrub: [...counts].map(([kind, count]) => ({ kind, count })),

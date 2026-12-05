@@ -35,6 +35,7 @@
   ],
   "pack": {
     "title": "Stripe Double-Charge Prevention",
+    "slug": "stripe-double-charge-prevention",
     "nodes": [
       "stripe-idempotency",
       "idempotency-key",
@@ -59,18 +60,160 @@
       "with": "3/3"
     },
     "price": "$0.50",
-    "confidence": "98%"
+    "authorShare": "$0.45"
   },
-  "agent": {
-    "task": "checkout · order #1042",
-    "symptom": "order #1042 · 2 charges",
-    "budgetBefore": "$10.00",
-    "budgetAfter": "$9.50",
-    "royaltyBefore": "+$0.00",
-    "royaltyAfter": "+$0.45",
+  "session": {
+    "title": "claude · ~/acme-checkout",
+    "searchQuery": "stripe double charge on retry",
+    "budget": {
+      "before": "$10.00",
+      "after": "$9.50",
+      "perPurchaseCap": "$1.00"
+    },
+    "tokens": 412,
     "diff": [
-      "+ idempotencyKey: order.id",
-      "+ if (seen(event.id)) return;"
+      {
+        "file": "src/checkout.ts",
+        "line": "+ idempotencyKey: order.id"
+      },
+      {
+        "file": "src/webhooks.ts",
+        "line": "+ if (seen(event.id)) return;"
+      }
+    ],
+    "tests": "12/12"
+  },
+  "earningsSeed": {
+    "testDataLabel": true,
+    "balance": {
+      "before": "$13.36",
+      "after": "$13.81"
+    },
+    "uses30d": {
+      "before": 86,
+      "after": 87
+    },
+    "solved30d": {
+      "before": 78,
+      "after": 79
+    },
+    "earned30d": {
+      "before": "$47.88",
+      "after": "$48.33"
+    },
+    "lastPayout": "2026-11-30 · $34.52",
+    "nextPayout": "2026-12-31",
+    "payoutMinimum": "$10.00",
+    "dailyUses30d": [
+      1,
+      1,
+      2,
+      1,
+      2,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      1,
+      2,
+      4,
+      1,
+      2,
+      3,
+      5,
+      3,
+      4,
+      6,
+      2,
+      6,
+      3,
+      4,
+      4,
+      5,
+      7,
+      4,
+      4
+    ],
+    "packs": [
+      {
+        "title": "Stripe Double-Charge Prevention",
+        "version": "v1",
+        "domain": "payments",
+        "pages": 3,
+        "price": "$0.50",
+        "uses": 0,
+        "solved": 0,
+        "earned": "$0.00",
+        "isDemoPack": true
+      },
+      {
+        "title": "Stripe Webhook Signature Errors",
+        "version": "v3",
+        "domain": "payments",
+        "pages": 5,
+        "price": "$0.50",
+        "uses": 52,
+        "solved": 48,
+        "earned": "$23.40"
+      },
+      {
+        "title": "Postgres Zero-Downtime Migrations",
+        "version": "v2",
+        "domain": "data",
+        "pages": 4,
+        "price": "$0.80",
+        "uses": 34,
+        "solved": 30,
+        "earned": "$24.48"
+      }
+    ],
+    "recentUses": [
+      {
+        "amount": "+$0.45",
+        "solved": true,
+        "pages": [
+          "stripe-webhook-signature",
+          "raw-body-parsing"
+        ]
+      },
+      {
+        "amount": "+$0.72",
+        "solved": true,
+        "pages": [
+          "pg-add-column-safely"
+        ]
+      },
+      {
+        "amount": "+$0.45",
+        "solved": false,
+        "pages": [
+          "stripe-webhook-signature"
+        ]
+      }
+    ],
+    "pageUses": [
+      [
+        "stripe-webhook-signature",
+        41
+      ],
+      [
+        "pg-add-column-safely",
+        27
+      ],
+      [
+        "raw-body-parsing",
+        22
+      ],
+      [
+        "stripe-idempotency",
+        0
+      ],
+      [
+        "webhook-dedupe",
+        0
+      ]
     ]
   },
   "typeform": {

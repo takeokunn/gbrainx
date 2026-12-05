@@ -17,7 +17,7 @@ function makeView(patch: Partial<DemoState> = {}, lang: "ja" | "en" = "ja"): Dem
       toggleKeep: noop,
       compile: noop,
       publish: noop,
-      buy: noop,
+      play: noop,
       resetAgent: noop,
     },
   };

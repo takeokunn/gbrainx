@@ -5,7 +5,7 @@ import { createInterface } from "node:readline";
 import { fixtures } from "../dict";
 
 const packId = "nixos-native-clib-linking";
-const signature = fixtures.agent.symptom;
+const signature = fixtures.session.searchQuery;
 const sessionId = () => `e2e-${Date.now()}-${randomUUID()}`;
 
 async function events(baseURL: string, session: string, count: number) {

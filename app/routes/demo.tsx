@@ -2,6 +2,7 @@ import { palette } from "../demo/palette";
 import { useEffect } from "react";
 import { useSearchParams } from "react-router";
 import { AgentView } from "../demo/agent-view";
+import { EarningsView } from "../demo/earnings-view";
 import { FactoryView } from "../demo/factory-view";
 import { Header } from "../demo/header";
 import { useDemo } from "../demo/use-demo";
@@ -42,7 +43,7 @@ export default function Demo() {
     >
       <Header view={view} />
       <main style={{ maxWidth: 1320, margin: "0 auto" }}>
-        {view.state.view === "factory" ? <FactoryView view={view} /> : <AgentView view={view} />}
+        {view.state.view === "factory" ? <FactoryView view={view} /> : view.state.view === "agent" ? <AgentView view={view} /> : <EarningsView view={view} />}
       </main>
     </div>
   );

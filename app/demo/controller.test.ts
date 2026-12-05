@@ -10,32 +10,22 @@ describe("demo controller", () => {
     const controller = createDemoController("ja");
     const { actions, getSnapshot } = controller;
     actions.compile();
-    actions.buy();
-    expect(getSnapshot()).toMatchObject({ loaded: true, fPhase: 1, aPhase: "mounting" });
-    vi.advanceTimersByTime(899);
-    expect(getSnapshot()).toMatchObject({ fPhase: 1, aPhase: "mounting" });
-    vi.advanceTimersByTime(1);
-    expect(getSnapshot().aPhase).toBe("running");
-    vi.advanceTimersByTime(99);
-    expect(getSnapshot().fPhase).toBe(1);
-    vi.advanceTimersByTime(1);
-    expect(getSnapshot().fPhase).toBe(2);
-    vi.advanceTimersByTime(999);
-    expect(getSnapshot().fPhase).toBe(2);
-    vi.advanceTimersByTime(1);
-    expect(getSnapshot().fPhase).toBe(3);
-    vi.advanceTimersByTime(99);
-    expect(getSnapshot().aPhase).toBe("running");
-    vi.advanceTimersByTime(1);
-    expect(getSnapshot().aPhase).toBe("solved");
-    vi.advanceTimersByTime(999);
-    expect(getSnapshot().fPhase).toBe(3);
-    vi.advanceTimersByTime(1);
-    expect(getSnapshot().fPhase).toBe(4);
-    vi.advanceTimersByTime(1099);
-    expect(getSnapshot().fPhase).toBe(4);
-    vi.advanceTimersByTime(1);
-    expect(getSnapshot().fPhase).toBe(5);
+    actions.play();
+    expect(getSnapshot()).toMatchObject({ loaded: true, fPhase: 1, tPhase: 1 });
+    let elapsed = 0;
+    for (const [at, field, previous, next] of [
+      [800, "tPhase", 1, 2], [1000, "fPhase", 1, 2],
+      [1600, "tPhase", 2, 3], [2000, "fPhase", 2, 3],
+      [2400, "tPhase", 3, 4], [3100, "fPhase", 3, 4],
+      [3300, "tPhase", 4, 5], [4200, "fPhase", 4, 5],
+      [4300, "tPhase", 5, 6],
+    ] as const) {
+      vi.advanceTimersByTime(at - elapsed - 1);
+      expect(getSnapshot()[field]).toBe(previous);
+      vi.advanceTimersByTime(1);
+      expect(getSnapshot()[field]).toBe(next);
+      elapsed = at;
+    }
   });
 
   it("ignores compile and toggles while running, then replays from the start", () => {
@@ -64,7 +54,7 @@ describe("demo controller", () => {
   it("restarts everything except language and cancels both timelines", () => {
     const { actions, getSnapshot } = createDemoController("ja");
     actions.compile();
-    actions.buy();
+    actions.play();
     actions.publish();
     actions.setLang("en");
     actions.restart();
@@ -77,27 +67,28 @@ describe("demo controller", () => {
     const { actions, getSnapshot } = createDemoController("ja");
     actions.compile();
     actions.publish();
-    actions.buy();
+    actions.play();
     vi.advanceTimersByTime(1000);
     const before = getSnapshot();
     actions.resetAgent();
-    expect(getSnapshot()).toEqual({ ...before, aPhase: "stuck" });
+    expect(getSnapshot()).toEqual({ ...before, tPhase: 0 });
     vi.advanceTimersByTime(3200);
-    expect(getSnapshot()).toMatchObject({ fPhase: 5, published: true, aPhase: "stuck" });
+    expect(getSnapshot()).toMatchObject({ fPhase: 5, published: true, tPhase: 0 });
   });
 
-  it("allows buying only while stuck", () => {
+  it("ignores play while playing and allows replay after resolution", () => {
     const { actions, getSnapshot } = createDemoController("ja");
-    actions.buy();
-    for (const delay of [0, 900, 1200]) {
+    actions.play();
+    for (const delay of [0, 800, 1600]) {
       vi.advanceTimersByTime(delay);
       const before = getSnapshot();
-      actions.buy();
+      actions.play();
       expect(getSnapshot()).toBe(before);
     }
-    actions.resetAgent();
-    actions.buy();
-    expect(getSnapshot().aPhase).toBe("mounting");
+    vi.advanceTimersByTime(1900);
+    expect(getSnapshot().tPhase).toBe(6);
+    actions.play();
+    expect(getSnapshot().tPhase).toBe(1);
   });
 
   it("publishes to agent and changes language without disturbing state or timers", () => {
@@ -106,14 +97,30 @@ describe("demo controller", () => {
     actions.upload();
     actions.setView("agent");
     actions.compile();
-    actions.buy();
+    actions.play();
     actions.publish();
     expect(getSnapshot()).toMatchObject({ published: true, view: "agent" });
     const before = getSnapshot();
     actions.setLang("ja");
     expect(getSnapshot()).toEqual({ ...before, lang: "ja" });
-    vi.advanceTimersByTime(4200);
-    expect(getSnapshot()).toMatchObject({ lang: "ja", fPhase: 5, aPhase: "solved" });
+    vi.advanceTimersByTime(4300);
+    expect(getSnapshot()).toMatchObject({ lang: "ja", fPhase: 5, tPhase: 6 });
+  });
+
+  it("marks earnings seen only after purchase and retains it across views", () => {
+    const { actions, getSnapshot } = createDemoController("ja");
+    actions.setView("earnings");
+    expect(getSnapshot().earnSeen).toBe(false);
+    actions.setView("agent");
+    actions.play();
+    vi.advanceTimersByTime(1600);
+    expect(getSnapshot()).toMatchObject({ tPhase: 3, earnSeen: false });
+    actions.setView("earnings");
+    expect(getSnapshot().earnSeen).toBe(true);
+    actions.setView("factory");
+    expect(getSnapshot().earnSeen).toBe(true);
+    actions.restart();
+    expect(getSnapshot().earnSeen).toBe(false);
   });
 
   it("notifies subscribers and dispose cancels timers", () => {

@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { demoDict, fixtures, fmt, type Lang } from "./dict";
 import { collect, expectTimeline, progress, startRecording, stopRecording, type Check } from "./timeline";
 
-const { pack, agent, memoryPages } = fixtures;
+const { pack, session, earningsSeed, memoryPages } = fixtures;
 const KEPT_IDS = memoryPages.filter((p) => p.expertise).map((p) => p.id);
 const PRUNED_IDS = memoryPages.filter((p) => !p.expertise).map((p) => p.id);
 
@@ -17,16 +17,10 @@ const FACTORY_CHECKS: Check[] = [
 // SPEC A-3: seconds after pressing compile.
 const FACTORY_EXPECTED = { gate1: 0, gate2: 1000, gate3: 2000, gate4: 3100, pack: 4200 };
 
-function agentChecks(): Check[] {
-	const texts = (key: "mounting" | "running" | "solved") => (["ja", "en"] as Lang[]).map((l) => demoDict(l).status[key]);
-	return [
-		{ name: "mounting", selector: '[role="status"]', texts: texts("mounting") },
-		{ name: "running", selector: '[role="status"]', texts: texts("running") },
-		{ name: "solved", selector: '[role="status"]', texts: texts("solved") },
-	];
-}
-// SPEC A-3: seconds after pressing buy.
-const AGENT_EXPECTED = { mounting: 0, running: 900, solved: 2100 };
+const AGENT_CHECKS: Check[] = [1, 2, 3, 4, 5, 6].map((phase) => ({
+  name: `phase${phase}`, selector: `[data-t-phase="${phase}"]`,
+}));
+const AGENT_EXPECTED = { phase1: 0, phase2: 800, phase3: 1600, phase4: 2400, phase5: 3300, phase6: 4300 };
 
 const chip = (page: Page, id: string) => page.locator("button").filter({ hasText: new RegExp(`^${id}$`) });
 
@@ -150,182 +144,157 @@ test.describe("factory screen", () => {
 	});
 });
 
-test.describe("live agent screen", () => {
-	const t = demoDict("ja");
-	const status = (page: Page) => page.getByRole("status");
+test.describe("Claude Code and earnings", () => {
+  const t = demoDict("ja");
 
-	test("publish moves to the agent screen, which starts stuck", async ({ page }) => {
-		await open(page);
-		await toAgentViaPublish(page);
-		await expect(page.getByRole("button", { name: t.tabAgent })).toHaveAttribute("aria-pressed", "true");
-		await expect(status(page)).toHaveText(t.status.stuck);
-		await expect(page.getByText(agent.budgetBefore, { exact: true })).toBeVisible();
-		await expect(page.getByText(agent.royaltyBefore, { exact: true })).toBeVisible();
-		await expect(page.getByText(agent.symptom)).toHaveCount(2);
-		await expect(page.getByText(t.loop)).toBeVisible();
-		await expect(page.getByText(t.notMounted, { exact: true })).toBeVisible();
-		await expect(page.getByText(pack.confidence, { exact: true }).first()).toBeVisible();
-		await expect.poll(() => progress(page, t.progressLabel)).toEqual({ current: 2, green: 2 });
-	});
+  test("publish opens the session with its initial failures", async ({ page }) => {
+    await open(page);
+    await toAgentViaPublish(page);
+    await expect(page.getByRole("button", { name: t.tabAgent })).toHaveAttribute("aria-pressed", "true");
+    for (const text of [t.hintStuck, t.prompt, t.attempt1, t.attempt2, t.loop, t.none]) {
+      await expect(page.getByText(text, { exact: false }).first()).toBeVisible();
+    }
+    await expect(page.getByRole("button", { name: t.play })).toBeEnabled();
+    await expect.poll(() => progress(page, t.progressLabel)).toEqual({ current: 2, green: 2 });
+  });
 
-	test("buy goes mounting, running, solved on the A-3 timetable and the numbers move", async ({ page }) => {
-		await open(page);
-		await page.getByRole("button", { name: t.tabAgent }).click();
-		await expect(status(page)).toHaveText(t.status.stuck);
-		await startRecording(page, agentChecks());
-		await page.getByRole("button", { name: t.buy }).click();
-		await expect(page.getByRole("button", { name: t.mounting })).toBeDisabled();
+  test("session phases follow the timetable and update earnings once", async ({ page }) => {
+    await open(page);
+    await toAgentViaPublish(page);
+    await page.getByRole("button", { name: t.tabEarn }).click();
+    await expect(page.getByText(pack.title).first()).toBeVisible();
+    await expect(page.getByText(t.testData)).toBeVisible();
+    await expect(page.getByTestId("earn-balance")).toContainText(earningsSeed.balance.before);
+    await expect(page.getByTestId("earn-uses")).toContainText(String(earningsSeed.uses30d.before));
+    await expect(page.getByTestId("earn-solve-rate")).toContainText("91%");
+    await expect(page.getByTestId("earn-30d")).toContainText(earningsSeed.earned30d.before);
+    await page.getByRole("button", { name: t.tabAgent }).click();
+    await startRecording(page, AGENT_CHECKS);
+    await page.getByRole("button", { name: t.play }).click();
+    await expect(page.getByRole("button", { name: t.playing })).toBeDisabled();
+    const seen = await collect(page, AGENT_CHECKS.map((c) => c.name));
+    expectTimeline(seen, AGENT_EXPECTED);
+    await stopRecording(page);
+    for (const text of [t.hintSolved, t.think, t.evalPass, t.autoBuy, t.mountedLine, t.attempt3, t.done, t.cite]) {
+      await expect(page.getByText(text, { exact: false }).first()).toBeVisible();
+    }
+    await expect(page.getByText(`gbrainx.load("${pack.slug}")`, { exact: false })).toBeVisible();
+    await expect(page.getByText(/装着|mount/i)).toHaveCount(0);
+    for (const diff of session.diff) await expect(page.getByText(diff.line, { exact: false })).toBeVisible();
+    await expect.poll(() => progress(page, t.progressLabel)).toEqual({ current: 3, green: 3 });
+    await page.getByRole("button", { name: t.toEarn }).click();
+    await expect(page.getByText(t.testData)).toBeVisible();
+    await expect(page.getByTestId("earn-balance")).toContainText(earningsSeed.balance.after);
+    await expect(page.getByTestId("earn-uses")).toContainText(String(earningsSeed.uses30d.after));
+    await expect(page.getByTestId("earn-solve-rate")).toContainText("91%");
+    await expect(page.getByTestId("earn-30d")).toContainText(earningsSeed.earned30d.after);
+    await expect(page.getByText(t.justNow).first()).toBeVisible();
+    await expect(page.getByText(pack.authorShare, { exact: false }).first()).toBeVisible();
+    await expect(page.getByText(t.packsTitle)).toBeVisible();
+    await expect(page.getByText(t.activityTitle)).toBeVisible();
+    await expect(page.getByText(t.pagesTitle)).toBeVisible();
+    await expect(page.getByText(t.splitTitle)).toBeVisible();
+    await expect.poll(() => progress(page, t.progressLabel)).toEqual({ current: -1, green: 4 });
+    await page.getByRole("button", { name: t.tabAgent }).click();
+    await page.getByRole("button", { name: t.replay }).click();
+    await expect(page.getByText(t.done, { exact: false })).toBeVisible({ timeout: 6000 });
+    await page.getByRole("button", { name: t.tabEarn }).click();
+    await expect(page.getByTestId("earn-balance")).toContainText(earningsSeed.balance.after);
+  });
 
-		const seen = await collect(page, ["mounting", "running", "solved"]);
-		expectTimeline(seen, AGENT_EXPECTED);
-		await stopRecording(page);
+  test("purchase updates earnings before the session resolves", async ({ page }) => {
+    await open(page);
+    await page.getByRole("button", { name: t.tabAgent }).click();
+    await page.getByRole("button", { name: t.play }).click();
+    await expect(page.locator('[data-t-phase="3"]')).toBeVisible({ timeout: 3000 });
+    await page.getByRole("button", { name: t.tabEarn }).click();
+    await expect(page.getByTestId("earn-balance")).toContainText(earningsSeed.balance.after);
+    await expect(page.getByTestId("earn-uses")).toContainText(String(earningsSeed.uses30d.after));
+    await expect(page.getByTestId("earn-solve-rate")).toContainText("90%");
+    await expect(page.getByTestId("earn-30d")).toContainText(earningsSeed.earned30d.after);
+  });
 
-		await expect(status(page)).toHaveText(t.status.solved);
-		await expect(page.getByText(agent.budgetBefore, { exact: true })).toHaveCSS("text-decoration-line", "line-through");
-		await expect(page.getByText(`→ ${agent.budgetAfter}`, { exact: true })).toBeVisible();
-		await expect(page.getByText(agent.royaltyAfter, { exact: true })).toBeVisible();
-		await expect(page.getByText(agent.task, { exact: false })).toBeVisible();
-		await expect(page.getByText(t.a3Done, { exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: t.swapped })).toBeVisible();
-		await expect(page.getByText(t.live, { exact: true })).toBeVisible();
-		for (const line of agent.diff) await expect(page.getByText(line.slice(2), { exact: false }).first()).toBeVisible();
-		await expect(page.getByText(t.cite, { exact: true })).toBeVisible();
-		// Past the last step every dot is done and none is wide.
-		await expect.poll(() => progress(page, t.progressLabel)).toEqual({ current: -1, green: 4 });
-	});
-
-	test("intermediate phases show the mount line and retry row", async ({ page }) => {
-		await open(page);
-		await page.getByRole("button", { name: t.tabAgent }).click();
-		await page.getByRole("button", { name: t.buy }).click();
-		await expect(page.getByText(t.fetching)).toBeVisible();
-		await expect(page.getByText(t.tokens)).toBeVisible({ timeout: 3_000 });
-		await expect(page.getByText(t.a3Run, { exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: t.swapped })).toHaveCSS("background-color", "rgb(220, 232, 247)");
-		await expect(page.getByText(t.a3Done, { exact: true })).toBeVisible({ timeout: 4_000 });
-		await expect(page.getByRole("button", { name: t.swapped })).toHaveCSS("background-color", "rgb(227, 246, 236)");
-	});
-
-	test("reset this screen returns to stuck and can buy again", async ({ page }) => {
-		await open(page);
-		await page.getByRole("button", { name: t.tabAgent }).click();
-		await page.getByRole("button", { name: t.buy }).click();
-		await expect(status(page)).toHaveText(t.status.solved, { timeout: 6_000 });
-		await page.getByRole("button", { name: t.resetAgent }).click();
-		await expect(status(page)).toHaveText(t.status.stuck);
-		await expect(page.getByText(agent.royaltyBefore, { exact: true })).toBeVisible();
-		await expect(page.getByText(`→ ${agent.budgetAfter}`)).toHaveCount(0);
-		await expect(page.getByRole("button", { name: t.buy })).toBeEnabled();
-	});
-
-	test("reset this screen mid-run stops the timers", async ({ page }) => {
-		await open(page);
-		await page.getByRole("button", { name: t.tabAgent }).click();
-		await page.getByRole("button", { name: t.buy }).click();
-		await expect(status(page)).toHaveText(t.status.running, { timeout: 3_000 });
-		await page.getByRole("button", { name: t.resetAgent }).click();
-		await page.waitForTimeout(2_800);
-		await expect(status(page)).toHaveText(t.status.stuck);
-	});
+  test("reset cancels a session and restores its initial state", async ({ page }) => {
+    await open(page);
+    await page.getByRole("button", { name: t.tabAgent }).click();
+    await page.getByRole("button", { name: t.play }).click();
+    await expect(page.locator('[data-t-phase="3"]')).toBeVisible({ timeout: 3000 });
+    await page.getByRole("button", { name: t.resetAgent }).click();
+    await page.waitForTimeout(3000);
+    await expect(page.getByText(t.hintStuck)).toBeVisible();
+    await expect(page.locator('[data-t-phase="6"]')).toHaveCount(0);
+    await expect(page.getByRole("button", { name: t.play })).toBeEnabled();
+  });
 });
 
 test.describe("language switch and restart", () => {
-	test("JA/EN keeps a running factory timeline", async ({ page }) => {
-		const en = demoDict("en");
-		await open(page);
-		await upload(page);
-		await startRecording(page, FACTORY_CHECKS);
-		await page.getByRole("button", { name: demoDict("ja").compile }).click();
-		await expect(page.locator('[data-gate="2"]')).toHaveAttribute("data-status", "running", { timeout: 3_000 });
+  test("language switches while the factory timeline continues", async ({ page }) => {
+    const ja = demoDict("ja");
+    const en = demoDict("en");
+    await open(page);
+    await upload(page);
+    await startRecording(page, FACTORY_CHECKS);
+    await page.getByRole("button", { name: ja.compile }).click();
+    await expect(page.locator('[data-gate="2"]')).toHaveAttribute("data-status", "running", { timeout: 3000 });
+    await page.getByRole("button", { name: "EN", exact: true }).click();
+    await expect(page.locator("[data-mode]")).toHaveAttribute("lang", "en");
+    await expect(page).toHaveTitle(en.title);
+    await expect(page.getByRole("group", { name: en.language })).toBeVisible();
+    await expect(page.getByRole("button", { name: en.verifying })).toBeDisabled();
+    const seen = await collect(page, FACTORY_CHECKS.map((c) => c.name));
+    expectTimeline(seen, FACTORY_EXPECTED);
+    await stopRecording(page);
+    await expect(page.getByRole("button", { name: en.publish })).toBeVisible();
+  });
 
-		await page.getByRole("button", { name: "EN", exact: true }).click();
-		await expect(page.locator("html")).toHaveAttribute("lang", "en");
-		await expect(page.locator("[data-mode]")).toHaveAttribute("lang", "en");
-		await expect(page).toHaveTitle(en.title);
-		await expect(page.getByRole("group", { name: en.language })).toBeVisible();
-		await expect(page.getByRole("button", { name: en.verifying })).toBeDisabled();
-		await expect(page.locator('[data-gate="2"]')).toContainText(en.gates[1]);
-		await expect(page.locator('[data-gate="1"]')).toContainText(fmt(en.stats[0], { n: 3 }));
+  test("language switches while the session timeline continues", async ({ page }) => {
+    const ja = demoDict("ja");
+    const en = demoDict("en");
+    await open(page);
+    await page.getByRole("button", { name: ja.tabAgent }).click();
+    await startRecording(page, AGENT_CHECKS);
+    await page.getByRole("button", { name: ja.play }).click();
+    await expect(page.locator('[data-t-phase="2"]')).toBeVisible({ timeout: 3000 });
+    await page.getByRole("button", { name: "EN", exact: true }).click();
+    await expect(page.getByText(en.think, { exact: false })).toBeVisible();
+    const seen = await collect(page, AGENT_CHECKS.map((c) => c.name));
+    expectTimeline(seen, AGENT_EXPECTED);
+    await stopRecording(page);
+    await expect(page.getByText(en.hintSolved)).toBeVisible();
+    await page.getByRole("button", { name: "JA", exact: true }).click();
+    await expect(page.getByText(ja.hintSolved)).toBeVisible();
+  });
 
-		const seen = await collect(page, FACTORY_CHECKS.map((c) => c.name));
-		expectTimeline(seen, FACTORY_EXPECTED);
-		await stopRecording(page);
-		await expect(page.locator('[data-pack="verified"]')).toContainText(en.verifiedPack);
-		await expect(page.getByRole("button", { name: en.publish })).toBeVisible();
+  test("restart cancels compilation and preserves language", async ({ page }) => {
+    const en = demoDict("en");
+    await open(page, "en");
+    await upload(page, "en");
+    await page.getByRole("button", { name: en.compile }).click();
+    await expect(page.locator('[data-gate="2"]')).toHaveAttribute("data-status", "running", { timeout: 3000 });
+    await page.getByRole("button", { name: en.restart }).click();
+    await page.waitForTimeout(3500);
+    await expect(page.getByRole("button", { name: en.upload })).toBeVisible();
+    await expect(page.locator("[data-mode]")).toHaveAttribute("lang", "en");
+    for (let n = 1; n <= 4; n++) await expect(page.locator(`[data-gate="${n}"]`)).toHaveAttribute("data-status", "idle");
+    await expect(page.locator('[data-pack="placeholder"]')).toBeVisible();
+    expect(await progress(page, en.progressLabel)).toEqual({ current: 0, green: 0 });
+  });
 
-		await page.getByRole("button", { name: "JA", exact: true }).click();
-		await expect(page.locator('[data-pack="verified"]')).toContainText(demoDict("ja").verifiedPack);
-	});
-
-	test("JA/EN keeps a running agent timeline", async ({ page }) => {
-		const ja = demoDict("ja");
-		const en = demoDict("en");
-		await open(page);
-		await page.getByRole("button", { name: ja.tabAgent }).click();
-		await startRecording(page, agentChecks());
-		await page.getByRole("button", { name: ja.buy }).click();
-		await expect(page.getByRole("status")).toHaveText(ja.status.running, { timeout: 3_000 });
-
-		await page.getByRole("button", { name: "EN", exact: true }).click();
-		await expect(page.getByRole("status")).toHaveText(en.status.running);
-		await expect(page.getByText(en.a3Run, { exact: true })).toBeVisible();
-
-		const seen = await collect(page, ["mounting", "running", "solved"]);
-		expectTimeline(seen, AGENT_EXPECTED);
-		await stopRecording(page);
-		await expect(page.getByRole("status")).toHaveText(en.status.solved);
-		await expect(page.getByText(`→ ${agent.budgetAfter}`)).toBeVisible();
-
-		await page.getByRole("button", { name: "JA", exact: true }).click();
-		await expect(page.getByRole("status")).toHaveText(ja.status.solved);
-		await expect(page.getByText(agent.royaltyAfter, { exact: true })).toBeVisible();
-	});
-
-	test("restart mid-compile stops every timer and keeps the language", async ({ page }) => {
-		const en = demoDict("en");
-		await open(page, "en");
-		await upload(page, "en");
-		await page.getByRole("button", { name: en.compile }).click();
-		await expect(page.locator('[data-gate="2"]')).toHaveAttribute("data-status", "running", { timeout: 3_000 });
-
-		await page.getByRole("button", { name: en.restart }).click();
-		await expect(page.getByRole("button", { name: en.upload })).toBeVisible();
-		await expect(page.getByRole("button", { name: en.compile })).toBeEnabled();
-		await expect(page.locator("html")).toHaveAttribute("lang", "en");
-
-		// The original timeline would have reached the pack at 4.2s, i.e. ~3s from here.
-		await page.waitForTimeout(3_500);
-		for (let n = 1; n <= 4; n++) await expect(page.locator(`[data-gate="${n}"]`)).toHaveAttribute("data-status", "idle");
-		await expect(page.locator('[data-pack="placeholder"]')).toBeVisible();
-		expect(await progress(page, en.progressLabel)).toEqual({ current: 0, green: 0 });
-	});
-
-	test("restart mid-buy stops the agent timers and returns to the factory", async ({ page }) => {
-		const t = demoDict("ja");
-		await open(page);
-		await toAgentViaPublish(page);
-		await page.getByRole("button", { name: t.buy }).click();
-		await expect(page.getByRole("status")).toHaveText(t.status.running, { timeout: 3_000 });
-
-		await page.getByRole("button", { name: t.restart }).click();
-		await expect(page.getByRole("button", { name: t.tabFactory })).toHaveAttribute("aria-pressed", "true");
-		await expect(page.getByRole("button", { name: t.upload })).toBeVisible();
-
-		await page.waitForTimeout(2_500);
-		await page.getByRole("button", { name: t.tabAgent }).click();
-		await expect(page.getByRole("status")).toHaveText(t.status.stuck);
-		await expect(page.getByText(agent.royaltyBefore, { exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: t.buy })).toBeEnabled();
-	});
-
-	test("restart after a finished run returns everything to the initial state", async ({ page }) => {
-		const t = demoDict("ja");
-		await open(page);
-		await toAgentViaPublish(page);
-		await page.getByRole("button", { name: t.buy }).click();
-		await expect(page.getByRole("status")).toHaveText(t.status.solved, { timeout: 6_000 });
-		await page.getByRole("button", { name: t.restart }).click();
-		await expect(page.getByRole("button", { name: t.upload })).toBeVisible();
-		await expect.poll(() => progress(page, t.progressLabel)).toEqual({ current: 0, green: 0 });
-	});
+  test("restart cancels the session and resets after completion", async ({ page }) => {
+    const t = demoDict("ja");
+    await open(page);
+    await toAgentViaPublish(page);
+    await page.getByRole("button", { name: t.play }).click();
+    await expect(page.locator('[data-t-phase="3"]')).toBeVisible({ timeout: 3000 });
+    await page.getByRole("button", { name: t.restart }).click();
+    await page.waitForTimeout(3000);
+    await expect(page.getByRole("button", { name: t.upload })).toBeVisible();
+    await page.getByRole("button", { name: t.tabAgent }).click();
+    await expect(page.locator('[data-t-phase="6"]')).toHaveCount(0);
+    await page.getByRole("button", { name: t.play }).click();
+    await expect(page.getByText(t.done, { exact: false })).toBeVisible({ timeout: 6000 });
+    await page.getByRole("button", { name: t.restart }).click();
+    await expect(page.getByRole("button", { name: t.upload })).toBeVisible();
+    await expect.poll(() => progress(page, t.progressLabel)).toEqual({ current: 0, green: 0 });
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FACTORY_TIMELINE_MS, MEMORY_PAGES } from "../../demo/model";
+import { FACTORY_TIMELINE_MS, MEMORY_PAGES, SESSION } from "../../demo/model";
 import { createApi, MemoryStore } from "./handler";
 import type { MemoryPage } from "../types";
 
@@ -31,13 +31,13 @@ describe("Exchange API", () => {
   it("publishes, searches and predicts without buying a weak match", async () => {
     const request = client();
     expect((await request(`/packs/${packId}/publish`, "POST", {})).status).toBe(200);
-    const search = await request("/packs/search?errorSignature=order%20%231042%20%C2%B7%202%20charges");
+    const search = await request(`/packs/search?errorSignature=${encodeURIComponent(SESSION.searchQuery)}`);
     expect(search.status).toBe(200);
     const results = await search.json() as { candidates: unknown[] };
     expect(results.candidates).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: packId, price: 0.5 }),
     ]));
-    const match = await (await request(`/packs/${packId}/simulate`, "POST", { errorSignature: "order #1042 · 2 charges" })).json() as { prediction: number; reason: string; shouldBuy: boolean };
+    const match = await (await request(`/packs/${packId}/simulate`, "POST", { errorSignature: SESSION.searchQuery })).json() as { prediction: number; reason: string; shouldBuy: boolean };
     expect(match).toMatchObject({ prediction: 1, shouldBuy: true });
     expect(typeof match.reason).toBe("string");
     const weak = await (await request(`/packs/${packId}/simulate`, "POST", { errorSignature: "unrelated failure" })).json() as { prediction: number; shouldBuy: boolean };

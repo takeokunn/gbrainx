@@ -16,9 +16,11 @@ test("mock demo makes no API requests through the presentation flow", async ({ p
 	await page.getByRole("button", { name: t.compile }).click();
 	await expect(page.getByRole("button", { name: t.publish })).toBeVisible();
 	await page.getByRole("button", { name: t.publish }).click();
-	await expect(page.getByRole("status")).toHaveText(t.status.stuck);
-	await page.getByRole("button", { name: t.buy }).click();
-	await expect(page.getByRole("status")).toHaveText(t.status.solved);
+	await expect(page.getByText(t.hintStuck)).toBeVisible();
+	await page.getByRole("button", { name: t.play }).click();
+	await expect(page.getByText(t.done, { exact: false })).toBeVisible();
+	await page.getByRole("button", { name: t.toEarn }).click();
+	await expect(page.getByText(t.testData)).toBeVisible();
 	expect(apiRequests).toEqual([]);
 });
 
@@ -30,22 +32,22 @@ test("live session events advance the screen", async ({ page, request }) => {
 	await expect(root).toHaveAttribute("data-source", "live");
 	await expect(root).not.toHaveAttribute("data-fallback");
 	await page.getByRole("button", { name: t.tabAgent }).click();
-	const status = page.getByRole("status");
 	const at = new Date().toISOString();
 	const send = async (event: object) => {
 		const response = await request.post(`/api/sessions/${session}/events`, { data: { ...event, at } });
 		expect(response.status()).toBe(200);
 	};
 	await send({ type: "attempt", n: 1, ok: false, message: "build failed" });
-	await expect(status).toHaveText(t.status.stuck);
+	await expect(page.getByText(t.hintStuck)).toBeVisible();
 	await send({ type: "attempt", n: 2, ok: false, message: "build failed" });
-	await expect(status).toHaveText(t.status.stuck);
+	await expect(page.getByText(t.hintStuck)).toBeVisible();
 	await send({ type: "buy", packId: "e2e-pack", transactionId: "e2e-transaction", balanceUsd: 9.5 });
-	await expect(status).toHaveText(t.status.mounting);
+	await expect(page.locator('[data-t-phase="3"]')).toBeVisible();
 	await send({ type: "mount", packId: "e2e-pack", tokens: 42 });
-	await expect(status).toHaveText(t.status.running);
+	await expect(page.locator('[data-t-phase="4"]')).toBeVisible();
 	await send({ type: "attempt", n: 3, ok: true, message: "build passed" });
 	await send({ type: "solved" });
-	await expect(status).toHaveText(t.status.solved);
+	await expect(page.locator('[data-t-phase="6"]')).toBeVisible();
+	await expect(page.getByText(t.hintSolved)).toBeVisible();
 	await expect(root).not.toHaveAttribute("data-fallback");
 });

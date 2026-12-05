@@ -7,7 +7,7 @@ import { initialState, type DemoActions, type DemoState, type DemoView } from ".
 
 const actions: DemoActions = {
   setLang() {}, setView() {}, restart() {}, upload() {}, toggleKeep() {},
-  compile() {}, publish() {}, buy() {}, resetAgent() {},
+  compile() {}, publish() {}, play() {}, resetAgent() {},
 };
 
 function render(state: DemoState): string {
@@ -21,13 +21,10 @@ describe("Header", () => {
     ["verifying", { fPhase: 4 }, 0],
     ["verified", { fPhase: 5 }, 1],
     ["published", { fPhase: 5, published: true }, 2],
-    ["mounting without publication", { aPhase: "mounting" }, 3],
-    ["published and mounting", { published: true, aPhase: "mounting" }, 3],
-    ["published and running", { published: true, aPhase: "running" }, 3],
-    ["published and solved", { published: true, aPhase: "solved" }, 4],
-    ["verified and solved", { fPhase: 5, aPhase: "solved" }, 4],
-    ["running", { aPhase: "running" }, 3],
-    ["solved", { aPhase: "solved" }, 4],
+    ["purchased without publication", { tPhase: 3 }, 0],
+    ["published and playing", { published: true, tPhase: 4 }, 2],
+    ["solved", { tPhase: 6 }, 3],
+    ["earnings seen", { tPhase: 6, earnSeen: true }, 4],
   ] as const)("shows progress for %s", (_name, changes, current) => {
     const html = render({ ...initialState("ja"), ...changes });
     const bars = [...html.matchAll(/<span title="([^"]+)" style="([^"]+)"><\/span>/g)];
@@ -39,12 +36,13 @@ describe("Header", () => {
     });
   });
 
-  it.each(["factory", "agent"] as const)("selects the %s tab", (selected) => {
+  it.each(["factory", "agent", "earnings"] as const)("selects the %s tab", (selected) => {
     const html = render({ ...initialState("en"), view: selected });
     const buttons = [...html.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>([^<]+)<\/button>/g)];
     expect(buttons.map((button) => [button[2], button[1]])).toEqual([
       [getDict("en").tabFactory, String(selected === "factory")],
       [getDict("en").tabAgent, String(selected === "agent")],
+      [getDict("en").tabEarn, String(selected === "earnings")],
       ["JA", "false"],
       ["EN", "true"],
     ]);
@@ -66,9 +64,9 @@ describe("Header", () => {
       });
     };
     visit(Header({ view }));
-    expect(buttons).toHaveLength(5);
+    expect(buttons).toHaveLength(6);
     for (const button of buttons) button({});
-    expect(callbacks.setView.mock.calls).toEqual([["factory"], ["agent"]]);
+    expect(callbacks.setView.mock.calls).toEqual([["factory"], ["agent"], ["earnings"]]);
     expect(callbacks.setLang.mock.calls).toEqual([["ja"], ["en"]]);
     expect(callbacks.restart.mock.calls).toEqual([[]]);
   });

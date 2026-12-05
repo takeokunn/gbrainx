@@ -1,4 +1,4 @@
-import { AGENT, FACTORY_TIMELINE_MS, PACK } from "../../demo/model";
+import { SESSION, FACTORY_TIMELINE_MS, PACK } from "../../demo/model";
 import { Ledger } from "../ledger";
 import { demoMemoryPages } from "../demo-data";
 import { AUTO_BUY_MIN_PREDICTION, CREATOR_SHARE, PRICE_USD, type GBrainPack, type MemoryPage, type SessionEvent } from "../types";
@@ -21,7 +21,7 @@ export interface Store {
 function demoPack(): GBrainPack {
   return {
     id: "nixos-native-clib-linking", version: "1.0", title: PACK.title,
-    errorSignatures: [AGENT.symptom], markdown: `# ${PACK.title}\n\n${PACK.nodes.map((node) => `- [[${node}]]`).join("\n")}\n\n${AGENT.diff.join("\n")}`,
+    errorSignatures: [SESSION.searchQuery], markdown: `# ${PACK.title}\n\n${PACK.nodes.map((node) => `- [[${node}]]`).join("\n")}\n\n${SESSION.diff.map(({ file, line }) => `${file}: ${line}`).join("\n")}`,
     nodes: [...PACK.nodes], citations: PACK.nodes.map((id) => ({ id, source: id })),
     scrub: [{ kind: "AWS_KEY", count: 1 }, { kind: "HOST", count: 1 }, { kind: "GH_TOKEN", count: 1 }],
     eval: { tasks: PACK.nodes.map((name) => ({ name, without: false, with: true, seconds: 0 })), passedWithout: 0, passedWith: 3, lift: 1 },

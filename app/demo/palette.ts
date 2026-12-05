@@ -26,6 +26,8 @@ export const palette = {
   redBorder: "#F5B5B5",
   background: "#F5F8FC",
   yellow: "#F6C343",
+  yellowPale: "#FFF3CB",
+  yellowText: "#765500",
   redPale: "#FDECEC",
   robotRed: "#FF6B6B",
   redOnNavy: "#FF9A9A",

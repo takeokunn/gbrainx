@@ -3,7 +3,7 @@ import type { DemoView } from "./model";
 
 export function Header({ view }: { view: DemoView }) {
   const { state, t, actions } = view;
-  const current = state.aPhase === "solved" ? 4 : state.aPhase !== "stuck" ? 3 : state.published ? 2 : state.fPhase === 5 ? 1 : 0;
+  const current = state.earnSeen ? 4 : state.tPhase >= 6 ? 3 : state.published ? 2 : state.fPhase === 5 ? 1 : 0;
   const tabStyle = (selected: boolean) => ({
     border: 0, cursor: "pointer", padding: "7px 16px", borderRadius: 999,
     fontSize: 13, fontWeight: 600, minHeight: 36,
@@ -32,6 +32,7 @@ export function Header({ view }: { view: DemoView }) {
         <nav aria-label={t.viewsLabel} style={{ display: "flex", gap: 4, padding: 4, background: palette.navyRaised, borderRadius: 999 }}>
           <button type="button" onClick={() => actions.setView("factory")} aria-pressed={state.view === "factory"} style={tabStyle(state.view === "factory")}>{t.tabFactory}</button>
           <button type="button" onClick={() => actions.setView("agent")} aria-pressed={state.view === "agent"} style={tabStyle(state.view === "agent")}>{t.tabAgent}</button>
+          <button type="button" onClick={() => actions.setView("earnings")} aria-pressed={state.view === "earnings"} style={tabStyle(state.view === "earnings")}>{t.tabEarn}</button>
         </nav>
         <div style={{ flex: "1 1 auto" }} />
         <div role="img" aria-label={t.progressLabel} style={{ display: "flex", alignItems: "center", gap: 6 }}>

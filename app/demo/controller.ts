@@ -1,4 +1,4 @@
-import { AGENT_TIMELINE_MS, FACTORY_TIMELINE_MS, initialState, type AgentPhase, type DemoActions, type DemoState, type FactoryPhase, type Lang } from "./model";
+import { AGENT_TIMELINE_MS, FACTORY_TIMELINE_MS, initialState, type TerminalPhase, type DemoActions, type DemoState, type FactoryPhase, type Lang } from "./model";
 import { createLiveClient, type LiveClient } from "./live/client";
 
 export function createDemoController(initialLang: Lang, options: { mode?: "mock" | "live"; session?: string; createClient?: () => LiveClient } = {}) {
@@ -34,16 +34,17 @@ export function createDemoController(initialLang: Lang, options: { mode?: "mock"
       if (generation !== current) return;
       active.session(options.session || "demo", (event) => {
         if (generation !== current) return;
-        if (event.type === "buy") update({ aPhase: "mounting" });
-        else if (event.type === "mount" || (event.type === "attempt" && event.n >= 3 && !event.ok)) update({ aPhase: "running" });
-        else if (event.type === "solved" || (event.type === "attempt" && event.n >= 3 && event.ok)) update({ aPhase: "solved" });
-        else if (event.type === "loop") update({ aPhase: "stuck" });
+        if (event.type === "buy") update({ tPhase: 3 });
+        else if (event.type === "mount") update({ tPhase: 4 });
+        else if (event.type === "attempt" && event.n >= 3) update({ tPhase: event.ok ? 6 : 5 });
+        else if (event.type === "solved") update({ tPhase: 6 });
+        else if (event.type === "loop") update({ tPhase: 0 });
       }, () => {
         if (generation !== current) return;
         fail("session", current);
         sessionFailed = true;
-        if (state.aPhase !== "stuck" && state.aPhase !== "solved") {
-          update({ aPhase: "stuck" });
+        if (state.tPhase > 0 && state.tPhase < 6) {
+          update({ tPhase: 0 });
           mockBuy();
         }
       });
@@ -55,10 +56,10 @@ export function createDemoController(initialLang: Lang, options: { mode?: "mock"
     FACTORY_TIMELINE_MS.slice(1).forEach((delay, index) => factoryTimers.push(setTimeout(() => update({ fPhase: (index + 2) as FactoryPhase }), delay)));
   }
   function mockBuy() {
-    if (state.aPhase !== "stuck") return;
-    update({ aPhase: "mounting" });
-    const phases: AgentPhase[] = ["running", "solved"];
-    AGENT_TIMELINE_MS.slice(1).forEach((delay, index) => agentTimers.push(setTimeout(() => update({ aPhase: phases[index] }), delay)));
+    if (state.tPhase > 0 && state.tPhase < 6) return;
+    clear(agentTimers);
+    update({ tPhase: 1 });
+    AGENT_TIMELINE_MS.slice(1).forEach((delay, index) => agentTimers.push(setTimeout(() => update({ tPhase: (index + 2) as TerminalPhase }), delay)));
   }
   async function upload() {
     update({ loaded: true });
@@ -73,7 +74,7 @@ export function createDemoController(initialLang: Lang, options: { mode?: "mock"
     }).catch(() => { fail("memory", current); });
   }
   const actions: DemoActions = {
-    setLang: (lang) => update({ lang }), setView: (view) => update({ view }),
+    setLang: (lang) => update({ lang }), setView: (view) => update({ view, earnSeen: state.earnSeen || (view === "earnings" && state.tPhase >= 3) }),
     restart: () => {
       pendingUpload = undefined; keepVersion++;
       const active = !!client; dispose(); state = freshState(state.lang); listeners.forEach((listener) => listener());
@@ -111,8 +112,8 @@ export function createDemoController(initialLang: Lang, options: { mode?: "mock"
       }).catch(fallback);
     },
     publish: () => { update({ published: true, view: "agent" }); const current = generation; if (client && !state.fallback.includes("publish")) void client.publish(packId).catch(() => { fail("publish", current); }); },
-    buy: () => { if (!client || sessionFailed) mockBuy(); },
-    resetAgent: () => { clear(agentTimers); update({ aPhase: "stuck" }); },
+    play: () => { if (!client || sessionFailed) mockBuy(); },
+    resetAgent: () => { clear(agentTimers); update({ tPhase: 0 }); },
   };
   return { getSnapshot: () => state, subscribe: (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); }, actions, start, dispose };
 }
