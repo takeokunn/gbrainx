@@ -10,7 +10,7 @@ export type DistilledPack = {
   errorSignatures: string[];
   sourceIds: string[];
   nodes: { id: string; links: string[] }[];
-  fallbackCandidates?: { field: DistilledField; text: string; sourceId: string; confidence: number }[];
+  fallbackCandidates?: { field?: DistilledField; text: string; sourceId: string; confidence: number }[];
 };
 
 const fields: DistilledField[] = ['symptom', 'cause', 'fix', 'avoid', 'verify'];
