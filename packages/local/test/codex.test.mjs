@@ -29,7 +29,9 @@ describe('Codex subprocess', () => {
       const marker = join(dir, 'child.json');
       expect(await run(`hang-child:${marker}`, { timeoutMs: 1000 })).toMatchObject({ ok: false, code: 'timeout' });
       const { pid, cwd } = JSON.parse(await readFile(marker, 'utf8'));
-      expect(() => process.kill(pid, 0)).toThrow();
+      await expect.poll(() => {
+        try { process.kill(pid, 0); return null; } catch (error) { return error.code; }
+      }, { interval: 20, timeout: 3000 }).toBe('ESRCH');
       await expect(stat(dirname(cwd))).rejects.toMatchObject({ code: 'ENOENT' });
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
