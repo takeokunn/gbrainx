@@ -65,7 +65,7 @@ const DETECTORS= [
 	},
 	{
 		kind: "URL_USERINFO",
-		pattern: /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@/gi,
+		pattern: /(?<![a-z0-9+.-])[a-z][a-z0-9+.-]{0,31}:\/\/[^\s/:@]*:[^\s/@]+@/gi,
 	},
 	{
 		kind: "EMAIL",
@@ -108,7 +108,7 @@ function findHits(text){
 			let end = start + m[0].length;
 			if (d.kind === "ENV") start += m[0].indexOf("=") + 1;
 			if (d.kind === "URL_USERINFO") {
-				start += m[0].lastIndexOf(":") + 1;
+				start += m[0].indexOf(":", m[0].indexOf("://") + 3) + 1;
 				end -= 1;
 			}
 			const value = text.slice(start, end);

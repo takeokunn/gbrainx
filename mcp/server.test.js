@@ -64,6 +64,18 @@ describe("MCP JSON-RPC", () => {
     expect(body).toEqual({ errorSignature: "error [REDACTED_GH_TOKEN]", sessionId: "session-1" });
     expect(body.errorSignature).not.toContain(token);
   });
+
+  it("enforces the combined UTF-8 budget for search and the signature budget for simulate", async () => {
+    const fetch = vi.fn(async () => Response.json({ candidates: [], shouldBuy: false }));
+    const server = createServer({ fetch, apiUrl: "https://example.test", sessionId: "session-1" });
+    const context = { k: "é".repeat(4091) };
+    expect(Buffer.byteLength(JSON.stringify(context)) + Buffer.byteLength("ok")).toBe(8192);
+    expect((await call(server, 1, "search", { errorSignature: "ok", repoContext: context })).result.isError).toBeUndefined();
+    expect((await call(server, 2, "search", { errorSignature: "ok", repoContext: { k: context.k + "a" } })).result.isError).toBe(true);
+    expect((await call(server, 3, "simulate", { packId: "p", errorSignature: "x".repeat(8192) })).result.isError).toBeUndefined();
+    expect((await call(server, 4, "simulate", { packId: "p", errorSignature: "x".repeat(8193) })).result.isError).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
   it("initializes, lists exactly four tools, handles ping and ignores notifications", async () => {
     const server = createServer({ fetch: vi.fn(), apiUrl: "https://example.test", sessionId: "session-1" });
     const initialized = await server.handle(request(1, "initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "test", version: "1" } }));

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Buffer } from "node:buffer";
 import { scrub } from "./scrub.mjs";
 
 const DEFAULT_API_URL = "https://c0mpiled15-dev.bararararatty.workers.dev";
@@ -64,6 +65,10 @@ export function createServer({ fetch: fetchImpl = globalThis.fetch, apiUrl = pro
     if (name === "buy" && predictions.get(args.packId) === false) return result("Purchase refused: simulate returned shouldBuy: false for this pack", true);
 
     try {
+      if (name === "search" || name === "simulate") {
+        const contextBytes = name === "search" ? Buffer.byteLength(JSON.stringify(args.repoContext), "utf8") : 0;
+        if (Buffer.byteLength(args.errorSignature, "utf8") + contextBytes > 8192) return result("Input exceeds 8192 bytes", true);
+      }
       let url;
       let options = { signal: AbortSignal.timeout(15000) };
       if (name === "search") {

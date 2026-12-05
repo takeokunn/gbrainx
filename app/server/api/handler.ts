@@ -2,7 +2,7 @@ import { SESSION, FACTORY_TIMELINE_MS, PACK } from "../../demo/model";
 import { Ledger } from "../ledger";
 import { demoMemoryPages } from "../demo-data";
 import { AUTO_BUY_MIN_PREDICTION, CREATOR_SHARE, PRICE_USD, type GBrainPack, type MemoryPage, type SessionEvent } from "../types";
-import { MAX_SESSION_EVENTS, readSessionEvent, validSessionId } from "./session-event";
+import { MAX_EVENT_BYTES, MAX_SESSION_EVENTS, readSessionEvent, validSessionId } from "./session-event";
 import { createGates, GateError } from "./gates";
 import { scrub } from "../scrub";
 
@@ -46,9 +46,9 @@ function object(value: unknown): value is Record<string, unknown> { return typeo
 function page(value: unknown): value is MemoryPage {
   return object(value) && typeof value.id === "string" && value.id.length > 0 && typeof value.title === "string" && typeof value.markdown === "string" && typeof value.keep === "boolean" && typeof value.class === "string" && ["expertise", "project", "personal", "pii", "secret"].includes(value.class);
 }
-async function limitedRequest(request: Request): Promise<Request | null> {
+async function limitedRequest(request: Request, limit = MAX_BODY_BYTES): Promise<Request | null> {
   const length = request.headers.get("content-length");
-  if (length !== null && /^\d+$/.test(length) && Number(length) > MAX_BODY_BYTES) return null;
+  if (length !== null && /^\d+$/.test(length) && Number(length) > limit) return null;
   if (!request.body) return request;
   const reader = request.body.getReader(), chunks: Uint8Array[] = [];
   let size = 0;
@@ -57,7 +57,7 @@ async function limitedRequest(request: Request): Promise<Request | null> {
       const chunk = await reader.read();
       if (chunk.done) break;
       size += chunk.value.byteLength;
-      if (size > MAX_BODY_BYTES) { void reader.cancel(); return null; }
+      if (size > limit) { void reader.cancel(); return null; }
       chunks.push(chunk.value);
     }
   } finally { reader.releaseLock(); }
@@ -91,6 +91,7 @@ export function createApi(options: { store?: Store; gates?: GateRunner; ledger?:
   const sequences = new Map<string, number>();
   const record = (sessionId: string, input: SessionEvent) => {
     const clean = (value: string) => {
+      if (new TextEncoder().encode(value).byteLength > 8192) return "[REDACTED]";
       const result = scrub(value);
       return result.rescan ? "[REDACTED]" : result.text;
     };
@@ -122,7 +123,8 @@ export function createApi(options: { store?: Store; gates?: GateRunner; ledger?:
   return async function api(request: Request, env?: unknown): Promise<Response> {
     const url = new URL(request.url), path = url.pathname.replace(/^\/api(?=\/|$)/, ""), method = request.method;
     if (method === "POST" && path === "/demo/reset") { store.reset(); ledger.reset(); sequences.clear(); sessionDiff = undefined; return Response.json({ ok: true }); }
-    const limited = await limitedRequest(request);
+    const eventPost = method === "POST" && /^\/sessions\/[^/]+\/events$/.test(path);
+    const limited = await limitedRequest(request, eventPost ? MAX_EVENT_BYTES : MAX_BODY_BYTES);
     if (!limited) return jsonError("payload_too_large", 413);
     request = limited;
     if (method === "POST" && path === "/memory") {

@@ -4,7 +4,6 @@ import { mkdir, mkdtemp, open, realpath, rename, rm, rmdir, writeFile } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { scrub } from '../mcp/scrub.mjs';
 
 const DEFAULT_API = 'https://c0mpiled15-dev.bararararatty.workers.dev';
 
@@ -15,14 +14,13 @@ export function errorSignature(output) {
     ?? 'Command failed').slice(0, 500);
 }
 
-export function eventsForHook(input, previous = {}, at = new Date().toISOString()) {
-  const state = { count: previous.count ?? 0, lastError: /^[a-f0-9]{64}$/.test(previous.lastError ?? '') ? previous.lastError : '', mounted: previous.mounted ?? false, failedAfterMount: previous.failedAfterMount ?? false };
+export function eventsForHook(input, previous = {}, at = new Date().toISOString(), scrub) {
+  const state = { count: previous.count ?? 0, lastError: /^[a-f0-9]{64}$/.test(previous.lastError ?? '') ? previous.lastError : '', mounted: previous.mounted ?? false };
   const events = [];
   if (!['PostToolUse', 'PostToolUseFailure'].includes(input.hook_event_name)) return { state, events };
   if (input.tool_name === 'mcp__gbrainx__mount') {
-    if (input.hook_event_name === 'PostToolUse' && !input.tool_response?.isError && !input.tool_response?.error) {
+    if (input.hook_event_name === 'PostToolUse' && Array.isArray(input.tool_response?.content) && !input.tool_response.isError && !input.tool_response.error) {
       state.mounted = true;
-      state.failedAfterMount = false;
     }
     return { state, events };
   }
@@ -33,26 +31,25 @@ export function eventsForHook(input, previous = {}, at = new Date().toISOString(
     const output = typeof input.error === 'string' && input.error ? input.error : input.is_interrupt ? 'Command interrupted' : '';
     const signature = errorSignature(output);
     const key = createHash('sha256').update(signature).digest('hex');
-    const cleaned = scrub(output);
-    const safeMessage = cleaned.rescan ? '[REDACTED]' : errorSignature(cleaned.text);
+    const cleaned = Buffer.byteLength(output, 'utf8') > 8192 ? null : scrub(output);
+    const safeMessage = !cleaned || cleaned.rescan ? '[REDACTED]' : errorSignature(cleaned.text);
     events.push({ type: 'attempt', n: state.count, ok: false, message: safeMessage, at });
     if (state.lastError === key) events.push({ type: 'loop', at });
     state.lastError = key;
-    if (state.mounted) state.failedAfterMount = true;
   } else {
     state.lastError = '';
-    if (state.mounted && state.failedAfterMount) {
+    if (state.mounted) {
       state.count += 1;
       events.push({ type: 'attempt', n: state.count, ok: true, message: 'Command succeeded', at });
       events.push({ type: 'solved', at });
       state.mounted = false;
-      state.failedAfterMount = false;
     }
   }
   return { state, events };
 }
 
 async function main() {
+  const { scrub } = await import('../mcp/scrub.mjs');
   let text = '';
   for await (const chunk of process.stdin) {
     text += chunk;
@@ -79,7 +76,7 @@ async function main() {
       const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
       try { state = JSON.parse(await file.readFile('utf8')); } finally { await file.close(); }
     } catch (error) { if (error.code !== 'ENOENT') throw error; }
-    result = eventsForHook(input, state);
+    result = eventsForHook(input, state, undefined, scrub);
     const dir = await mkdtemp(join(tmpdir(), 'gbrainx-relay-'));
     try {
       const temporary = join(dir, 'state.json');

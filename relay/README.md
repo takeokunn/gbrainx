@@ -10,13 +10,13 @@ gbrainx MCP サーバーも Claude Code に登録してください。公開パ�
     "PostToolUse": [
       {
         "matcher": "Bash|mcp__gbrainx__mount",
-        "hooks": [{ "type": "command", "command": "node relay/hook.mjs" }]
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/relay/hook.mjs\"" }]
       }
     ],
     "PostToolUseFailure": [
       {
         "matcher": "Bash",
-        "hooks": [{ "type": "command", "command": "node relay/hook.mjs" }]
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/relay/hook.mjs\"" }]
       }
     ]
   }
@@ -33,15 +33,15 @@ gbrainx MCP サーバーも Claude Code に登録してください。公開パ�
 
 環境変数は Claude Code を起動する前に、そのシェルで設定してください。
 
-Bash の `PostToolUseFailure` 入力から失敗と中断を読み取ります。失敗時は `attempt`、同じエラーが連続した 2回目以降は追加で `loop` を送ります。`mcp__gbrainx__mount` の成功後に Bash が失敗し、その後に成功すると成功の `attempt` と `solved` を送ります。試行回数、直前のエラーのハッシュ、mount 状態はシステムの一時ディレクトリにセッション ID ごとに保存します。デモを最初からやり直すときは新しいセッション ID を使ってください。
+Bash の `PostToolUseFailure` 入力から失敗と中断を読み取ります。失敗時は `attempt`、同じエラーが連続した 2回目以降は追加で `loop` を送ります。`mcp__gbrainx__mount` の成功後、最初の Bash 成功時に成功の `attempt` と `solved` を送ります。試行回数、直前のエラーのハッシュ、mount 状態はシステムの一時ディレクトリにセッション ID ごとに保存します。デモを最初からやり直すときは新しいセッション ID を使ってください。
 
-エラー署名は失敗イベントの `error` から、`error`、`fatal`、`cannot find`、`undefined reference`、`not found`、`failed` を含む最初の行を選びます。該当行がなければ終了コードの行を除く最初の非空行を使います。複数行の診断や表記の異なる同一エラーはまとめられません。送信前に秘密除去を行います。
+エラー署名は失敗イベントの `error` から、`error`、`fatal`、`cannot find`、`undefined reference`、`not found`、`failed` を含む最初の行を選びます。該当行がなければ終了コードの行を除く最初の非空行を使います。複数行の診断や表記の異なる同一エラーはまとめられません。送信前に秘密除去を行います。診断が UTF-8 で 8 KiB を超える場合、本文全体を伏せます。
 
 通信や入力の処理が失敗した場合は標準エラーに 1行を出し、フックは終了コード 0 で終了します。送信失敗の再試行はありません。同じセッションのフックは最大 3 秒間、先行処理の終了を待ちます。処理中にプロセスが強制終了するとロックが残り、以後の送信は失敗します。その場合は新しいセッション ID を使ってください。
 
 ## 動作確認
 
-リポジトリで `pnpm dev` を実行してローカル API を起動し、別のターミナルで次を実行します。公開環境を使う場合は `GBRAINX_API_URL` をそのベース URL に変更します。
+アプリのリポジトリのルートで `pnpm dev` を実行してローカル API を起動し、別のターミナルで次を実行します。公開環境を使う場合は `GBRAINX_API_URL` をそのベース URL に変更します。
 
 ```sh
 export GBRAINX_API_URL=http://localhost:5173
@@ -54,7 +54,7 @@ curl -N "$GBRAINX_API_URL/api/sessions/$GBRAINX_SESSION_ID/events"
 
 POST が `{ "ok": true, "seq": 1 }` を返し、GET の SSE に投稿した `attempt` が表示されます。GET は購読を続けるので、確認後に Ctrl-C で終了します。同じ ID の既存イベントがある場合、`seq` は 1 以外になります。
 
-フック自体の送信は、SSE の購読中に別のターミナルで次を実行して確認できます。`GBRAINX_API_URL` と `GBRAINX_SESSION_ID` は先ほどと同じ値を設定してください。
+フック自体の送信は、SSE の購読中に別のターミナルで、フックをコピーしたプロジェクトのルートから次を実行して確認できます。`GBRAINX_API_URL` と `GBRAINX_SESSION_ID` は先ほどと同じ値を設定してください。
 
 ```sh
 printf '%s\n' '{"hook_event_name":"PostToolUseFailure","tool_name":"Bash","error":"Exit code 1\nld: cannot find -lssl"}' | node relay/hook.mjs

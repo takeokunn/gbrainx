@@ -1,13 +1,15 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, symlink, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, symlink, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { errorSignature, eventsForHook } from './hook.mjs';
+import { describe, expect, it, vi } from 'vitest';
+import { errorSignature, eventsForHook as makeEvents } from './hook.mjs';
+import { scrub } from '../mcp/scrub.mjs';
 
 const at = '2026-01-01T00:00:00.000Z';
+const eventsForHook = (input, previous, time) => makeEvents(input, previous, time, scrub);
 const bash = (response) => response.exit_code || response.stderr?.startsWith('Exit code')
   ? { hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', error: response.stderr || response.stdout }
   : { hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_response: response };
@@ -32,15 +34,35 @@ describe('session relay', () => {
 
   it('reports success only after a successful mount and only once', () => {
     const mount = { hook_event_name: 'PostToolUse', tool_name: 'mcp__gbrainx__mount', tool_response: { content: [] } };
-    const state = eventsForHook(mount, { count: 2 }, at).state;
-    const success = eventsForHook(bash({ exit_code: 0, stdout: 'Exit code 1' }), state, at);
-    expect(success.events).toEqual([]);
-    const failed = eventsForHook({ hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', error: 'Exit code 1\nerror', is_interrupt: true }, success.state, at);
-    expect(failed.events).toHaveLength(1);
-    const solved = eventsForHook(bash({ exit_code: 0, stdout: 'done' }), failed.state, at);
-    expect(solved.events).toEqual([{ type: 'attempt', n: 4, ok: true, message: 'Command succeeded', at }, { type: 'solved', at }]);
+    const failure = bash({ exit_code: 1, stderr: 'error: failure' });
+    const first = eventsForHook(failure, {}, at);
+    const second = eventsForHook(failure, first.state, at);
+    const state = eventsForHook(mount, second.state, at).state;
+    const solved = eventsForHook(bash({ exit_code: 0, stdout: 'done' }), state, at);
+    expect(solved.events).toEqual([{ type: 'attempt', n: 3, ok: true, message: 'Command succeeded', at }, { type: 'solved', at }]);
     expect(eventsForHook(bash({ exit_code: 0 }), solved.state, at).events).toEqual([]);
     expect(eventsForHook({ ...mount, tool_response: { isError: true } }, {}, at).state.mounted).toBe(false);
+  });
+
+  it('does not solve after a mount without a successful response', () => {
+    const mount = { hook_event_name: 'PostToolUse', tool_name: 'mcp__gbrainx__mount' };
+    for (const response of [undefined, null, {}, { content: [], isError: true }]) {
+      const state = eventsForHook({ ...mount, tool_response: response }, { count: 2 }, at).state;
+      expect(state.mounted).toBe(false);
+      expect(eventsForHook(bash({ exit_code: 0 }), state, at).events).toEqual([]);
+    }
+  });
+
+  it('redacts oversized UTF-8 diagnostics without calling the scrubber', () => {
+    const failure = (error) => ({ hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', error });
+    const spy = vi.fn(scrub);
+    const boundary = makeEvents(failure('a'.repeat(8192)), {}, at, spy);
+    expect(spy).toHaveBeenCalledOnce();
+    expect(boundary.events[0].message).not.toBe('[REDACTED]');
+    spy.mockClear();
+    const oversized = makeEvents(failure('あ'.repeat(2731)), {}, at, spy);
+    expect(spy).not.toHaveBeenCalled();
+    expect(oversized.events[0].message).toBe('[REDACTED]');
   });
 
   it('does not count unreported successful commands as attempts', () => {
@@ -63,6 +85,17 @@ describe('session relay', () => {
       const link = join(dir, 'hook.mjs');
       await symlink(resolve('relay/hook.mjs'), link);
       const result = spawnSync(process.execPath, [link], { input: '{}', encoding: 'utf8' });
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe('gbrainx relay: event delivery failed\n');
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
+  it('reports a missing scrubber without breaking the hook', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'relay-test-'));
+    try {
+      const hook = join(dir, 'hook.mjs');
+      await copyFile(resolve('relay/hook.mjs'), hook);
+      const result = spawnSync(process.execPath, [hook], { input: '{}', encoding: 'utf8' });
       expect(result.status).toBe(0);
       expect(result.stderr).toBe('gbrainx relay: event delivery failed\n');
     } finally { await rm(dir, { recursive: true, force: true }); }
@@ -134,7 +167,7 @@ describe('session relay', () => {
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     try {
       const session = randomUUID();
-      const child = spawn(process.execPath, ['relay/hook.mjs'], { env: {
+      const child = spawn(process.execPath, [resolve('relay/hook.mjs')], { cwd: tmpdir(), env: {
         ...process.env, GBRAINX_SESSION_ID: session, GBRAINX_API_URL: `http://127.0.0.1:${server.address().port}`,
       } });
       child.stdin.end(JSON.stringify({ ...bash({ exit_code: 1, stderr: 'ld: cannot find -lssl' }), session_id: 'ignored' }));

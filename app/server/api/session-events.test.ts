@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SessionEvent } from "../types";
 import { createApi, MemoryStore } from "./handler";
+import * as scrubModule from "../scrub";
 
 const at = "2026-01-01T00:00:00.000Z";
 const attempt: SessionEvent = { type: "attempt", n: 1, ok: false, message: "ld: cannot find -lssl", at };
@@ -31,6 +32,25 @@ async function readEvent(reader: ReadableStreamDefaultReader<Uint8Array>): Promi
 }
 
 describe("session event ingestion", () => {
+  it("bounds search signatures before recording them", async () => {
+    const { request, store } = client();
+    const scrubSpy = vi.spyOn(scrubModule, "scrub");
+    const boundary = "a".repeat(8192);
+    const oversized = "あ".repeat(2731);
+    try {
+      for (const signature of [boundary, oversized]) {
+        const query = new URLSearchParams({ sessionId: "one", errorSignature: signature });
+        expect((await request(`/packs/search?${query}`)).status).toBe(200);
+      }
+      expect(store.sessions.get("one")).toMatchObject([
+        { type: "search", errorSignature: boundary },
+        { type: "search", errorSignature: "[REDACTED]" },
+      ]);
+      expect(scrubSpy).toHaveBeenCalledWith(boundary);
+      expect(scrubSpy).not.toHaveBeenCalledWith(oversized);
+    } finally { scrubSpy.mockRestore(); }
+  });
+
   it("scrubs secrets before storage and live SSE delivery", async () => {
     const { request, post, store } = client();
     const values = ["AKIA" + "IOSFODNN7EXAMPLE", "ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8", "build-01" + ".corp"];
@@ -85,6 +105,26 @@ describe("session event ingestion", () => {
     expect((await post(attempt, "%20")).status).toBe(400);
     expect((await post(attempt, "x".repeat(1024))).status).toBe(400);
     expect(store.sessions.size).toBe(0);
+  });
+
+  it("enforces the event byte limit before storing or delivering", async () => {
+    const { request, store } = client();
+    const reader = (await request("/sessions/one/events")).body!.getReader();
+    const enqueue = vi.spyOn(ReadableStreamDefaultController.prototype, "enqueue");
+    const empty = JSON.stringify({ ...attempt, message: "" });
+    const padding = 8192 - new TextEncoder().encode(empty).length;
+    const message = "é" + "x".repeat(padding - 2);
+    const within = JSON.stringify({ ...attempt, message });
+    try {
+      expect(new TextEncoder().encode(within).length).toBe(8192);
+      const pending = readEvent(reader);
+      expect((await request("/sessions/one/events", "POST", within)).status).toBe(200);
+      expect(await pending).toEqual({ ...attempt, message });
+      enqueue.mockClear();
+      expect((await request("/sessions/one/events", "POST", JSON.stringify({ ...attempt, message: message + "x" }))).status).toBe(413);
+      expect(store.sessions.get("one")).toHaveLength(1);
+      expect(enqueue).not.toHaveBeenCalled();
+    } finally { enqueue.mockRestore(); await reader.cancel(); }
   });
 
   it("removes the listener after cancellation", async () => {

@@ -1,6 +1,6 @@
 import type { SessionEvent } from "../types";
 
-export const MAX_EVENT_BYTES = 64 * 1024;
+export const MAX_EVENT_BYTES = 8 * 1024;
 export const MAX_SESSION_EVENTS = 1000;
 
 export function validSessionId(id: string): boolean {
