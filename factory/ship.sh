@@ -88,7 +88,10 @@ done
 gh run watch -R "$repo" "$run_id" --exit-status >/dev/null 2>&1 ||
   fail "CI and Deploy run $run_id failed; the previous version is still live. See: gh run view -R $repo $run_id --log-failed"
 conclusion="$(gh run view -R "$repo" "$run_id" --json conclusion -q .conclusion)"
-[ "$conclusion" = success ] || fail "CI and Deploy run $run_id ended with '$conclusion' (skipped means the CLOUDFLARE_ENV variable is unset)"
+[ "$conclusion" = success ] || fail "CI and Deploy run $run_id ended with '$conclusion'"
+# The deploy is a step of the ci job, so the run succeeds even when the step is skipped.
+step="$(gh run view -R "$repo" "$run_id" --json jobs -q '[.jobs[].steps[] | select(.name == "Deploy Worker") | .conclusion] | first // "missing"')"
+[ "$step" = success ] || fail "CI passed but the Deploy Worker step is '$step' (skipped means the CLOUDFLARE_ENV variable is unset); nothing was deployed"
 url="$(jq -r '.deploy.dev_url' factory/profile.json)"
 if [ "$url" = unset ]; then
   echo "ship: deployed; set deploy.dev_url in factory/profile.json to enable the smoke test"
