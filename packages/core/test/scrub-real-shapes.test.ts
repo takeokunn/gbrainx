@@ -8,8 +8,8 @@ describe('paths, slugs and secrets', () => {
     const text = `---\nraw_source: /workspace/knowledge/${slug}.md\n---\n# ${slug}\nSee [[${slug}]], [[companion]] and /workspace/project/${slug}.md\n\n${sections}`;
     const pages = parse([{ name: `${slug}.md`, markdown: text }, { name: 'companion.md', markdown: `See [[${slug}]].` }]);
     const [page] = pages;
-    expect(classify(page)).toBe('secret');
-    page.keep = true;
+    expect(classify(page)).toBe('expertise');
+    expect(page.keep).toBe(true);
     const scrubbed = scrubDetailed(text);
     expect(scrubbed.markdown).toBe(text.replace(`/workspace/knowledge/${slug}.md`, '[REDACTED_SOURCE_1]'));
     expect(scrubbed.remaining).toBe(0);

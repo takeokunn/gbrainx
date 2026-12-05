@@ -42,7 +42,12 @@ function isPurchased(markdown: string): boolean {
 
 export function classify(page: Page): PageClass {
   if (page.class === 'purchased' || isPurchased(page.markdown)) return 'purchased';
-  if (scrub(page.markdown).scrubbed.some(({ kind }) => kind !== 'HOME_PATH')) return 'secret';
+  const scrubbed = scrubDetailed(page.markdown);
+  const sensitive = (kind: string) => kind !== 'HOME_PATH' && kind !== 'GBRAIN_PATH' && kind !== 'SOURCE';
+  if (scrubbed.scrubbed.some(({ kind }) => sensitive(kind))
+    || scrubbed.changes.some(({ kind, before }) => (kind === 'SOURCE' || kind === 'GBRAIN_PATH')
+      && scrubDetailed(kind === 'GBRAIN_PATH' ? before.replace(/^~[\\/]\.gbrain[\\/]?/i, '') : before)
+        .scrubbed.some((entry) => sensitive(entry.kind)))) return 'secret';
   const phone = [...page.markdown.matchAll(/\+?\d[\d ()-]*/g)].some((match) => {
     let candidate = match[0].trimEnd();
     let end = candidate.length;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { canaries } from '../../../samples/brain-canary/canaries';
 import {
   classify,
   createInitialStore,
@@ -53,6 +54,15 @@ function withSession(): Store {
 }
 
 describe('parse and classify', () => {
+  it('keeps source metadata pages while classifying every canary as secret', () => {
+    const page = parse([{ name: 'example.md', markdown: '---\nraw_source: ~/example.md\nsource_uri: example\n---\n# Example' }])[0];
+    expect(page.class).toBe('expertise');
+    expect(page.keep).toBe(true);
+    expect(canaries).toHaveLength(20);
+    for (const canary of canaries) expect(classify({ ...page, markdown: canary })).toBe('secret');
+    expect(classify({ ...page, markdown: `---\nraw_source: ${canaries[0]}\n---\n# Example` })).toBe('secret');
+    expect(classify({ ...page, markdown: `~/.gbrain/${canaries[0]}` })).toBe('secret');
+  });
   it('parses the eight sample IDs, links and headings, and initializes keep from the classification', () => {
     const pages = parse(examples);
     expect(pages.map(({ id, class: kind, keep }) => [id, kind, keep])).toEqual([
