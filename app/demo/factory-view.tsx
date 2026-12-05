@@ -1,6 +1,587 @@
-import type { DemoView } from "./model";
+import type { CSSProperties, ReactNode } from "react";
+import {
+  chipViews,
+  compileButton,
+  gateViews,
+  keptCount,
+  resultView,
+  type GateView,
+} from "./factory/compute";
+import { fmt } from "./i18n";
+import { PACK, type DemoView } from "./model";
 
-// Stub. The task that owns this file replaces the body and keeps the signature.
-export function FactoryView(_props: { view: DemoView }) {
-  return <section data-stub="factory-view" />;
+const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+
+const panel: CSSProperties = {
+  background: "#111113",
+  border: "1px solid #1F1F22",
+  borderRadius: 12,
+};
+
+const solidButton: CSSProperties = {
+  border: 0,
+  background: "#EDEDED",
+  color: "#0B0B0C",
+  fontWeight: 600,
+  borderRadius: 10,
+  cursor: "pointer",
+  fontFamily: "inherit",
+};
+
+const CSS = `
+.fv-spin{animation:fv-spin .9s linear infinite}
+.fv-fade{animation:fv-fade .35s ease-out both}
+@keyframes fv-spin{to{transform:rotate(360deg)}}
+@keyframes fv-fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.fv-btn:hover:not(:disabled){background:#D4D4D6}
+.fv-chip:hover{border-color:#5A5A60}
+.fv-root button:focus-visible{outline:2px solid #EDEDED;outline-offset:2px}
+`;
+
+const icon = {
+  width: 24,
+  height: 24,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.8,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  "aria-hidden": true,
+} as const;
+
+function GateIcon({ index }: { index: GateView["index"] }) {
+  switch (index) {
+    case 1:
+      return (
+        <svg {...icon}>
+          <circle cx="6" cy="6" r="3" />
+          <circle cx="6" cy="18" r="3" />
+          <path d="M20 4L8.1 15.9" />
+          <path d="M14.5 14.5L20 20" />
+          <path d="M8.1 8.1L12 12" />
+        </svg>
+      );
+    case 2:
+      return (
+        <svg {...icon}>
+          <circle cx="5" cy="12" r="2.5" />
+          <circle cx="19" cy="5" r="2.5" />
+          <circle cx="19" cy="19" r="2.5" />
+          <path d="M7.3 11l9.4-4.8" />
+          <path d="M7.3 13l9.4 4.8" />
+        </svg>
+      );
+    case 3:
+      return (
+        <svg {...icon}>
+          <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z" />
+          <path d="M9 12l2 2 4-4" />
+        </svg>
+      );
+    default:
+      return (
+        <svg {...icon}>
+          <path d="M5 20V12" />
+          <path d="M12 20V5" />
+          <path d="M19 20v-9" />
+        </svg>
+      );
+  }
+}
+
+function Dot({ color }: { color: string }) {
+  return (
+    <span style={{ width: 6, height: 6, borderRadius: 999, background: color, flex: "none" }} />
+  );
+}
+
+function ResultCard({
+  card,
+  opacity,
+  title,
+  meta,
+  metaColor,
+  metaSize = 12,
+  children,
+}: {
+  card: string;
+  opacity: number;
+  title: string;
+  meta: string;
+  metaColor: string;
+  metaSize?: number;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      data-card={card}
+      style={{
+        ...panel,
+        padding: 20,
+        display: "flex",
+        flexDirection: "column",
+        gap: 14,
+        opacity,
+        transition: "opacity 300ms",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{title}</h3>
+        <span style={{ fontFamily: MONO, fontSize: metaSize, color: metaColor }}>{meta}</span>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const TREE_INDENT = [0, 18, 36];
+
+export function FactoryView({ view }: { view: DemoView }) {
+  const { state, t, actions } = view;
+  const busy = state.fPhase > 0 && state.fPhase < 5;
+  const done = state.fPhase >= 5;
+  const gates = gateViews(state, t);
+  const button = compileButton(state.fPhase, t);
+  const results = resultView(state.fPhase, PACK.eval.with);
+
+  return (
+    <div
+      className="fv-root"
+      style={{
+        padding: "28px 24px 48px",
+        display: "flex",
+        flexDirection: "column",
+        gap: 20,
+        fontSize: 14,
+        lineHeight: 1.5,
+      }}
+    >
+      <style>{CSS}</style>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "stretch" }}>
+        <section
+          style={{
+            ...panel,
+            flex: "1 1 320px",
+            maxWidth: 360,
+            padding: 20,
+            display: "flex",
+            flexDirection: "column",
+            gap: 14,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{t.memTitle}</h2>
+            {state.loaded && (
+              <span style={{ fontFamily: MONO, fontSize: 12, color: "#3DDC97" }}>
+                {fmt(t.kept, { n: keptCount(state.keep) })}
+              </span>
+            )}
+          </div>
+          {state.loaded ? (
+            <>
+              <div
+                className="fv-fade"
+                style={{ display: "flex", flexWrap: "wrap", gap: 8, alignContent: "flex-start" }}
+              >
+                {chipViews(state, t).map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    className="fv-chip"
+                    aria-pressed={chip.keep}
+                    aria-label={chip.ariaLabel}
+                    disabled={busy}
+                    onClick={() => actions.toggleKeep(chip.id)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "7px 11px",
+                      minHeight: 36,
+                      borderRadius: 8,
+                      fontFamily: MONO,
+                      fontSize: 12,
+                      cursor: busy ? "default" : "pointer",
+                      background: chip.background,
+                      color: chip.color,
+                      border: `1px ${chip.borderStyle} ${chip.borderColor}`,
+                      textDecoration: chip.textDecoration,
+                    }}
+                  >
+                    <Dot color={chip.dot} />
+                    {chip.id}
+                  </button>
+                ))}
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: 14,
+                  fontSize: 12,
+                  color: "#8F8F94",
+                }}
+              >
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <Dot color="#3DDC97" />
+                  {t.legendKeep}
+                </span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <Dot color="#3A3A40" />
+                  {t.legendPrune}
+                </span>
+              </div>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="fv-chip"
+              onClick={actions.upload}
+              style={{
+                flex: "1 1 auto",
+                minHeight: 220,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 12,
+                border: "1px dashed #3A3A40",
+                background: "transparent",
+                color: "#EDEDED",
+                borderRadius: 10,
+                cursor: "pointer",
+                fontFamily: "inherit",
+                fontSize: 14,
+                fontWeight: 600,
+              }}
+            >
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 16V4" />
+                <path d="M7 9l5-5 5 5" />
+                <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+              </svg>
+              {t.upload}
+              <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 400, color: "#8F8F94" }}>
+                ~/brain
+              </span>
+            </button>
+          )}
+        </section>
+
+        <section
+          style={{
+            ...panel,
+            flex: "999 1 520px",
+            minWidth: 0,
+            padding: "28px 24px",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+            gap: 28,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "flex-start" }}>
+            {gates.map((gate) => (
+              <div
+                key={gate.index}
+                data-gate={gate.index}
+                data-status={gate.status}
+                style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  flex: gate.hasLine ? "1 1 0" : "0 0 auto",
+                }}
+              >
+                {gate.hasLine && (
+                  <div
+                    style={{
+                      flex: "1 1 auto",
+                      height: 1,
+                      marginTop: 32,
+                      background: gate.lineColor,
+                      transition: "background 300ms",
+                    }}
+                  />
+                )}
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    gap: 10,
+                    width: 104,
+                  }}
+                >
+                  <div
+                    style={{
+                      position: "relative",
+                      width: 64,
+                      height: 64,
+                      borderRadius: 999,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      background: gate.circle.background,
+                      color: gate.circle.color,
+                      border: `1px solid ${gate.circle.border}`,
+                      transition: "all 300ms",
+                    }}
+                  >
+                    {gate.status === "running" && (
+                      <span
+                        className="fv-spin"
+                        style={{
+                          position: "absolute",
+                          inset: -4,
+                          borderRadius: 999,
+                          border: "2px solid transparent",
+                          borderTopColor: "#EDEDED",
+                        }}
+                      />
+                    )}
+                    <GateIcon index={gate.index} />
+                  </div>
+                  <span style={{ fontSize: 13, fontWeight: 600 }}>{gate.label}</span>
+                  <span style={{ fontFamily: MONO, fontSize: 12, color: gate.statColor }}>
+                    {gate.stat}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="fv-btn"
+            disabled={button.disabled}
+            onClick={actions.compile}
+            style={{
+              ...solidButton,
+              alignSelf: "center",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 8,
+              fontSize: 15,
+              padding: "0 24px",
+              minHeight: 48,
+              opacity: button.opacity,
+            }}
+          >
+            {button.label}
+          </button>
+        </section>
+
+        <section style={{ flex: "1 1 280px", maxWidth: 320, display: "flex" }}>
+          {done ? (
+            <div
+              className="fv-fade"
+              data-pack="verified"
+              style={{
+                ...panel,
+                borderColor: "#2E5A45",
+                flex: "1 1 auto",
+                padding: 22,
+                display: "flex",
+                flexDirection: "column",
+                gap: 14,
+              }}
+            >
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                  fontSize: 12,
+                  color: "#3DDC97",
+                }}
+              >
+                <Dot color="#3DDC97" />
+                {t.verifiedPack}
+              </span>
+              <span style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.35 }}>{PACK.title}</span>
+              <div style={{ fontFamily: MONO, fontSize: 12, lineHeight: 1.9, color: "#A9A9AE" }}>
+                <div>{t.packLift}</div>
+                <div>{t.packScrub}</div>
+              </div>
+              <div style={{ flex: "1 1 auto" }} />
+              <div
+                style={{
+                  fontFamily: MONO,
+                  fontSize: 30,
+                  fontWeight: 500,
+                  letterSpacing: "-0.02em",
+                }}
+              >
+                {PACK.price}
+                <span style={{ fontSize: 13, color: "#8F8F94" }}> {t.perMount}</span>
+              </div>
+              <button
+                type="button"
+                className="fv-btn"
+                onClick={actions.publish}
+                style={{
+                  ...solidButton,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: 14,
+                  padding: "0 16px",
+                  minHeight: 46,
+                }}
+              >
+                {t.publish}
+              </button>
+            </div>
+          ) : (
+            <div
+              data-pack="placeholder"
+              style={{
+                flex: "1 1 auto",
+                border: "1px dashed #2A2A2E",
+                borderRadius: 12,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 10,
+                color: "#5F5F64",
+                minHeight: 240,
+              }}
+            >
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 8l-9-5-9 5 9 5 9-5z" />
+                <path d="M3 8v8l9 5 9-5V8" />
+                <path d="M12 13v8" />
+              </svg>
+              <span style={{ fontSize: 13, color: "#8F8F94" }}>{t.packPlaceholder}</span>
+            </div>
+          )}
+        </section>
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+          gap: 20,
+        }}
+      >
+          <ResultCard
+            card="graph"
+            opacity={results.distillOpacity}
+            title={t.graphTitle}
+            meta={t.graphMeta}
+            metaColor="#8F8F94"
+          >
+            <div style={{ fontFamily: MONO, fontSize: 13, lineHeight: 2.1, color: "#A9A9AE" }}>
+              {PACK.nodes.map((node, i) => (
+                <div key={node} style={{ paddingLeft: TREE_INDENT[i] }}>
+                  {i > 0 && "└ "}
+                  <span style={{ color: "#EDEDED" }}>{`[[${node}]]`}</span>
+                </div>
+              ))}
+            </div>
+          </ResultCard>
+          <ResultCard
+            card="scrub"
+            opacity={results.scrubOpacity}
+            title={t.scrubTitle}
+            meta={t.scrubMeta}
+            metaColor="#3DDC97"
+          >
+            <div style={{ fontFamily: MONO, fontSize: 12.5, lineHeight: 2.1, color: "#A9A9AE" }}>
+              {PACK.scrubbed.map((row) => (
+                <div key={row.after}>
+                  <span style={{ color: "#FF6B6B", textDecoration: "line-through" }}>
+                    {row.before}
+                  </span>
+                  {" → "}
+                  <span style={{ color: "#EDEDED" }}>{row.after}</span>
+                </div>
+              ))}
+            </div>
+          </ResultCard>
+          <ResultCard
+            card="eval"
+            opacity={results.evalOpacity}
+            title={t.evalTitle}
+            meta={PACK.eval.lift}
+            metaColor="#3DDC97"
+            metaSize={13}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "flex-end",
+                justifyContent: "center",
+                gap: 48,
+                height: 120,
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 6,
+                  height: "100%",
+                  justifyContent: "flex-end",
+                }}
+              >
+                <span style={{ fontFamily: MONO, fontSize: 13, color: "#FF6B6B" }}>
+                  {PACK.eval.without}
+                </span>
+                <div style={{ width: 48, height: 2, background: "#FF6B6B" }} />
+                <span style={{ fontSize: 12, color: "#8F8F94" }}>{t.without}</span>
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 6,
+                  height: "100%",
+                  justifyContent: "flex-end",
+                }}
+              >
+                <span style={{ fontFamily: MONO, fontSize: 13, color: "#3DDC97" }}>
+                  {results.evalWith}
+                </span>
+                <div
+                  data-eval-bar={results.evalBarHeight}
+                  style={{
+                    width: 48,
+                    height: results.evalBarHeight,
+                    background: "#3DDC97",
+                    borderRadius: "3px 3px 0 0",
+                    transition: "height 1000ms cubic-bezier(.2,.8,.2,1)",
+                  }}
+                />
+                <span style={{ fontSize: 12, color: "#8F8F94" }}>{t.with}</span>
+              </div>
+            </div>
+          </ResultCard>
+      </div>
+    </div>
+  );
 }

@@ -1,0 +1,170 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { FactoryView } from "./factory-view";
+import { getDict } from "./i18n";
+import { initialState, MEMORY_PAGES, PACK, type DemoState, type DemoView } from "./model";
+
+function makeView(patch: Partial<DemoState> = {}, lang: "ja" | "en" = "ja"): DemoView {
+  const noop = vi.fn();
+  return {
+    state: { ...initialState(lang), ...patch },
+    t: getDict(lang),
+    actions: {
+      setLang: noop,
+      setView: noop,
+      restart: noop,
+      upload: noop,
+      toggleKeep: noop,
+      compile: noop,
+      publish: noop,
+      buy: noop,
+      resetAgent: noop,
+    },
+  };
+}
+
+const render = (patch: Partial<DemoState> = {}, lang: "ja" | "en" = "ja") =>
+  renderToStaticMarkup(<FactoryView view={makeView(patch, lang)} />);
+
+const t = getDict("ja");
+const card = (html: string, name: string) =>
+  html.match(new RegExp(`<section data-card="${name}"[^>]*>`))?.[0] ?? "";
+const gate = (html: string, i: number) =>
+  html.match(new RegExp(`data-gate="${i}" data-status="(\\w+)"`))?.[1];
+
+describe("FactoryView before upload", () => {
+  const html = render();
+  it("shows the upload button and ~/brain, no chips, no kept count", () => {
+    expect(html).toContain(t.upload);
+    expect(html).toContain("~/brain");
+    expect(html).not.toContain("aria-pressed");
+    expect(html).not.toContain("/ 8 件");
+  });
+  it("shows four idle gates, the compile button, and the dashed pack placeholder", () => {
+    expect([1, 2, 3, 4].map((i) => gate(html, i))).toEqual(Array(4).fill("idle"));
+    expect(html).toContain(t.compile);
+    expect(html).toContain('data-pack="placeholder"');
+    expect(html).toContain(t.packPlaceholder);
+    expect(html).not.toContain(t.publish);
+  });
+  it("dims the three result cards to 35%", () => {
+    for (const name of ["graph", "scrub", "eval"]) {
+      expect(card(html, name)).toContain("opacity:0.35");
+    }
+  });
+});
+
+describe("FactoryView after upload", () => {
+  const html = render({ loaded: true });
+  it("shows eight chips with aria-pressed and the kept count", () => {
+    expect(html.match(/aria-pressed="/g)).toHaveLength(8);
+    expect(html).toContain("3 / 8 件を保持");
+    expect(html).not.toContain("~/brain");
+    for (const page of MEMORY_PAGES) expect(html).toContain(`>${page.id}</button>`);
+    expect(html).toContain('aria-label="nixos-stdenv を枝刈り"');
+    expect(html).toContain('aria-label="acme-edge-server を保持"');
+  });
+  it("styles kept chips green and pruned chips dashed with strikethrough", () => {
+    const chips = html.match(/<button[^>]*aria-pressed[^>]*>/g) ?? [];
+    expect(chips.filter((c) => c.includes("border:1px solid #2E5A45"))).toHaveLength(3);
+    expect(chips.filter((c) => c.includes("border:1px dashed #2A2A2E"))).toHaveLength(5);
+    expect(chips.filter((c) => c.includes("text-decoration:line-through"))).toHaveLength(5);
+  });
+  it("shows the legend", () => {
+    expect(html).toContain(t.legendKeep);
+    expect(html).toContain(t.legendPrune);
+  });
+  it("enables the chips", () => {
+    expect(html.match(/<button[^>]*aria-pressed[^>]*>/g)?.some((c) => c.includes("disabled"))).toBe(
+      false,
+    );
+    expect(html).not.toContain('disabled=""');
+  });
+});
+
+describe("FactoryView during verification", () => {
+  it.each([1, 2, 3, 4] as const)("fPhase %i: busy button, disabled chips, running gate", (fPhase) => {
+    const html = render({ loaded: true, fPhase });
+    expect(html).toContain(t.verifying);
+    expect(html).not.toContain(`>${t.compile}<`);
+    expect(gate(html, fPhase)).toBe("running");
+    expect(html).toContain(t.running);
+    expect(html.match(/<button[^>]*aria-pressed="[^"]*"[^>]*disabled=""/g)).toHaveLength(8);
+    expect(html).toContain('data-pack="placeholder"');
+    expect(html).toContain("opacity:0.6");
+  });
+  it("fPhase 1: no passed gate, bar at 2px, placeholder score", () => {
+    const html = render({ loaded: true, fPhase: 1 });
+    expect([1, 2, 3, 4].map((i) => gate(html, i))).toEqual(["running", "idle", "idle", "idle"]);
+    expect(html).toContain('data-eval-bar="2"');
+    expect(html).toContain(">…<");
+  });
+  it("fPhase 2: gate 1 passed with kept count", () => {
+    const html = render({ loaded: true, fPhase: 2 });
+    expect([1, 2].map((i) => gate(html, i))).toEqual(["passed", "running"]);
+    expect(html).toContain("3件保持");
+    expect(card(html, "graph")).toContain("opacity:0.35");
+  });
+  it("fPhase 3: graph card at 100%, other cards still dim", () => {
+    const html = render({ loaded: true, fPhase: 3 });
+    expect(card(html, "graph")).toContain("opacity:1");
+    expect(card(html, "scrub")).toContain("opacity:0.35");
+    expect(card(html, "eval")).toContain("opacity:0.35");
+    expect(html).toContain("3ノード</span>");
+  });
+  it("fPhase 4: scrub and eval cards at 100%, bar still 2px", () => {
+    const html = render({ loaded: true, fPhase: 4 });
+    expect(card(html, "scrub")).toContain("opacity:1");
+    expect(card(html, "eval")).toContain("opacity:1");
+    expect(gate(html, 4)).toBe("running");
+    expect(html).toContain('data-eval-bar="2"');
+    expect(html).toContain("3件除去");
+  });
+});
+
+describe("FactoryView after verification (fPhase 5)", () => {
+  const html = render({ loaded: true, fPhase: 5 });
+  it("shows all gates passed with stats and the again button", () => {
+    expect([1, 2, 3, 4].map((i) => gate(html, i))).toEqual(Array(4).fill("passed"));
+    for (const stat of ["3件保持", "3ノード", "3件除去", "+100%"]) expect(html).toContain(stat);
+    expect(html).toContain(t.again);
+    expect(html).not.toContain(t.running);
+  });
+  it("shows the verified pack card with price and the publish button", () => {
+    expect(html).toContain('data-pack="verified"');
+    expect(html).toContain(t.verifiedPack);
+    expect(html).toContain(PACK.title);
+    expect(html).toContain(t.packLift);
+    expect(html).toContain(t.packScrub);
+    expect(html).toContain(`${PACK.price}<span`);
+    expect(html).toContain(t.perMount);
+    expect(html).toMatch(new RegExp(`<button[^>]*>${t.publish}</button>`));
+    expect(html).not.toContain('data-pack="placeholder"');
+  });
+  it("grows the bar to 88px and shows 3/3", () => {
+    expect(html).toContain('data-eval-bar="88"');
+    expect(html).toContain(">3/3<");
+    expect(html).toContain(">0/3<");
+    expect(html).not.toContain(">…<");
+  });
+  it("renders the graph tree and the scrubbed rows", () => {
+    expect(html).toContain("[[nixos-stdenv]]");
+    expect(html).toContain("└ <span");
+    expect(html).toContain("[[openssl-dev-output]]");
+    for (const row of PACK.scrubbed) {
+      expect(html).toContain(row.before);
+      expect(html).toContain(row.after);
+    }
+    expect(html).toContain(PACK.eval.lift);
+  });
+});
+
+describe("FactoryView language", () => {
+  it("uses the English dictionary", () => {
+    const html = render({ loaded: true, fPhase: 5 }, "en");
+    expect(html).toContain("Publish and go live");
+    expect(html).toContain("Prune nixos-stdenv");
+    expect(html).toContain("3 / 8 kept");
+    expect(html).toContain(">without<");
+  });
+});
