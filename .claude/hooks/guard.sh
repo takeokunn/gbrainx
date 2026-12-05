@@ -12,6 +12,44 @@ pattern="$(jq -r '.tool_input.pattern // ""' <<<"$input")"
 cwd="$(jq -r '.cwd // ""' <<<"$input")"
 block() { echo "$1" >&2; exit 2; }
 
+# Other denylist rules inspect the original text, including reserved addresses.
+denylist_match() (
+  local patterns="$1" text="$2" dir status copies email_rule
+  email_rule='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
+  dir="$(mktemp -d)" || return 2
+  trap 'rm -rf "$dir"' EXIT
+  printf '%s\n' "$patterns" >"$dir/patterns"
+  printf '%s\n' "$text" >"$dir/text"
+  if grep -Fxv -- "$email_rule" "$dir/patterns" >"$dir/other"; then :; else status=$?; [ "$status" -eq 1 ] || return 2; fi
+  if copies="$(grep -Fxc -- "$email_rule" "$dir/patterns")"; then :; else status=$?; [ "$status" -eq 1 ] || return 2; fi
+  if [ "$copies" -gt 1 ]; then printf '%s\n' "$email_rule" >>"$dir/other"; fi
+  if [ -s "$dir/other" ]; then
+    if grep -qIE -f "$dir/other" "$dir/text"; then return 0; else status=$?; [ "$status" -eq 1 ] || return 2; fi
+  fi
+  if grep -Fxq -- "$email_rule" "$dir/patterns"; then
+    local -a node_cmd=(node)
+    if ! command -v node >/dev/null; then
+      command -v nix >/dev/null || return 2
+      node_cmd=(nix develop "path:$root/nix" -c node)
+    fi
+    if "${node_cmd[@]}" -e '
+      const fs = require("node:fs");
+      const text = fs.readFileSync(process.argv[1], "utf8");
+      const email = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+      for (const line of text.split("\n")) for (const match of line.matchAll(email)) {
+        const domain = match[0].slice(match[0].lastIndexOf("@") + 1).toLowerCase();
+        const remainder = line.slice(match.index + match[0].length);
+        if (/^(?:[\p{L}\p{N}-]|\.[\p{L}\p{N}-])/u.test(remainder) ||
+            !(["example.com", "example.org", "example.net"].includes(domain) ||
+              [".example", ".test", ".invalid"].some((suffix) => domain.endsWith(suffix)))) process.exit(1);
+      }
+    ' "$dir/text"; then return 1; else status=$?; [ "$status" -eq 1 ] && return 0; return 2; fi
+  else
+    status=$?; [ "$status" -eq 1 ] || return 2
+  fi
+  return 1
+)
+
 # Only scenarios/ as a path counts; the word in a commit message or a Grep regex does not.
 scenario_block="scenarios/ is human-only. Add a row to factory/DECISIONS.md instead."
 if ! grep -qE "(^|[[:space:]/])ops[[:space:]]+verify([[:space:]]|$)" <<<"$command" &&
@@ -66,7 +104,7 @@ case "$tool" in
         if [ -n "$text" ]; then
           patterns="$(grep -hvE '^[[:space:]]*(#|$)' "$root/publish/denylist.example" "$root/publish/denylist.local" 2>/dev/null || true)"
           rc=0
-          grep -qIE -e "$patterns" <<<"$text" 2>/dev/null || rc=$?
+          denylist_match "$patterns" "$text" || rc=$?
           case "$rc" in
             0) block "the new text matches publish/denylist (personal data or a private name). Do not write it into the repository." ;;
             1) ;;
