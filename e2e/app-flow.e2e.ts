@@ -292,3 +292,13 @@ test("Keep all remaining reaches a purchase without hand-dropping any paragraph"
   await result.getByRole("button", { name: "Buy" }).click();
   await expect(result.getByRole("button", { name: /Export skill/ })).toBeVisible();
 });
+
+test("the load confirmation is announced without pushing the panel down", async ({ page }) => {
+  await page.goto("/app?lang=en");
+  await expect(page.getByRole("button", { name: "Reset to initial state" })).toBeEnabled();
+  const top = () => page.locator("#panel-factory").evaluate((panel) => Math.round(panel.getBoundingClientRect().top));
+  const before = await top();
+  await page.getByRole("button", { name: "Try with the sample GBrain" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Loaded 8 pages." })).toHaveCount(1);
+  expect(await top()).toBe(before);
+});
