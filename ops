@@ -59,6 +59,48 @@ denylist() {
   [ -f "$local_list" ] && grep -qvE '^[[:space:]]*(#|$)' "$local_list" || return 1
   grep -hvE '^[[:space:]]*(#|$)' "$local_list" >>"$1"
 }
+# Print only line numbers. Other rules always inspect the original line; the email
+# exception applies only to the exact email rule in denylist.example.
+denylist_hits() (
+  local patterns="$1" input="$2" dir status email_rule
+  email_rule='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
+  dir="$(mktemp -d)" || return 1
+  trap 'rm -rf "$dir"' EXIT
+  grep -Fxv -- "$email_rule" "$patterns" >"$dir/other"; status=$?
+  [ "$status" -le 1 ] || return 1
+  local copies
+  copies="$(grep -Fxc -- "$email_rule" "$patterns")"; status=$?
+  [ "$status" -le 1 ] || return 1
+  if [ "$copies" -gt 1 ]; then printf '%s\n' "$email_rule" >>"$dir/other"; fi
+  if [ -s "$dir/other" ]; then
+    grep -nIE -f "$dir/other" "$input" >"$dir/matches"; status=$?
+    [ "$status" -le 1 ] || return 1
+    cut -d: -f1 "$dir/matches" >"$dir/lines"
+  else
+    : >"$dir/lines"
+  fi
+  if grep -Fxq -- "$email_rule" "$patterns"; then
+    node - "$input" >>"$dir/lines" <<'NODE' || return 1
+const fs = require('node:fs');
+const text = fs.readFileSync(process.argv[2], 'utf8');
+const email = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+for (const [index, line] of text.split('\n').entries()) {
+  const matches = Array.from(line.matchAll(email));
+  const reserved = (match) => {
+    const domain = match[0].slice(match[0].lastIndexOf('@') + 1).toLowerCase();
+    const remainder = line.slice(match.index + match[0].length);
+    if (/^(?:[\p{L}\p{N}-]|\.[\p{L}\p{N}-])/u.test(remainder)) return false;
+    return ['example.com', 'example.org', 'example.net'].includes(domain) ||
+      ['.example', '.test', '.invalid'].some((suffix) => domain.endsWith(suffix));
+  };
+  if (matches.some((match) => !reserved(match))) console.log(index + 1);
+}
+NODE
+  else
+    status=$?; [ "$status" -eq 1 ] || return 1
+  fi
+  sort -nu "$dir/lines"
+)
 tree_hash() { (cd "$tree" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256) | shasum -a 256 | cut -d' ' -f1; }
 to_min() { echo $((10#${1%%:*} * 60 + 10#${1##*:})); }
 
@@ -189,7 +231,8 @@ cmd_smoke() (
   code="$(curl -sS -L --max-time 20 -o "$body" -w '%{http_code}' "$url")" || { echo "FAIL smoke: curl could not reach $url"; exit 1; }
   case "$code" in 2??) ;; *) echo "FAIL smoke: HTTP $code from $url"; exit 1 ;; esac
   denylist "$patterns" || { echo "FAIL smoke: publish/denylist.local is missing or empty"; exit 1; }
-  count="$(grep -cIE -f "$patterns" "$body")"
+  matches="$(denylist_hits "$patterns" "$body")" || { echo "FAIL smoke: denylist scan failed"; exit 1; }
+  count="$(printf '%s\n' "$matches" | grep -c . || true)"
   [ "$count" = 0 ] || { echo "FAIL smoke: $count page lines from $url match the denylist"; exit 1; }
   echo "ok smoke: HTTP $code from $url, no denylist matches"
 )
@@ -258,8 +301,11 @@ cmd_ship() (
   patterns="$(mktemp)"; added="$(mktemp)"
   denylist "$patterns" || true
   jj diff --no-pager --git --from main@origin --to @- '~publish/denylist.example' >"$added" || fail "could not read the diff for the denylist check"
-  hits="$(grep -E '^\+[^+]' "$added" | grep -cIE -f "$patterns" || true)"
-  rm -f "$patterns" "$added"
+  grep -E '^\+[^+]' "$added" >"$added.lines"; status=$?
+  [ "$status" -le 1 ] || fail "could not inspect added lines"
+  matches="$(denylist_hits "$patterns" "$added.lines")" || fail "denylist scan failed"
+  hits="$(printf '%s\n' "$matches" | grep -c . || true)"
+  rm -f "$patterns" "$added" "$added.lines"
   [ "$hits" = 0 ] || fail "$hits added lines match publish/denylist (personal data or private names). Remove them; committed text may stay readable after the repository goes public."
 
   if [ -n "$(jj diff --no-pager --name-only --from main@origin --to @- "${app_paths[@]}")" ]; then
@@ -514,7 +560,16 @@ cmd_publish_scan() (
   patterns="$work/denylist.patterns"
   denylist "$patterns" || ng "publish/denylist.local is missing or empty (copy publish/denylist.example and add the team's names)"
   # Print file:line only, so a matched secret or name is not echoed. The pattern file is published and matches itself.
-  hits="$(grep -rnIE --exclude=denylist.example -f "$patterns" "$tree" | cut -d: -f1,2 | sed "s|^$tree/||")"
+  files="$(mktemp)"
+  if ! find "$tree" -type f ! -name denylist.example -print0 >"$files"; then
+    ng "denylist scan failed"; hits=""
+  else
+    hits="$(while IFS= read -r -d '' file; do
+      lines="$(denylist_hits "$patterns" "$file")" || exit 1
+      while IFS= read -r line; do [ -z "$line" ] || printf '%s:%s\n' "${file#"$tree"/}" "$line"; done <<<"$lines"
+    done <"$files")" || { ng "denylist scan failed"; hits=""; }
+  fi
+  rm -f "$files"
   if [ -n "$hits" ]; then ng "denylist matches:"; while IFS= read -r l; do echo "     $l"; done <<<"$hits"; fi
   readme="$tree/README.md"
   if [ -f "$readme" ]; then
