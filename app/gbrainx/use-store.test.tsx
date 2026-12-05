@@ -25,8 +25,8 @@ it("returns export success and failure with a reason", async () => {
   await act(async () => root.render(<Harness />));
   let missing: ReturnType<typeof current.download> | undefined;
   await act(async () => { missing = current.download("missing", "brain"); });
-  expect(missing).toEqual({ ok: false, reason: "書き出すには購入が必要です。" });
-  expect(current.message).toBe("書き出すには購入が必要です。");
+  expect(missing).toEqual({ ok: false, reason: "Buy the pack before exporting it." });
+  expect(current.message).toBe("Buy the pack before exporting it.");
   let exported: ReturnType<typeof current.download> | undefined;
   await act(async () => { exported = current.download(bought.tx.packId, "brain"); });
   expect(exported).toEqual({ ok: true });

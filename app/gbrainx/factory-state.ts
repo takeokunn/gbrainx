@@ -60,7 +60,7 @@ function clearWork(state: FactoryState): FactoryState {
 }
 
 export function buildFactoryPackInput(state: FactoryState, createdAt: string, existingIds?: string[]): { pages: Page[]; input: PackInput } {
-  if (!state.distilled || !state.scrub) throw new Error("コンパイルが必要です。");
+  if (!state.distilled || !state.scrub) throw new Error("Compilation is required");
   const sourceIds = new Map<string, string>();
   const pages = state.pages.flatMap((page) => {
     const retained = state.paragraphs.filter((paragraph) => paragraph.pageId === page.id && paragraph.keep);
@@ -74,7 +74,7 @@ export function buildFactoryPackInput(state: FactoryState, createdAt: string, ex
   const distilled = { ...state.distilled, fields };
   const input: PackInput = {
     title: state.title, domain: state.domain, version: "v1", errorSignatures: distilled.errorSignatures, existingIds,
-    eval: { without: "事前に記録した結果", with: "事前に記録した結果", recorded: true }, createdAt,
+    eval: { without: "Previously recorded result", with: "Previously recorded result", recorded: true }, createdAt,
     forbiddenDictionary: state.scrub.dictionary,
     staticEvaluation: { distilled, testNames: state.evaluation.testNames, testCode: [...state.evaluation.testCode, ...state.evaluation.problem.split(/\r?\n/)], keywords: state.evaluation.keywords },
   };

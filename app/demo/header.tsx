@@ -2,7 +2,7 @@ import { palette } from "./palette";
 import type { DemoView, Lang, View } from "./model";
 import type { Dict } from "./i18n";
 
-type AppHeader = { view: View; lang: Lang; current: number; setView: (view: View) => void; setLang: (lang: Lang) => void; restart: () => void; resetDisabled: boolean; undo?: () => void };
+type AppHeader = { view: View; lang: Lang; current: number; setView: (view: View) => void; setLang: (lang: Lang) => void; restart: () => void; resetDisabled: boolean; undo?: () => void; undoLabel: string; restartLabel: string };
 export function Header(props: { view: DemoView } | { app: AppHeader; t: Dict }) {
   const demo = "view" in props ? props.view : undefined;
   const app = "app" in props ? props.app : undefined;
@@ -51,13 +51,13 @@ export function Header(props: { view: DemoView } | { app: AppHeader; t: Dict }) 
           <button type="button" onClick={() => actions.setLang("en")} aria-pressed={state.lang === "en"} style={langStyle(state.lang === "en")}>EN</button>
           <button type="button" onClick={() => actions.setLang("ja")} aria-pressed={state.lang === "ja"} style={{ ...langStyle(state.lang === "ja"), borderLeft: `1px solid ${palette.navyBorder}` }}>JA</button>
         </div>
-        <button type="button" onClick={() => actions.restart()} disabled={app?.resetDisabled} aria-label={app ? "初期状態に戻す" : t.restart} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 36, height: 36, border: `1px solid ${palette.navyBorder}`, background: "transparent", color: palette.textOnNavy, borderRadius: 8, cursor: "pointer" }}>
+        <button type="button" onClick={() => actions.restart()} disabled={app?.resetDisabled} aria-label={app ? app.restartLabel : t.restart} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 36, height: 36, border: `1px solid ${palette.navyBorder}`, background: "transparent", color: palette.textOnNavy, borderRadius: 8, cursor: "pointer" }}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
             <path d="M3 3v5h5" />
           </svg>
         </button>
-        {app?.undo && <button type="button" onClick={app.undo}>元に戻す</button>}
+        {app?.undo && <button type="button" onClick={app.undo}>{app.undoLabel}</button>}
       </div>
     </header>
   );
