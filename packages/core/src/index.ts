@@ -276,7 +276,15 @@ export type SearchResult = { id: string; title: string; description: string; pri
 export function search(query: string, store: Store): SearchResult[] {
   const queryWords = words(query);
   const owned = new Set(store.ledger.map((tx) => tx.packId));
-  return store.packs.map((pack) => ({ id: pack.id, title: pack.title, description: pack.domain, priceUsd: pack.priceUsd, owned: owned.has(pack.id), score: Math.max(0, ...[...pack.errorSignatures, pack.title, ...pack.nodes].map((value) => similarity(queryWords, words(value)))) }))
+  return store.packs.map((pack) => {
+    const fields = [...pack.errorSignatures, pack.title, ...pack.nodes].map(words);
+    const packWords = new Set(fields.flatMap((field) => [...field]));
+    let matches = 0;
+    for (const word of queryWords) if (packWords.has(word)) matches++;
+    // One or two shared terms can be incidental when the rest of the query is unrelated.
+    const coverage = matches >= 3 ? matches / queryWords.size : 0;
+    return { id: pack.id, title: pack.title, description: pack.domain, priceUsd: pack.priceUsd, owned: owned.has(pack.id), score: Math.max(coverage, ...fields.map((field) => similarity(queryWords, field))) };
+  })
     .filter(({ score }) => score >= 0.2).sort((a, b) => b.score - a.score).slice(0, 5);
 }
 

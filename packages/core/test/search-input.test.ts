@@ -32,6 +32,21 @@ describe('pack input and multilingual search', () => {
     expect(search('画像変換', store)).toEqual([]);
   });
 
+  it.each([
+    'double charge payment retry idempotency',
+    'stripe charged twice on retry',
+    'idempotency key retry duplicate payment',
+  ])('ranks the relevant pack above the purchase threshold for %s', (query) => {
+    const hits = search(query, createInitialStore());
+    expect(hits[0]?.id).toBe('stripe-double-charge-prevention');
+    expect(hits[0].score).toBeGreaterThanOrEqual(0.5);
+  });
+
+  it.each(['postgres migration', 'postgres migration payment', 'stripe postgres migration', 'postgres migration payment retry'])('does not auto-purchase the unrelated pack for %s', (query) => {
+    const hit = search(query, createInitialStore()).find(({ id }) => id === 'stripe-double-charge-prevention');
+    expect(hit?.score ?? 0).toBeLessThan(0.5);
+  });
+
   it('returns only public metadata and marks purchases across sessions', () => {
     const store = createInitialStore();
     const pack = { ...store.packs[0], markdown: 'PRIVATE BODY', summary: 'PRIVATE SUMMARY', pages: [{ id: 'one', markdown: 'PRIVATE PAGE' }] };

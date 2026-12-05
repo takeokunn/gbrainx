@@ -32,8 +32,8 @@ test('stdio tools enforce matching and budget and use one session', async (t) =>
     res.setHeader('content-type', 'application/json');
     if (req.url === '/api/search') return res.end(JSON.stringify({ results: [{ ...pack, score, owned: bought }] }));
     if (req.url === '/api/buy') {
-      if (typeof data.score !== 'number' || data.score < 0.5) { res.statusCode = 402; return res.end(JSON.stringify({ reason: 'Search match must be at least 0.5' })); }
-      if (deny) { res.statusCode = 402; return res.end(JSON.stringify({ reason: 'Session cap exceeded' })); }
+      if (typeof data.score !== 'number' || data.score < 0.5) { res.statusCode = 402; return res.end(JSON.stringify({ ok: false, code: 'low_score', needsApproval: true })); }
+      if (deny) { res.statusCode = 402; return res.end(JSON.stringify(deny)); }
       if (pauseBuy) { buyStarted(); await new Promise((resolve) => { releaseBuy = resolve; }); }
       bought = true; return res.end(JSON.stringify({ ok: true, tx: { id: 'tx' } }));
     }
@@ -58,17 +58,32 @@ test('stdio tools enforce matching and budget and use one session', async (t) =>
   }
   async function tool(name, args) { return (await rpc('tools/call', { name: `gbrainx.${name}`, arguments: args })).result; }
   const body = (value) => JSON.parse(value.content[0].text);
-  assert.equal((await rpc('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '1' } })).result.serverInfo.name, 'gbrainx-mcp');
-  assert.deepEqual((await rpc('tools/list')).result.tools.map((item) => item.name), ['gbrainx.search', 'gbrainx.buy', 'gbrainx.load']);
-  assert.equal(body(await tool('buy', { packId: 'pack' })).needsApproval, true);
+  const serverInfo = (await rpc('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '1' } })).result.serverInfo;
+  assert.deepEqual(serverInfo, { name: 'gbrainx-mcp', version: '0.1.2' });
+  const listed = (await rpc('tools/list')).result.tools;
+  assert.deepEqual(listed.map((item) => item.name), ['gbrainx.search', 'gbrainx.buy', 'gbrainx.load']);
+  assert.match(listed[1].description, /0\.5/);
+  assert.match(listed[1].description, /needsApproval/);
+  assert.deepEqual(body(await tool('buy', { packId: 'pack' })), { bought: false, needsApproval: true, reason: 'low_score', nextStep: 'Search again using words that describe the error symptoms.' });
   assert.equal((await tool('load', { packId: 'pack' })).isError, true);
   assert.equal(body(await tool('search', { query: 'failure' }))[0].score, 0.4);
   assert.equal(body(await tool('buy', { packId: 'pack' })).needsApproval, true);
   assert.equal(calls.filter((call) => call.path === '/api/buy').length, 2);
   score = 0.5;
   await tool('search', { query: 'failure' });
-  deny = true;
-  assert.deepEqual(body(await tool('buy', { packId: 'pack' })), { bought: false, needsApproval: true, reason: 'Session cap exceeded' });
+  for (const [code, nextStep] of [
+    ['over_purchase_cap', 'Ask the user for approval before exceeding the per-purchase limit.'],
+    ['over_session_cap', 'Ask the user for approval before exceeding the session limit.'],
+    ['insufficient_balance', 'Ask the user to provide sufficient balance before buying.'],
+    ['unexpected_code', 'Ask the user to review the purchase before trying again.'],
+  ]) {
+    deny = { ok: false, code, needsApproval: true };
+    assert.deepEqual(body(await tool('buy', { packId: 'pack' })), { bought: false, needsApproval: true, reason: code, nextStep });
+  }
+  deny = { ok: false };
+  assert.deepEqual(body(await tool('buy', { packId: 'pack' })), { bought: false, needsApproval: true, reason: 'Purchase refused', nextStep: 'Ask the user to review the purchase before trying again.' });
+  deny = { ok: false, reason: 'Legacy refusal' };
+  assert.deepEqual(body(await tool('buy', { packId: 'pack' })), { bought: false, needsApproval: true, reason: 'Legacy refusal', nextStep: 'Ask the user to review the purchase before trying again.' });
   deny = false;
   pauseBuy = true;
   const started = new Promise((resolve) => { buyStarted = resolve; });
