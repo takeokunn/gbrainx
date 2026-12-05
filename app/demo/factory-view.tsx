@@ -1,5 +1,5 @@
 import { palette } from "./palette";
-import type { CSSProperties, ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 import {
   compileButton,
   type GateView, type ChipView, type ResultView,
@@ -155,6 +155,7 @@ export interface FactoryData {
 }
 
 export function FactoryView({ view, data }: { view: DemoView; data: FactoryData }) {
+  const reviewRef = useRef<HTMLDivElement>(null);
   const { state, t, actions } = view;
   const { pack, chips, gates, keptLabel, results } = data;
   const busy = state.fPhase > 0 && state.fPhase < 5;
@@ -259,7 +260,7 @@ export function FactoryView({ view, data }: { view: DemoView; data: FactoryData 
                   { id: "webhook-dedupe#3", tag: state.review === null ? t.tagAsk : state.review === "keep" ? t.tagKeepOk : t.tagDropOk, reason: t.para2, kind: state.review ?? "ask" },
                   { id: "payment-retries#2", tag: t.tagKeepAuto, reason: t.para3, kind: "keep" },
                 ] as const).map(({ id, tag, reason, kind }) => (
-                  <div key={id} style={{ display: "flex", flexDirection: "column", gap: 6, padding: "9px 11px", borderRadius: 12, background: kind === "ask" ? "#FFFBEB" : "#FFFFFF", border: `1px solid ${kind === "ask" ? "#FCD34D" : palette.border}` }}>
+                  <div key={id} ref={id === "webhook-dedupe#3" ? reviewRef : undefined} tabIndex={id === "webhook-dedupe#3" ? -1 : undefined} style={{ display: "flex", flexDirection: "column", gap: 6, padding: "9px 11px", borderRadius: 12, background: kind === "ask" ? "#FFFBEB" : "#FFFFFF", border: `${kind === "ask" ? 2 : 1}px solid ${kind === "ask" ? "#FCD34D" : palette.border}` }}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                       <code style={{ fontSize: 11.5, fontWeight: 600, color: "#1E5AA8" }}>{id}</code>
                       <span style={{ fontSize: 11, fontWeight: 700, padding: "1px 8px", borderRadius: 999, background: kind === "ask" ? "#FEF3C7" : kind === "keep" ? "#E3F6EC" : "#EEF2F7", color: kind === "ask" ? "#B45309" : kind === "keep" ? palette.greenText : palette.muted }}>{tag}</span>
@@ -406,8 +407,17 @@ export function FactoryView({ view, data }: { view: DemoView; data: FactoryData 
           <button
             type="button"
             className="fv-btn"
-            disabled={button.disabled || reviewNeeded}
-            onClick={actions.compile}
+            disabled={button.disabled}
+            aria-disabled={reviewNeeded || undefined}
+            onClick={() => {
+              if (reviewNeeded) {
+                const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                reviewRef.current?.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth", block: "center" });
+                reviewRef.current?.focus({ preventScroll: true });
+                return;
+              }
+              actions.compile();
+            }}
             style={{
               ...solidButton,
               alignSelf: "center",

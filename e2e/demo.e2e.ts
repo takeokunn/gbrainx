@@ -56,6 +56,20 @@ async function toAgentViaPublish(page: Page, lang: Lang = "ja") {
 test.describe("factory screen", () => {
 	const t = demoDict("ja");
 
+	for (const lang of ["ja", "en"] as const) test(`review guidance focuses the flagged paragraph without compiling (${lang})`, async ({ page }) => {
+		const dict = demoDict(lang);
+		await open(page, lang);
+		await upload(page, lang);
+		const guidance = page.getByRole("button", { name: dict.needReview });
+		await expect(guidance).toHaveAttribute("aria-disabled", "true");
+		await guidance.focus();
+		await guidance.press("Enter");
+		const flagged = page.locator('[tabindex="-1"]').filter({ hasText: "webhook-dedupe#3" });
+		await expect(flagged).toBeFocused();
+		await expect(flagged.getByRole("button", { name: dict.keepBtn, exact: true })).toHaveAttribute("aria-pressed", "false");
+		for (let n = 1; n <= 4; n++) await expect(page.locator(`[data-gate="${n}"]`)).toHaveAttribute("data-status", "idle");
+	});
+
 	test("initial state", async ({ page }) => {
 		await open(page);
 		await expect(page.locator("html")).toHaveAttribute("lang", "ja");
