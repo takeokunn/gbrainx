@@ -24,8 +24,21 @@ describe('pack input and multilingual search', () => {
 
   it('matches overlapping Japanese bigrams', () => {
     const pack = { ...createInitialStore().packs[0], title: '決済失敗の復旧', nodes: [], errorSignatures: [] };
-    expect(search('決済失敗', [pack])[0]?.pack.id).toBe(pack.id);
-    expect(search('画像変換', [pack])).toEqual([]);
+    const store = { ...createInitialStore(), packs: [pack] };
+    expect(search('決済失敗', store)[0]?.id).toBe(pack.id);
+    expect(search('画像変換', store)).toEqual([]);
+  });
+
+  it('returns only public metadata and marks purchases across sessions', () => {
+    const store = createInitialStore();
+    const pack = { ...store.packs[0], markdown: 'PRIVATE BODY', summary: 'PRIVATE SUMMARY', pages: [{ id: 'one', markdown: 'PRIVATE PAGE' }] };
+    store.packs = [pack];
+    const before = search('webhook signature verification failed', store);
+    expect(before).toHaveLength(1);
+    expect(before[0]).toEqual({ id: pack.id, title: pack.title, description: pack.domain, priceUsd: pack.priceUsd, score: 1, owned: false });
+    expect(JSON.stringify(before)).not.toMatch(/PRIVATE|markdown|summary|pages/);
+    store.ledger = [{ id: 'tx', packId: pack.id, sessionId: 'previous-session', at: 'date', amountUsd: 0.5, authorUsd: 0.45, feeUsd: 0.05, via: 'mcp', result: 'running', pagesUsed: [] }];
+    expect(search('webhook signature verification failed', store)[0].owned).toBe(true);
   });
 
   it('does not classify dates, UUIDs, and plain long numbers as phone numbers', () => {

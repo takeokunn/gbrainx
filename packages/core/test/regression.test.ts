@@ -27,10 +27,11 @@ describe('core regression boundaries', () => {
   it('applies the search threshold, ordering and five-result limit', () => {
     const template = createInitialStore().packs[0];
     const packs = ['alpha beta gamma delta epsilon', 'alpha beta', 'alpha beta gamma', 'alpha beta gamma delta', 'alpha', 'alpha', 'alpha beta gamma delta epsilon zeta'].map((signature, i) => ({ ...template, id: `p${i}`, title: '', nodes: [], errorSignatures: [signature] }));
-    const hits = search('alpha', packs);
-    expect(hits.map(({ pack }) => pack.id)).toEqual(['p4', 'p5', 'p1', 'p2', 'p3']);
-    expect(search('alpha', [packs[0]])[0].score).toBe(0.2);
-    expect(search('alpha', [packs[6]])).toEqual([]);
+    const store = createInitialStore();
+    const hits = search('alpha', { ...store, packs });
+    expect(hits.map(({ id }) => id)).toEqual(['p4', 'p5', 'p1', 'p2', 'p3']);
+    expect(search('alpha', { ...store, packs: [packs[0]] })[0].score).toBe(0.2);
+    expect(search('alpha', { ...store, packs: [packs[6]] })).toEqual([]);
   });
 
   it('rejects duplicate and empty kept pages and re-scrubs skill output', () => {
@@ -51,7 +52,7 @@ describe('core regression boundaries', () => {
       const plain = 'a'.repeat(length);
       scrubDetailed(plain, { terms: ['unmatched'], shared: [] });
       parse([{ name: 'example.md', markdown: '[['.repeat(length / 2) }]);
-      search(plain, [pack]);
+      search(plain, { ...createInitialStore(), packs: [pack] });
       scrubDetailed('eyJ'.repeat(Math.floor(length / 3)));
       return performance.now() - start;
     };

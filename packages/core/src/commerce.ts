@@ -1,8 +1,9 @@
-import type { Pack, Session, Store, Tx } from './index';
+import type { Session, Store, Tx } from './index';
 
-export type CommerceCode = 'pack_not_found' | 'invalid_amount' | 'insufficient_balance' | 'over_purchase_cap' | 'over_session_cap' | 'low_score' | 'not_purchased' | 'tx_not_found' | 'duplicate_tx_id' | 'revision_conflict';
+export type CommerceCode = 'pack_not_found' | 'page_not_found' | 'invalid_amount' | 'insufficient_balance' | 'over_purchase_cap' | 'over_session_cap' | 'low_score' | 'not_purchased' | 'tx_not_found' | 'duplicate_tx_id' | 'revision_conflict';
 export type CommerceFailure = { ok: false; code: CommerceCode; needsApproval?: true };
 export type BuyResult = { ok: true; store: Store; tx: Tx; rev: number; alreadyPurchased: boolean } | CommerceFailure;
+export type LoadResult = { ok: true; content: string; pages: string[] } | { ok: true; content: string; page: string } | CommerceFailure;
 
 function amount(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && Number.isSafeInteger(Math.round(value * 100)) && Math.round(value * 100) / 100 === value;
@@ -21,14 +22,14 @@ export function recordSearch(store: Store, sessionId: string, query: string, at:
   return { ...store, rev: store.rev + 1, sessions: putSession(store, updated) };
 }
 
-export function hasPurchased(store: Store, packId: string, sessionId: string): boolean {
-  return store.ledger.some((tx) => tx.packId === packId && tx.sessionId === sessionId);
+export function hasPurchased(store: Store, packId: string): boolean {
+  return store.ledger.some((tx) => tx.packId === packId);
 }
 
 export function decideBuy(store: Store, packId: string, sessionId: string, score: number): { ok: true } | CommerceFailure {
   const pack = store.packs.find((item) => item.id === packId);
   if (!pack) return { ok: false, code: 'pack_not_found' };
-  if (hasPurchased(store, packId, sessionId)) return { ok: true };
+  if (hasPurchased(store, packId)) return { ok: true };
   const spent = store.sessions.find((item) => item.id === sessionId)?.spentUsd ?? 0;
   if (![pack.priceUsd, store.wallet.buyerUsd, store.wallet.perPurchaseCapUsd, store.wallet.sessionCapUsd, spent].every(amount)) return { ok: false, code: 'invalid_amount' };
   const price = Math.round(pack.priceUsd * 100);
@@ -40,7 +41,7 @@ export function decideBuy(store: Store, packId: string, sessionId: string, score
 }
 
 export function buy(store: Store, packId: string, sessionId: string, via: 'web' | 'mcp', at: string, txId: string, expectedRev: number, score: number): BuyResult {
-  const existing = store.ledger.find((tx) => tx.packId === packId && tx.sessionId === sessionId);
+  const existing = store.ledger.find((tx) => tx.packId === packId);
   if (existing) return { ok: true, store, tx: existing, rev: store.rev, alreadyPurchased: true };
   if (store.rev !== expectedRev) return { ok: false, code: 'revision_conflict' };
   const decision = decideBuy(store, packId, sessionId, score);
@@ -56,14 +57,14 @@ export function buy(store: Store, packId: string, sessionId: string, via: 'web' 
   return { ok: true, store: next, tx, rev: next.rev, alreadyPurchased: false };
 }
 
-export function load(store: Store, packId: string, sessionId: string, at: string): { ok: true; store: Store; pack: Pack; tx: Tx } | CommerceFailure {
+export function load(store: Store, packId: string, page?: string): LoadResult {
   const pack = store.packs.find((item) => item.id === packId);
   if (!pack) return { ok: false, code: 'pack_not_found' };
-  const tx = store.ledger.find((item) => item.packId === packId && item.sessionId === sessionId);
-  if (!tx) return { ok: false, code: 'not_purchased' };
-  const session = sessionFor(store, sessionId, at);
-  const updated: Session = { ...session, calls: [...session.calls, { tool: 'load', at, summary: packId, txId: tx.id }] };
-  return { ok: true, store: { ...store, rev: store.rev + 1, sessions: putSession(store, updated) }, pack, tx };
+  if (!hasPurchased(store, packId)) return { ok: false, code: 'not_purchased' };
+  if (page === undefined) return { ok: true, content: pack.summary, pages: pack.pages.map((item) => item.id) };
+  const found = pack.pages.find((item) => item.id === page);
+  if (!found) return { ok: false, code: 'page_not_found' };
+  return { ok: true, content: found.markdown, page: found.id };
 }
 
 export function setTxResult(store: Store, txId: string, result: Tx['result'], pagesUsed: string[] = []): { ok: true; store: Store; tx: Tx } | CommerceFailure {

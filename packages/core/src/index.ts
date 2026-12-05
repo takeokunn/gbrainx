@@ -139,9 +139,11 @@ function similarity(a: Set<string>, b: Set<string>): number {
   for (const word of a) if (b.has(word)) intersection++;
   return intersection / (a.size + b.size - intersection);
 }
-export function search(query: string, packs: Pack[]): { pack: Pack; score: number }[] {
+export type SearchResult = { id: string; title: string; description: string; priceUsd: number; score: number; owned: boolean };
+export function search(query: string, store: Store): SearchResult[] {
   const queryWords = words(query);
-  return packs.map((pack) => ({ pack, score: Math.max(0, ...[...pack.errorSignatures, pack.title, ...pack.nodes].map((value) => similarity(queryWords, words(value)))) }))
+  const owned = new Set(store.ledger.map((tx) => tx.packId));
+  return store.packs.map((pack) => ({ id: pack.id, title: pack.title, description: pack.domain, priceUsd: pack.priceUsd, owned: owned.has(pack.id), score: Math.max(0, ...[...pack.errorSignatures, pack.title, ...pack.nodes].map((value) => similarity(queryWords, words(value)))) }))
     .filter(({ score }) => score >= 0.2).sort((a, b) => b.score - a.score).slice(0, 5);
 }
 

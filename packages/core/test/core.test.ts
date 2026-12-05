@@ -127,8 +127,8 @@ describe('pack and search', () => {
     expect(store.packs).toHaveLength(2);
     expect(store.packs.every((pack) => pack.author === 'seed')).toBe(true);
     expect(store.wallet).toEqual({ buyerUsd: 10, perPurchaseCapUsd: 1, sessionCapUsd: 3 });
-    const hits = search('duplicate charge', [...store.packs, demoPack()]);
-    expect(hits[0].pack.title).toBe('Stripe Double-Charge Prevention');
+    const hits = search('duplicate charge', { ...store, packs: [...store.packs, demoPack()] });
+    expect(hits[0].title).toBe('Stripe Double-Charge Prevention');
     expect(hits[0].score).toBeGreaterThanOrEqual(0.2);
   });
 });
