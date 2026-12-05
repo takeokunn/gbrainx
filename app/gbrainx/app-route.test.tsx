@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
+import { createInitialStore } from "../../packages/core/src/index";
 import Gbrainx from "../routes/gbrainx";
 
 const CJK = /[぀-ヿ一-鿿]/;
@@ -57,5 +58,27 @@ it("switches to Japanese with the JA button", async () => {
 it("renders Japanese with ?lang=ja", async () => {
   const { container, root } = await render("/app?lang=ja");
   expect(container.textContent).toContain("フォルダを選ぶ");
+  await act(async () => root.unmount());
+});
+
+it("Start over on Earnings returns the wallet, the ledger and the packs to the initial store", async () => {
+  vi.useFakeTimers();
+  const { container, root } = await render("/app");
+  const click = async (label: string) => act(async () => { Array.from(container.querySelectorAll("button")).find((element) => element.textContent?.includes(label))!.click(); });
+  const stored = () => JSON.parse(window.localStorage.getItem("gbrainx:v1")!) as ReturnType<typeof createInitialStore>;
+  await click("Try with the sample GBrain");
+  await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+  await click("Confirm and publish");
+  await click("Buy");
+  await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+  await click("See earnings");
+  expect(stored().ledger).toHaveLength(1);
+  await click("Start over");
+  const initial = createInitialStore();
+  expect(stored().ledger).toEqual([]);
+  expect(stored().sessions).toEqual([]);
+  expect(stored().wallet).toEqual(initial.wallet);
+  expect(stored().packs.map((pack) => pack.id)).toEqual(initial.packs.map((pack) => pack.id));
+  expect(container.querySelector('[data-testid="upload-box"]')).not.toBeNull();
   await act(async () => root.unmount());
 });

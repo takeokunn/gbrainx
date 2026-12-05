@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createInitialStore, parse, previewPackRedactions } from "../../packages/core/src/index";
-import { buildFactoryPackInput, createFactoryPack, factoryReducer, initialFactoryState, type FactoryState } from "./factory-state";
+import { buildFactoryPackInput, createFactoryPack, factoryReducer, initialFactoryState, reviewTag, type FactoryState } from "./factory-state";
 
 const pages = parse([
   { name: "a.md", markdown: "# Guide\n\n## symptom\nDuplicate charge. Retry charge. Charge repeated.\n\n## cause\nRetry lacks a key.\n\n## fix\nUse orderKey and event.id.\n\nSee [[b]]" },
@@ -125,5 +125,15 @@ describe("factory state", () => {
     const reset = factoryReducer(edited, { type: "reset" });
     expect(reset.pages).toEqual([]);
     expect(reset).toEqual(initialFactoryState);
+  });
+
+  it("tags a Keep that the finished run dropped for having no links", () => {
+    const paragraph = { id: "orphan#1", pageId: "orphan", markdown: "Note.", class: "personal" as const, confidence: 0.5, reason: "", keep: false, confirmed: true };
+    expect(reviewTag(paragraph, {}, true)).toBe("recDrop");
+    expect(reviewTag(paragraph, { "orphan#1": false }, true)).toBe("dropOk");
+    expect(reviewTag(paragraph, { "orphan#1": true }, false)).toBe("keepOk");
+    expect(reviewTag(paragraph, { "orphan#1": true }, true)).toBe("keptIsolated");
+    expect(reviewTag({ ...paragraph, keep: true }, { "orphan#1": true }, true)).toBe("keepOk");
+    expect(reviewTag({ ...paragraph, class: "expertise", keep: true }, {}, true)).toBe("recKeep");
   });
 });

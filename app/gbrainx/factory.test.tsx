@@ -16,7 +16,7 @@ async function mount(lang: Lang, published: Published[] = []) {
   let factory!: ReturnType<typeof useFactory>;
   function Harness() {
     factory = useFactory(vi.fn(), lang);
-    return <FactoryScreen factory={factory} ready publish={(draft) => published.push({ draft })} />;
+    return <FactoryScreen factory={factory} ready onStartOver={factory.reset} publish={(draft) => published.push({ draft })} />;
   }
   container = document.createElement("div");
   document.body.appendChild(container);

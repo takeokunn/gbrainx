@@ -291,6 +291,8 @@ export function AskButtons({ t, selected, disabled, onKeep, onDrop }: { t: Dict;
 
 export interface FactorySlots {
   leftBody?: ReactNode;
+  // A class on the gates card so a host page can size or reorder it; /demo leaves it unset.
+  centerClassName?: string;
   button?: { label: ReactNode; disabled: boolean; opacity?: number; onClick?: () => void };
   pack?: { title: string; lines: string[]; price: string; unit: string; buttonLabel: string; disabled?: boolean; note?: ReactNode; onClick: () => void };
   results?: Partial<Record<"distill" | "scrub" | "eval", { meta: string; metaColor?: string; children: ReactNode }>>;
@@ -382,6 +384,7 @@ export function FactoryView({ view, data, slots = {} }: { view: DemoView; data: 
         </section>
 
         <section
+          className={slots.centerClassName}
           style={{
             ...panel,
             flex: "999 1 520px",

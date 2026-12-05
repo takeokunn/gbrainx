@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { resolveLink, type DistilledField, type Pack } from "../../packages/core/src/index";
-import { factoryReducer, initialFactoryState, isKept, LIST_PRICE_USD, type FactoryState } from "./factory-state";
+import { factoryReducer, initialFactoryState, isKept, LIST_PRICE_USD, reviewTag, type FactoryState } from "./factory-state";
 import { firstBlocker, issueMessage } from "./blockers";
 import { FIELDS } from "./pipeline";
 import { createFactoryClient, type FactoryClient } from "./factory-client";
@@ -181,6 +181,7 @@ function PickButton({ label, disabled, directory, onFiles }: { label: string; di
       type="file"
       multiple
       disabled={disabled}
+      aria-label={label}
       accept={directory ? undefined : ".md,.markdown,text/markdown"}
       ref={(element) => { if (directory) element?.setAttribute("webkitdirectory", ""); }}
       onChange={(event) => { const input = event.currentTarget; const files = Array.from(input.files ?? []); input.value = ""; onFiles(files); }}
@@ -223,7 +224,20 @@ function ImportSummary({ progress, t }: { progress: ImportProgress; t: ReturnTyp
   </div>;
 }
 
-function MemoryBody({ factory, chips }: { factory: Factory; chips: ReturnType<typeof chipViews> }) {
+// A long list scrolls inside the card so the gates stay in view; while it scrolls, the box itself takes focus so the keyboard can scroll it.
+function ChipScroll({ label, children }: { label: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useLayoutEffect(() => {
+    const measure = () => { const element = box.current; if (element) setScrolls(element.scrollHeight > element.clientHeight); };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  });
+  return <div ref={box} className="app-chips" data-testid="chip-scroll" role="region" aria-label={label} tabIndex={scrolls ? 0 : undefined}>{children}</div>;
+}
+
+function MemoryBody({ factory, chips, onStartOver }: { factory: Factory; chips: ReturnType<typeof chipViews>; onStartOver: () => void }) {
   const { state, gate } = factory;
   const t = getT(factory.lang);
   const dt = getDict(factory.lang);
@@ -246,19 +260,22 @@ function MemoryBody({ factory, chips }: { factory: Factory; chips: ReturnType<ty
   };
   const pageParagraphs = (pageId: string) => state.paragraphs.filter((paragraph) => paragraph.pageId === pageId && paragraph.class === "expertise").map((paragraph) => paragraph.id);
   return <>
-    <ChipList chips={chips.slice(0, CHIP_CAP)} busy={busy} label={(chip) => fill(chip.keep ? dt.prune : dt.keepIt, { id: chip.id })} onToggle={(id) => factory.choose(pageParagraphs(id), !chips.find((chip) => chip.id === id)!.keep)} />
+    <ChipScroll label={t.chipsLabel}>
+      <ChipList chips={chips.slice(0, CHIP_CAP)} busy={busy} label={(chip) => fill(chip.keep ? dt.prune : dt.keepIt, { id: chip.id })} onToggle={(id) => factory.choose(pageParagraphs(id), !chips.find((chip) => chip.id === id)!.keep)} />
+    </ChipScroll>
     {chips.length > CHIP_CAP && <span style={{ fontFamily: MONO, fontSize: 12, color: palette.muted }}>{fill(t.moreChips, { n: chips.length - CHIP_CAP })}</span>}
     <ChipLegend t={dt} />
     {state.paragraphs.length > 0 && (seen || !busy) && <ParagraphSection title={dt.paraTitle} status={fill(t.reviewSummary, { n: asks.length - chosen, m: chosen })} statusColor={palette.greenText}>
       {droppedAuto > 0 && <span style={{ fontSize: 12, color: palette.muted, lineHeight: 1.5 }}>{fill(t.autoDropped, { n: droppedAuto })}</span>}
       {asks.slice(0, cardLimit).map((paragraph) => {
         const wanted = isKept(paragraph, state.choices);
+        const tag = reviewTag(paragraph, state.choices, gate === 5);
         const excerpt = paragraph.markdown.replace(/^#{1,6}\s+/gm, "").replace(/\s+/g, " ").slice(0, 120);
         return <div key={paragraph.id} data-testid={`paragraph-${paragraph.id}`}>
           <ParagraphCard
             id={paragraph.id}
-            tag={state.choices[paragraph.id] === undefined ? (wanted ? t.recKeep : t.recDrop) : wanted ? dt.tagKeepOk : dt.tagDropOk}
-            kind={wanted ? "keep" : "drop"}
+            tag={{ recKeep: t.recKeep, recDrop: t.recDrop, keepOk: dt.tagKeepOk, dropOk: dt.tagDropOk, keptIsolated: t.tagKeptIsolated }[tag]}
+            kind={wanted && tag !== "keptIsolated" ? "keep" : "drop"}
             reason={<>{t.askReason}<br />“{excerpt}”{wanted && !paragraph.keep && gate === 5 && <><br />{t.isolatedNote}</>}{!wanted && gate === 5 && wouldBeIsolated(paragraph.pageId) && <><br />{t.keepNoEffect}</>}</>}
             controls={<AskButtons t={dt} disabled={busy} selected={wanted ? "keep" : "drop"} onKeep={() => factory.choose([paragraph.id], true)} onDrop={() => factory.choose([paragraph.id], false)} />}
           />
@@ -267,7 +284,7 @@ function MemoryBody({ factory, chips }: { factory: Factory; chips: ReturnType<ty
       {asks.length > cardLimit && <button type="button" className="fv-chip" onClick={() => setCardLimit((limit) => limit + CARD_STEP)} style={{ minHeight: 34, border: `1px solid ${palette.border}`, background: palette.white, color: palette.navy, borderRadius: 999, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{fill(t.showMoreCards, { n: Math.min(CARD_STEP, asks.length - cardLimit) })}</button>}
     </ParagraphSection>}
     {factory.importProgress && !factory.importing && <ImportSummary progress={factory.importProgress} t={t} />}
-    <button type="button" className="fv-chip" data-testid="start-over" onClick={factory.reset} style={{ alignSelf: "flex-start", minHeight: 34, padding: "0 14px", border: `1px solid ${palette.border}`, background: palette.white, color: palette.navy, borderRadius: 999, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{t.startOver}</button>
+    <button type="button" className="fv-chip" data-testid="start-over" onClick={onStartOver} style={{ alignSelf: "flex-start", minHeight: 34, padding: "0 14px", border: `1px solid ${palette.border}`, background: palette.white, color: palette.navy, borderRadius: 999, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{t.startOver}</button>
   </>;
 }
 
@@ -326,7 +343,7 @@ function EvalBody({ state, lang }: { state: FactoryState; lang: Lang }) {
   </>;
 }
 
-export function FactoryScreen({ factory, ready, publish }: { factory: Factory; ready: boolean; publish: (draft: Pack) => void }) {
+export function FactoryScreen({ factory, ready, publish, onStartOver }: { factory: Factory; ready: boolean; publish: (draft: Pack) => void; onStartOver: () => void }) {
   const { state, gate, blocker } = factory;
   const t = getT(factory.lang);
   const dt = getDict(factory.lang);
@@ -359,13 +376,13 @@ export function FactoryScreen({ factory, ready, publish }: { factory: Factory; r
     results: resultView(gate as FactoryPhase),
   };
 
-  const slots: FactorySlots = {};
+  const slots: FactorySlots = { centerClassName: "app-center" };
   slots.button = !loaded
     ? { label: t.hintUpload, disabled: true, opacity: 0.6 }
     : finished ? { label: blocker ? t.gateFailed : t.doneLabel, disabled: true, opacity: blocker ? 1 : 0.55 }
       : { label: fill(t.runningN, { n: gate }), disabled: true, opacity: 0.6 };
   if (!loaded) slots.leftBody = <UploadBox factory={factory} />;
-  else slots.leftBody = <MemoryBody factory={factory} chips={chips} />;
+  else slots.leftBody = <MemoryBody factory={factory} chips={chips} onStartOver={onStartOver} />;
   if (loaded && finished) {
     const kept = state.pages.filter((page) => page.keep);
     const cited = state.distilled ? FIELDS.reduce((sum, field) => sum + state.distilled!.fields[field].filter((entry) => entry.text.trim()).length, 0) : 0;
@@ -388,7 +405,13 @@ export function FactoryScreen({ factory, ready, publish }: { factory: Factory; r
   if (state.scrub && state.preview) slots.results.scrub = { meta: fill(t.scrubMetaReal, { n: state.scrub.result.remaining }), metaColor: state.scrub.result.remaining === 0 ? palette.greenText : palette.redText, children: <ScrubBody state={state} lang={factory.lang} /> };
   if (state.evaluation.static && state.preview) slots.results.eval = { meta: state.evaluation.static.passed && state.evaluation.keyword?.passed ? dt.evalMetaDone : "—", children: <EvalBody state={state} lang={factory.lang} /> };
 
-  const css = `.app-pick{margin:0;position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 14px;border:1.5px solid ${palette.navy};border-radius:999px;background:${palette.white};color:${palette.navy};font-size:12px;font-weight:700;cursor:pointer}.app-pick:hover:not([data-disabled]){border-color:${palette.blue}}.app-pick:focus-within{outline:2px solid ${palette.navy};outline-offset:2px}.app-pick[data-disabled]{opacity:.5;cursor:default}.app-solid{min-height:34px;padding:0 14px;border:0;border-radius:999px;background:${palette.navy};color:${palette.white};font:inherit;font-size:12px;font-weight:700;cursor:pointer}.app-solid:disabled{opacity:.5;cursor:default}.app-factory textarea:focus-visible{outline:2px solid ${palette.navy};outline-offset:1px}`;
+  const css = `.app-pick{margin:0;position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 14px;border:1.5px solid ${palette.navy};border-radius:999px;background:${palette.white};color:${palette.navy};font-size:12px;font-weight:700;cursor:pointer}.app-pick:hover:not([data-disabled]){border-color:${palette.blue}}.app-pick:focus-within{outline:2px solid ${palette.navy};outline-offset:2px}.app-pick[data-disabled]{opacity:.5;cursor:default}.app-solid{min-height:34px;padding:0 14px;border:0;border-radius:999px;background:${palette.navy};color:${palette.white};font:inherit;font-size:12px;font-weight:700;cursor:pointer}.app-solid:disabled{opacity:.5;cursor:default}.app-factory textarea:focus-visible{outline:2px solid ${palette.navy};outline-offset:1px}`
+    // The chip list scrolls after about six rows, so the sample still fits; the padding keeps a focused chip's ring inside the clipped box.
+    + `.app-chips{max-height:272px;overflow-y:auto;overscroll-behavior:contain;padding:4px;margin:-4px}.app-chips:focus-visible{outline:2px solid ${palette.navy};outline-offset:2px}`
+    // A tall memory card would stretch the gates card and centre the gates below the fold; when the cards stack, the gates come first once a brain is loaded.
+    + `.app-center{max-height:max(400px,calc(100vh - 140px))}@media(max-width:907px){.app-factory[data-phase] .app-center{order:-1}}`
+    // The navy ring of /demo is invisible on the navy pack card.
+    + `.app-factory [data-pack=verified] button:focus-visible{outline:2px solid ${palette.white};outline-offset:3px}`;
   return <section className="app-factory" aria-labelledby="factory" data-testid={loaded ? "review-screen" : undefined} data-phase={loaded ? (finished ? "ready" : "running") : undefined}>
     <style>{css}</style>
     <h2 id="factory" className="app-vh">{t.factoryTitle}</h2>

@@ -57,6 +57,17 @@ export const recommendedKeep = (paragraph: Paragraph) => paragraph.class === "ex
 export const isKept = (paragraph: Paragraph, choices: Record<string, boolean>) =>
   (paragraph.class === "expertise" || paragraph.class === "personal") && (choices[paragraph.id] ?? recommendedKeep(paragraph));
 
+export type ReviewTag = "recKeep" | "recDrop" | "keepOk" | "dropOk" | "keptIsolated";
+
+// The tag on a flagged paragraph's card. `settled` is true once the last run finished; then a Keep the run dropped
+// for having no links says so, in step with the pack line that counts it.
+export function reviewTag(paragraph: Paragraph, choices: Record<string, boolean>, settled: boolean): ReviewTag {
+  const wanted = isKept(paragraph, choices);
+  if (choices[paragraph.id] === undefined) return wanted ? "recKeep" : "recDrop";
+  if (!wanted) return "dropOk";
+  return settled && !paragraph.keep ? "keptIsolated" : "keepOk";
+}
+
 // The listed price of every pack made here, in USD.
 export const LIST_PRICE_USD = 0.5;
 
