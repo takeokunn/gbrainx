@@ -51,6 +51,8 @@
 | D27 | 15:50 | - | `typeform-button.tsx` のクリックのテストに jsdom を使う。A: `jsdom` を devDependency に足し、テストを `// @vitest-environment jsdom` で書く | orchestrator |
 | D28 | 16:17 | G2 | A: ルートと両 npm パッケージのライセンスを MIT とする | operator |
 
+- core の時間上限テスト（`packages/core/test/regression.test.ts`、`packages/core/test/search-input.test.ts`）は、マシン全体に負荷がかかると落ちる。合否の基準は CI の単独実行とし、テストは変えない。
+
 ## Stops
 
 | 時刻 | 誰が | 種類 | 内容 |
