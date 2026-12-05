@@ -7,6 +7,10 @@ describe("seller landing page", () => {
   it("has matching dictionary keys for both languages", () => {
     expect(Object.keys(sellerCopy("ja")).sort()).toEqual(Object.keys(sellerCopy("en")).sort());
   });
+  it("shows language buttons in EN, JA order", () => {
+    const html = renderToStaticMarkup(<Seller lang="en" onLang={() => {}} />);
+    expect(html).toMatch(/aria-pressed="true">EN<\/button><button[^>]*aria-pressed="false">JA<\/button>/);
+  });
   it.each([
     ["ja", "GBrain 公式リポジトリ（Garry Tan 氏作）の README より"],
     ["en", "From the official GBrain README, by Garry Tan"],
