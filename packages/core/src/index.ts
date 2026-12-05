@@ -1,3 +1,8 @@
+import { scrubDetailed } from './scrub';
+export * from './scrub';
+export * from './prune';
+export * from './distill';
+
 export type PageClass = 'expertise' | 'personal' | 'customer' | 'secret';
 export type Page = { id: string; title: string; markdown: string; links: string[]; class: PageClass; keep: boolean };
 export type Pack = {
@@ -18,25 +23,9 @@ export type Store = {
   ledger: Tx[]; sessions: Session[];
 };
 
-const rules: { kind: string; pattern: RegExp }[] = [
-  { kind: 'STRIPE_KEY', pattern: /sk_(?:live|test)_[0-9A-Za-z]{8,}/g },
-  { kind: 'AWS_KEY', pattern: /AKIA[0-9A-Z]{16}/g },
-  { kind: 'GITHUB_TOKEN', pattern: /gh[pousr]_[0-9A-Za-z]{20,}/g },
-  { kind: 'JWT', pattern: /eyJ[\w-]+\.[\w-]+\.[\w-]+/g },
-  { kind: 'EMAIL', pattern: /[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g },
-  { kind: 'HOST', pattern: /[\w.-]+\.(?:local|internal|corp)\b/gi },
-  { kind: 'IP', pattern: /\b(?:\d{1,3}\.){3}\d{1,3}\b/g },
-];
-
 export function scrub(markdown: string): { markdown: string; scrubbed: { kind: string; count: number }[]; remaining: number } {
-  const scrubbed: { kind: string; count: number }[] = [];
-  for (const { kind, pattern } of rules) {
-    let count = 0;
-    markdown = markdown.replace(pattern, () => { count++; return `[REDACTED_${kind}]`; });
-    if (count) scrubbed.push({ kind, count });
-  }
-  const remaining = rules.reduce((sum, { pattern }) => sum + [...markdown.matchAll(pattern)].length, 0);
-  return { markdown, scrubbed, remaining };
+  const result = scrubDetailed(markdown);
+  return { markdown: result.markdown.replace(/\[REDACTED_([A-Z_]+)_\d+\]/g, '[REDACTED_$1]'), scrubbed: result.scrubbed, remaining: result.remaining };
 }
 
 export function classify(page: Page): PageClass {

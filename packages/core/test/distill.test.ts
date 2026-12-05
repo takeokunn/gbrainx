@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { parse } from '../src';
+import { classifyParagraphs } from '../src/prune';
+import { checkDistillation, distill, distilledMarkdown, evaluateKeywords, evaluateStatic } from '../src/distill';
+
+const pages = parse([
+  { name: 'first.md', markdown: '## 症状\nPayment failed 123 src/log. Retry failed. Duplicate request.\n\n## 原因\nThe key differs.\n\n## 直し方\nUse orderKey. [[second]]' },
+  { name: 'second.md', markdown: '## Avoid\nAvoid retries without a key.\n\n## Verify\nCheck event.id. [[first]]' },
+]);
+
+function example() { return distill(pages); }
+
+describe('distillation', () => {
+  it('extracts the five headings with paragraph citations and normalized signatures', () => {
+    const pack = example();
+    expect(pack.fields.symptom).toEqual([{ text: 'Payment failed 123 src/log. Retry failed. Duplicate request.', sourceId: 'first#1' }]);
+    expect(pack.fields.cause[0].sourceId).toBe('first#2');
+    expect(pack.fields.fix[0].sourceId).toBe('first#3');
+    expect(pack.fields.avoid[0].sourceId).toBe('second#1');
+    expect(pack.fields.verify[0].sourceId).toBe('second#2');
+    expect(pack.errorSignatures).toEqual(['Payment failed', 'Retry failed', 'Duplicate request']);
+    expect(distilledMarkdown(pack)).toContain('Retry failed. [first#1]');
+    expect(distilledMarkdown(pack)).toContain('Duplicate request. [first#1]');
+    expect(distilledMarkdown(pack)).toContain('Check event.id. [second#2]');
+    expect(checkDistillation(pack)).toEqual({ cited: true, withinLength: true, connected: true, passed: true });
+  });
+
+  it('leaves unmatched fields empty and omits dropped paragraphs', () => {
+    const paragraphs = classifyParagraphs(pages);
+    paragraphs.find((paragraph) => paragraph.id === 'first#2')!.keep = false;
+    const pack = distill(pages, paragraphs);
+    expect(pack.fields.cause).toEqual([]);
+    expect(distilledMarkdown(pack)).not.toContain('The key differs');
+    expect(evaluateStatic({ pack, testNames: [], testCode: [] }).format).toBe(false);
+  });
+
+  it('fails missing or invalid citations, excessive length and isolated nodes', () => {
+    const pack = example();
+    pack.fields.fix[0].sourceId = 'missing#1';
+    expect(checkDistillation(pack).cited).toBe(false);
+    pack.fields.fix[0].sourceId = 'first#3';
+    pack.fields.fix[0].text = 'x'.repeat(8001);
+    expect(checkDistillation(pack).withinLength).toBe(false);
+    pack.nodes.push({ id: 'isolated', links: [] });
+    expect(checkDistillation(pack).connected).toBe(false);
+  });
+});
+
+describe('evaluation', () => {
+  it('passes a complete pack and checks all keywords', () => {
+    const pack = example();
+    expect(evaluateStatic({ pack, testNames: ['unrelated test'], testCode: ['assert(false)'] }).passed).toBe(true);
+    expect(evaluateKeywords(distilledMarkdown(pack), ['orderKey', 'event.id'])).toEqual({ passed: true, missing: [] });
+    expect(evaluateKeywords(distilledMarkdown(pack), ['orderKey', 'absent'])).toEqual({ passed: false, missing: ['absent'] });
+    expect(evaluateKeywords(distilledMarkdown(pack), []).passed).toBe(false);
+  });
+
+  it('rejects copied test material and rescans the body and dictionary', () => {
+    const pack = example();
+    expect(evaluateStatic({ pack, testNames: ['Duplicate request'], testCode: [] }).copying).toBe(false);
+    expect(evaluateStatic({ pack, testNames: [], testCode: ['Use orderKey'] }).copying).toBe(false);
+    expect(evaluateStatic({ pack, testNames: [], testCode: [], dictionary: { terms: ['orderKey'], shared: [] } }).rescan).toBe(false);
+    pack.fields.fix[0].text = 'sk_' + 'test_' + 'A'.repeat(8);
+    expect(evaluateStatic({ pack, testNames: [], testCode: [] }).rescan).toBe(false);
+  });
+});

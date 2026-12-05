@@ -1,0 +1,44 @@
+import { classify, type Page, type PageClass } from './index';
+
+export type Paragraph = {
+  id: string;
+  pageId: string;
+  markdown: string;
+  class: PageClass;
+  confidence: number;
+  reason: string;
+  keep: boolean;
+  confirmed: boolean;
+};
+
+export function classifyParagraphs(pages: Page[]): Paragraph[] {
+  const incoming = new Map<string, Page[]>();
+  for (const page of pages) {
+    for (const link of new Set(page.links)) {
+      if (link === page.id) continue;
+      const sources = incoming.get(link) ?? [];
+      sources.push(page);
+      incoming.set(link, sources);
+    }
+  }
+
+  return pages.flatMap((page) => {
+    const sources = incoming.get(page.id) ?? [];
+    const needsContextReview = sources.length > 0 && sources.every((source) => source.class === 'personal' || source.class === 'customer');
+    return page.markdown.split(/\r?\n[\t ]*\r?\n/).map((text) => text.trim()).filter(Boolean).map((markdown, index) => {
+      const kind = classify({ ...page, markdown });
+      const reason = needsContextReview
+        ? 'Only personal or customer pages link to this page.'
+        : ({ secret: 'Contains sensitive data.', customer: 'Matches customer information.', personal: 'Matches personal notes.', expertise: 'No personal, customer, or secret rule matched.' })[kind];
+      return { id: `${page.id}#${index + 1}`, pageId: page.id, markdown, class: kind, confidence: needsContextReview ? 0.6 : 0.95, reason, keep: kind === 'expertise', confirmed: false };
+    });
+  });
+}
+
+export function hasUnconfirmedParagraphs(paragraphs: Paragraph[]): boolean {
+  return paragraphs.some((paragraph) => paragraph.confidence < 0.7 && !paragraph.confirmed);
+}
+
+export function passesPruning(paragraphs: Paragraph[]): boolean {
+  return !hasUnconfirmedParagraphs(paragraphs) && !paragraphs.some((paragraph) => paragraph.keep && (paragraph.class === 'customer' || paragraph.class === 'secret'));
+}
