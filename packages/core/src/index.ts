@@ -1,4 +1,4 @@
-import { buildForbiddenDictionary, rescan, scrubDetailed, type ForbiddenDictionary } from './scrub';
+import { buildForbiddenDictionary, rescan, scrubDetailed, scrubOnly, type ForbiddenDictionary } from './scrub';
 import { buy } from './commerce';
 import { checkDistillation, distilledMarkdown, evaluateKeywords, evaluateStatic, type DistilledField, type DistilledPack } from './distill';
 import { classifyParagraphs } from './prune';
@@ -44,11 +44,11 @@ function isPurchased(markdown: string): boolean {
 
 export function classify(page: Page): PageClass {
   if (page.class === 'purchased' || isPurchased(page.markdown)) return 'purchased';
-  const scrubbed = scrubDetailed(page.markdown);
+  const scrubbed = scrubOnly(page.markdown);
   const sensitive = (kind: string) => kind !== 'HOME_PATH' && kind !== 'GBRAIN_PATH' && kind !== 'SOURCE';
   if (scrubbed.scrubbed.some(({ kind }) => sensitive(kind))
     || scrubbed.changes.some(({ kind, before }) => (kind === 'SOURCE' || kind === 'GBRAIN_PATH')
-      && scrubDetailed(kind === 'GBRAIN_PATH' ? before.replace(/^~[\\/]\.gbrain[\\/]?/i, '') : before)
+      && scrubOnly(kind === 'GBRAIN_PATH' ? before.replace(/^~[\\/]\.gbrain[\\/]?/i, '') : before)
         .scrubbed.some((entry) => sensitive(entry.kind)))) return 'secret';
   const phone = [...page.markdown.matchAll(/\+?\d[\d ()-]*/g)].some((match) => {
     let candidate = match[0].trimEnd();
@@ -122,7 +122,7 @@ function buildPack(pages: Page[], input: PackInput): { pack: Pack; redactions: P
   const checkRemaining = (value: string, remaining: number, location: StaticEvaluationIssue['location']) => {
     if (!remaining) return;
     const issues: StaticEvaluationIssue[] = [];
-    if (scrubDetailed(value, dictionary).changes.some(({ kind }) => kind === 'NAME')) issues.push({ code: 'forbidden_term', location });
+    if (scrubOnly(value, dictionary).changes.some(({ kind }) => kind === 'NAME')) issues.push({ code: 'forbidden_term', location });
     if (rescan(value) > 0 || !issues.length) issues.push({ code: 'rescan', location });
     throw new StaticEvaluationError(issues, 'Sensitive data remains after scrubbing');
   };
@@ -133,7 +133,7 @@ function buildPack(pages: Page[], input: PackInput): { pack: Pack; redactions: P
   };
   const metadata = [input.title, input.version, input.domain, ...input.errorSignatures, input.eval.without, input.eval.with, input.createdAt, ...kept.map((page) => page.id)];
   const metadataIssues: StaticEvaluationIssue[] = [];
-  if (metadata.some((value) => scrubDetailed(value, dictionary).changes.some(({ kind }) => kind === 'NAME'))) metadataIssues.push({ code: 'forbidden_term', location: 'metadata' });
+  if (metadata.some((value) => scrubOnly(value, dictionary).changes.some(({ kind }) => kind === 'NAME'))) metadataIssues.push({ code: 'forbidden_term', location: 'metadata' });
   if (metadata.some((value) => scrub(value).scrubbed.length > 0)) metadataIssues.push({ code: 'rescan', location: 'metadata' });
   if (metadataIssues.length) throw new StaticEvaluationError(metadataIssues, 'Sensitive data in pack metadata');
   const byId = new Map(kept.map((page) => [page.id, page]));
@@ -224,7 +224,7 @@ function buildPack(pages: Page[], input: PackInput): { pack: Pack; redactions: P
   for (const page of safePages) if (targets.some((target) => page.markdown.includes(target))) issues.push({ code: 'page_copying', location: { pageId: page.id } });
   const outputs = [{ text: summary, location: 'summary' as const }, { text: result.markdown, location: 'markdown' as const }, ...safePages.map((page) => ({ text: page.markdown, location: { pageId: page.id } }))];
   for (const output of outputs) {
-    if (scrubDetailed(output.text, dictionary).changes.some(({ kind }) => kind === 'NAME')) issues.push({ code: 'forbidden_term', location: output.location });
+    if (scrubOnly(output.text, dictionary).changes.some(({ kind }) => kind === 'NAME')) issues.push({ code: 'forbidden_term', location: output.location });
     if (rescan(output.text) > 0) issues.push({ code: 'rescan', location: output.location });
   }
   if (issues.length) throw new StaticEvaluationError(issues);

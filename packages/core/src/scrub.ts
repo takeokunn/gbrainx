@@ -4,19 +4,25 @@ export type ScrubChange = { kind: string; before: string; after: string };
 export type ScrubResult = { markdown: string; scrubbed: { kind: string; count: number }[]; changes: ScrubChange[]; remaining: number };
 export type ForbiddenDictionary = { terms: string[]; shared: string[] };
 
-const patterns: { kind: string; pattern: RegExp; group?: number }[] = [
-  { kind: 'STRIPE_KEY', pattern: /\bsk_(?:live|test)_[0-9A-Za-z]{8,}/g },
-  { kind: 'API_KEY', pattern: /\bsk-[0-9A-Za-z_-]{16,}/g },
-  { kind: 'AWS_KEY', pattern: /AKIA[0-9A-Z]{16}/g },
-  { kind: 'GITHUB_TOKEN', pattern: /\bgh[pousr]_[0-9A-Za-z]{20,}/g },
-  { kind: 'JWT', pattern: /(?<![\w-])eyJ[\w-]+\.[\w-]+\.[\w-]+/g },
-  { kind: 'CONNECTION', pattern: /\b[a-zA-Z][a-zA-Z0-9+.-]{0,31}:\/\/[^\s/@]+@/g },
-  { kind: 'QUERY_TOKEN', pattern: /[?&](?:access_token|token|api_key|apikey|key|secret|password)=([^&#\s]+)/gi, group: 1 },
-  { kind: 'ENV', pattern: /^[ \t]*(?:export[ \t]+)?[A-Za-z_][A-Za-z0-9_]{0,127}[ \t]*=[ \t]*("[^\r\n]*|'[^\r\n]*|[^\s#]+)/gm, group: 1 },
-  { kind: 'EMAIL', pattern: /[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,8}/g },
-  { kind: 'HOST', pattern: /[\w.-]{1,253}\.(?:local|internal|corp)\b/gi },
+// `needle` is necessary for a match: when it is absent the (slow) pattern cannot match and is skipped.
+const patterns: { kind: string; pattern: RegExp; group?: number; needle?: string | RegExp }[] = [
+  { kind: 'STRIPE_KEY', pattern: /\bsk_(?:live|test)_[0-9A-Za-z]{8,}/g, needle: 'sk_' },
+  { kind: 'API_KEY', pattern: /\bsk-[0-9A-Za-z_-]{16,}/g, needle: 'sk-' },
+  { kind: 'AWS_KEY', pattern: /AKIA[0-9A-Z]{16}/g, needle: 'AKIA' },
+  { kind: 'GITHUB_TOKEN', pattern: /\bgh[pousr]_[0-9A-Za-z]{20,}/g, needle: /gh[pousr]_/ },
+  { kind: 'JWT', pattern: /(?<![\w-])eyJ[\w-]+\.[\w-]+\.[\w-]+/g, needle: 'eyJ' },
+  { kind: 'CONNECTION', pattern: /\b[a-zA-Z][a-zA-Z0-9+.-]{0,31}:\/\/[^\s/@]+@/g, needle: '://' },
+  { kind: 'QUERY_TOKEN', pattern: /[?&](?:access_token|token|api_key|apikey|key|secret|password)=([^&#\s]+)/gi, group: 1, needle: /[?&](?:access_token|token|api_key|apikey|key|secret|password)=/i },
+  { kind: 'ENV', pattern: /^[ \t]*(?:export[ \t]+)?[A-Za-z_][A-Za-z0-9_]{0,127}[ \t]*=[ \t]*("[^\r\n]*|'[^\r\n]*|[^\s#]+)/gm, group: 1, needle: '=' },
+  { kind: 'EMAIL', pattern: /[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,8}/g, needle: '@' },
+  { kind: 'HOST', pattern: /[\w.-]{1,253}\.(?:local|internal|corp)\b/gi, needle: /\.(?:local|internal|corp)\b/i },
   { kind: 'IP', pattern: /\b(?:\d{1,3}\.){3}\d{1,3}\b/g },
 ];
+
+// A greedy {20,} match always starts at the beginning of a run; anchoring there avoids retrying every offset inside short words.
+const entropyToken = /(?<![A-Za-z0-9+/_=-])[A-Za-z0-9+/_=-]{20,}/g;
+
+const present = (text: string, needle?: string | RegExp) => needle === undefined || (typeof needle === 'string' ? text.includes(needle) : needle.test(text));
 
 function entropy(value: string): number {
   const counts = new Map<string, number>();
@@ -30,6 +36,8 @@ const homePath = /(?:\/(?:Users|home)\/[^/\s\\]+(?:\/|\\)|\b[A-Za-z]:\\Users\\[^
 const gbrainPath = /~[\\/]\.gbrain(?:[\\/](?:\\[ \t]|[^\s\]})"'<>,;])*)?(?=$|[\s\]})"'<>,;])/gi;
 
 function scrubSourceMetadata(input: string, replace: (value: string) => string): string {
+  // Only a line that opens or closes a front matter block does anything.
+  if (!/(?:^|[\r\n])\uFEFF?(?:---|\.\.\.)/.test(input)) return input;
   const lines = input.split(/(?<=\n)|(?<=\r)(?!\n)/);
   let start = -1;
   let fence = '';
@@ -164,6 +172,19 @@ function entropySecret(value: string): boolean {
   return true;
 }
 
+// One alternation per terms array: no match means no term occurs anywhere in the text.
+const probes = new WeakMap<string[], RegExp>();
+function termProbe(terms: string[]): RegExp {
+  let probe = probes.get(terms);
+  if (!probe) {
+    probe = new RegExp(terms.filter(Boolean).map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '(?!)');
+    probes.set(terms, probe);
+  }
+  return probe;
+}
+
+const markerSplit = /(\[REDACTED_[A-Z_]+_\d+\])/g;
+
 function replaceTerm(text: string, term: string, replace: () => string): string {
   const bounded = /^[A-Za-z0-9]+$/.test(term);
   let cursor = 0;
@@ -203,11 +224,19 @@ export function buildForbiddenDictionary(excluded: Page[], retained: string[]): 
     }
   }
   const all = [...terms].sort((a, b) => b.length - a.length || a.localeCompare(b));
-  const shared = all.filter((term) => retained.some((text) => text.includes(term)));
+  // NUL cannot occur in a term that is checked against the joined text, so no match spans two paragraphs.
+  const haystack = retained.join('\0');
+  const shared = all.filter((term) => term.includes('\0') ? retained.some((text) => text.includes(term)) : haystack.includes(term));
   return { terms: all, shared };
 }
 
 export function scrubDetailed(input: string, dictionary: ForbiddenDictionary = { terms: [], shared: [] }): ScrubResult {
+  const core = scrubOnly(input, dictionary);
+  return { ...core, remaining: scanWithoutRescan(core.markdown, dictionary) };
+}
+
+// The redaction pass without the final residue scan, for callers that read only the markdown or the changes.
+export function scrubOnly(input: string, dictionary: ForbiddenDictionary = { terms: [], shared: [] }): Omit<ScrubResult, 'remaining'> {
   let markdown = input;
   const changes: ScrubChange[] = [];
   const replacements = new Map<string, string>();
@@ -252,7 +281,8 @@ export function scrubDetailed(input: string, dictionary: ForbiddenDictionary = {
   });
   markdown = markdown.replace(gbrainPath, (value) => record('GBRAIN_PATH', value));
   markdown = scrubSourceMetadata(markdown, (value) => record('SOURCE', value));
-  for (const { kind, pattern, group } of patterns) {
+  for (const { kind, pattern, group, needle } of patterns) {
+    if (!present(markdown, needle)) continue;
     markdown = markdown.replace(pattern, (...args: unknown[]) => {
       const whole = args[0] as string;
       const value = group ? args[group] as string : whole;
@@ -261,19 +291,33 @@ export function scrubDetailed(input: string, dictionary: ForbiddenDictionary = {
       return group ? whole.slice(0, whole.lastIndexOf(value)) + replacement : replacement;
     });
   }
-  markdown = markdown.replace(/[A-Za-z0-9+/_=-]{20,}/g, (value) => {
+  markdown = markdown.replace(entropyToken, (value) => {
     if (!entropySecret(value)) return value;
     return record('ENTROPY', value);
   });
-  for (const term of dictionary.terms) {
-    if (!term || !markdown.includes(term)) continue;
-    markdown = markdown.split(/(\[REDACTED_[A-Z_]+_\d+\])/g).map((part) => {
-      if (/^\[REDACTED_[A-Z_]+_\d+\]$/.test(part)) return part;
-      return replaceTerm(part, term, () => record('NAME', term));
-    }).join('');
+  // Split once; text between markers is processed per term. A replacement is itself a marker and no match can
+  // span a marker, so this equals re-splitting the whole text after every term. A term absent from the text
+  // before any replacement cannot appear later, because replacing only shrinks the text between markers.
+  if (dictionary.terms.length && termProbe(dictionary.terms).test(markdown)) {
+    const original = markdown;
+    let segments = markdown.split(markerSplit);
+    for (const term of dictionary.terms) {
+      if (!term || !original.includes(term)) continue;
+      let first = -1;
+      for (let i = 0; i < segments.length; i += 2) if (segments[i].includes(term)) { first = i; break; }
+      if (first < 0) continue;
+      const next = segments.slice(0, first);
+      for (let i = first; i < segments.length; i++) {
+        const part = segments[i];
+        if (i % 2 === 1 || !part.includes(term)) { next.push(part); continue; }
+        for (const piece of replaceTerm(part, term, () => record('NAME', term)).split(markerSplit)) next.push(piece);
+      }
+      segments = next;
+    }
+    markdown = segments.join('');
   }
   const scrubbed = [...new Set(changes.map((change) => change.kind))].map((kind) => ({ kind, count: changes.filter((change) => change.kind === kind).length }));
-  return { markdown, scrubbed, changes, remaining: scanWithoutRescan(markdown, dictionary) };
+  return { markdown, scrubbed, changes };
 }
 
 function scanWithoutRescan(markdown: string, dictionary: ForbiddenDictionary): number {
@@ -282,17 +326,19 @@ function scanWithoutRescan(markdown: string, dictionary: ForbiddenDictionary): n
   count += [...markdown.matchAll(gbrainPath)].length;
   scrubSourceMetadata(markdown, () => { count++; return ''; });
   if (/-----BEGIN [A-Z ]{0,32}PRIVATE KEY-----/.test(markdown)) count++;
-  for (const { pattern, group } of patterns) {
+  for (const { pattern, group, needle } of patterns) {
+    if (!present(markdown, needle)) continue;
     for (const match of markdown.matchAll(pattern)) {
       if (!/^\[REDACTED_[A-Z_]+_\d+\]$/.test(group ? match[group] : match[0])) count++;
     }
   }
-  for (const match of markdown.matchAll(/[A-Za-z0-9+/_=-]{20,}/g)) {
+  for (const match of markdown.matchAll(entropyToken)) {
     if (entropySecret(match[0])) count++;
   }
+  if (!dictionary.terms.length || !termProbe(dictionary.terms).test(markdown)) return count;
   const parts = markdown.split(/\[REDACTED_[A-Z_]+_\d+\]/g);
   for (const term of dictionary.terms) {
-    if (!term) continue;
+    if (!term || !markdown.includes(term)) continue;
     let found = false;
     for (const part of parts) {
       if (!part.includes(term)) continue;

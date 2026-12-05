@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { parse, resolveLink, StaticEvaluationError, type DistilledField, type Pack, type Page } from "../../packages/core/src/index";
-import { createFactoryPack, factoryReducer, initialFactoryState, isKept, LIST_PRICE_USD, recommendedKeep, type FactoryState } from "./factory-state";
+import { resolveLink, type DistilledField, type Pack, type Page } from "../../packages/core/src/index";
+import { factoryReducer, initialFactoryState, isKept, LIST_PRICE_USD, recommendedKeep, type FactoryState } from "./factory-state";
 import { firstBlocker, issueMessage } from "./blockers";
-import { FIELDS, refreshAfterEdit, stageDecide, stageDistill, stageEvaluate, stageScrub } from "./pipeline";
+import { FIELDS } from "./pipeline";
+import { createFactoryClient, type FactoryClient } from "./factory-client";
+import type { ConfirmOutcome, FactoryEvent, Gate, SourceFile } from "./factory-engine";
 import { readImportEntries, readImportFiles, type ImportProgress } from "../../packages/web/src/import-input";
 import { getDict } from "../demo/i18n";
 import { palette } from "../demo/palette";
-import { FACTORY_TIMELINE_MS, initialState, PACK, type DemoState, type DemoView, type FactoryPhase } from "../demo/model";
+import { initialState, PACK, type DemoState, type DemoView, type FactoryPhase } from "../demo/model";
 import { chipViews, gateViews, resultView } from "../demo/factory/compute";
 import {
   AskButtons, ChipLegend, ChipList, FactoryView, ParagraphCard, ParagraphSection, UploadGlyph, uploadBoxStyle,
@@ -19,15 +21,8 @@ const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 const sample = Object.entries(import.meta.glob<string>("../../samples/brain/**/*.md", { eager: true, query: "?raw", import: "default" }))
   .map(([name, markdown]) => ({ name, markdown }));
 
-type SourceFile = { name: string; markdown: string };
-type Gate = 0 | 1 | 2 | 3 | 4 | 5;
-
-// A gate lasts as long as the same gate does in /demo; a re-run after the author changes something only has to be visible.
-const GATE_MS = FACTORY_TIMELINE_MS.slice(1).map((at, index) => at - FACTORY_TIMELINE_MS[index]);
-const RERUN_GATE_MS = 120;
 const EDIT_DEBOUNCE_MS = 300;
-const STAGES = [stageDecide, stageDistill, stageScrub, stageEvaluate] as const;
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const CANCELLED = new Error("cancelled");
 
 export function useFactory(setMessage: (message: string) => void, lang: Lang = "en", existingIds: string[] = []) {
   const t = getT(lang);
@@ -37,37 +32,52 @@ export function useFactory(setMessage: (message: string) => void, lang: Lang = "
   const [packError, setPackError] = useState("");
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const [importing, setImporting] = useState(false);
-  // Handlers read the latest state here so that a stage that finishes later never works from a stale copy.
+  // The state shown here is a view of the one the pipeline holds, in a worker where there is one. Handlers read the
+  // latest view here, and the author's choices and edits stay owned by this side so a late view never undoes them.
   const latest = useRef(state);
   const gateRef = useRef<Gate>(0);
-  const runId = useRef(0);
   const importId = useRef(0);
+  const requestId = useRef(0);
+  const requests = useRef(new Map<number, { resolve: (value: never) => void; reject: (error: Error) => void }>());
+  const clientRef = useRef<FactoryClient | undefined>(undefined);
+  const events = useRef<(event: FactoryEvent) => void>(() => undefined);
   const editTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const editsPending = useRef(false);
 
   function commit(next: FactoryState) { latest.current = next; setState(next); }
+  function showView(view: FactoryState) { commit({ ...view, choices: latest.current.choices, edits: latest.current.edits }); }
   function moveTo(next: Gate) { gateRef.current = next; setGate(next); }
-  useEffect(() => () => clearTimeout(editTimer.current), []);
-
-  async function run(base: FactoryState, from: 1 | 2, paced: boolean) {
-    const mine = ++runId.current;
-    let current = base;
-    for (let n = from; n <= 4; n++) {
-      if (mine !== runId.current) return;
-      moveTo(n as Gate);
-      // Let the spinner paint before the synchronous stage blocks the thread.
-      await pause(16);
-      const started = performance.now();
-      current = STAGES[n - 1](current);
-      commit(current);
-      await pause(Math.max(0, (paced ? GATE_MS[n - 1] : RERUN_GATE_MS) - (performance.now() - started) - 16));
-    }
-    if (mine === runId.current) moveTo(5);
+  function settle<T>(id: number, outcome: { value: T } | { error: Error }) {
+    const request = requests.current.get(id);
+    requests.current.delete(id);
+    if (!request) return;
+    if ("error" in outcome) request.reject(outcome.error);
+    else request.resolve(outcome.value as never);
   }
+  events.current = (event) => {
+    switch (event.type) {
+      case "loaded": commit(event.view); settle(event.id, { value: event.pages }); return;
+      case "rejected": settle(event.id, { error: new Error(t.noMarkdown) }); return;
+      case "gate": moveTo(event.gate); return;
+      case "view": showView(event.view); return;
+      case "confirmed": showView(event.view); settle(event.id, { value: event.outcome }); return;
+    }
+  };
+  const client = () => clientRef.current ??= createFactoryClient((event) => events.current(event));
+  const request = <T,>(send: (id: number) => void) => new Promise<T>((resolve, reject) => {
+    const id = ++requestId.current;
+    requests.current.set(id, { resolve, reject });
+    send(id);
+  });
+  function stopRun() {
+    for (const id of requests.current.keys()) settle(id, { error: CANCELLED });
+    clientRef.current?.cancel();
+  }
+  useEffect(() => () => { clearTimeout(editTimer.current); clientRef.current?.dispose(); clientRef.current = undefined; }, []);
 
   function reset() {
-    runId.current++;
     importId.current++;
+    stopRun();
     clearTimeout(editTimer.current);
     editsPending.current = false;
     setImporting(false);
@@ -77,17 +87,16 @@ export function useFactory(setMessage: (message: string) => void, lang: Lang = "
     moveTo(0);
     commit(initialFactoryState);
   }
-  function load(source: SourceFile[]) {
-    const pages = parse(source);
-    if (!pages.length) throw new Error(t.noMarkdown);
+  async function load(source: SourceFile[]) {
     clearTimeout(editTimer.current);
     editsPending.current = false;
     setLoadError("");
     setPackError("");
-    const base = factoryReducer(initialFactoryState, { type: "load", pages });
-    commit(base);
-    setMessage(fill(t.loaded, { n: pages.length }));
-    void run(base, 1, true);
+    // A run still in progress belongs to the brain being replaced.
+    if (gateRef.current !== 0 && gateRef.current !== 5) stopRun();
+    const pages = await request<number>((id) => client().send({ type: "load", id, source })).catch((error) => { if (error === CANCELLED) return 0; throw error; });
+    if (!pages) return;
+    setMessage(fill(t.loaded, { n: pages }));
   }
   async function loadImport(read: (onProgress: (progress: ImportProgress) => void) => ReturnType<typeof readImportFiles>) {
     const mine = ++importId.current;
@@ -97,7 +106,7 @@ export function useFactory(setMessage: (message: string) => void, lang: Lang = "
       const result = await read((progress) => { if (mine === importId.current) setImportProgress(progress); });
       if (mine !== importId.current) return;
       setImportProgress(result.progress);
-      load(result.files);
+      await load(result.files);
     } catch (error) { if (mine === importId.current) setLoadError(error instanceof Error ? error.message : t.loadFailed); }
     finally { if (mine === importId.current) setImporting(false); }
   }
@@ -116,15 +125,17 @@ export function useFactory(setMessage: (message: string) => void, lang: Lang = "
   function choose(ids: string[], keep: boolean) {
     if (gateRef.current !== 5 || !ids.length) return;
     flushEdits();
-    const next = factoryReducer(latest.current, { type: "choose", ids, keep });
-    commit(next);
-    void run(next, 2, false);
+    const choices = { ...latest.current.choices };
+    for (const id of ids) choices[id] = keep;
+    commit({ ...latest.current, choices });
+    moveTo(2);
+    client().send({ type: "choose", ids, keep });
   }
   function flushEdits() {
     clearTimeout(editTimer.current);
     if (!editsPending.current) return;
     editsPending.current = false;
-    commit(refreshAfterEdit(latest.current));
+    client().send({ type: "flush" });
   }
   function scheduleEdit() {
     editsPending.current = true;
@@ -135,29 +146,26 @@ export function useFactory(setMessage: (message: string) => void, lang: Lang = "
     const current = latest.current;
     const sourceId = current.edits.fields[field]?.sourceId ?? current.distilled?.fields[field][0]?.sourceId ?? current.distilled?.sourceIds[0] ?? "";
     commit(factoryReducer(current, { type: "edit-field", field, text, sourceId }));
+    client().send({ type: "edit-field", field, text, sourceId });
     scheduleEdit();
   }
   function editSignatures(text: string) {
     commit(factoryReducer(latest.current, { type: "edit-signatures", text }));
+    client().send({ type: "edit-signatures", text });
     scheduleEdit();
   }
 
-  // The human final check: confirm the redactions, then make the pack, which still refuses anything that holds a secret.
-  function confirm(): { draft: Pack; pages: Page[] } | null {
+  // The human final check: confirm the redactions, then make the pack where the state lives; it still refuses anything that holds a secret.
+  async function confirm(): Promise<{ draft: Pack; pages: Page[] } | null> {
     flushEdits();
     setPackError("");
-    let next = factoryReducer(latest.current, { type: "confirm-scrub" });
-    if (!next.scrub?.confirmed) { setPackError(t.blockedScrub); return null; }
-    try {
-      const draft = createFactoryPack(next, new Date().toISOString(), existingIds);
-      next = factoryReducer(next, { type: "draft", draft });
-      if (!next.draft) { setPackError(t.packFailed); return null; }
-      commit(next);
-      return { draft: next.draft, pages: next.pages };
-    } catch (error) {
-      setPackError(error instanceof StaticEvaluationError ? (error.issues.map((issue) => issueMessage(issue, lang)).find(Boolean) ?? t.packFailed) : error instanceof Error ? error.message : t.packFailed);
-      return null;
-    }
+    const outcome = await request<ConfirmOutcome>((id) => client().send({ type: "confirm", id, existingIds, now: new Date().toISOString() })).catch((error) => { if (error === CANCELLED) return null; throw error; });
+    if (!outcome) return null;
+    if (outcome.ok) return { draft: outcome.draft, pages: outcome.pages };
+    setPackError(outcome.reason === "scrub" ? t.blockedScrub
+      : outcome.reason === "issues" ? (outcome.issues.map((issue) => issueMessage(issue, lang)).find(Boolean) ?? t.packFailed)
+        : outcome.reason === "message" ? (outcome.message || t.packFailed) : t.packFailed);
+    return null;
   }
 
   const blocker = useMemo(() => firstBlocker(state, t, lang), [state, t, lang]);
@@ -366,7 +374,7 @@ export function FactoryScreen({ factory, ready, publish }: { factory: Factory; r
       unit: dt.perMount,
       buttonLabel: t.confirmPublish,
       disabled: !ready || !!blocker,
-      onClick: () => { const made = factory.confirm(); if (made) publish(made.draft, made.pages); },
+      onClick: () => { void factory.confirm().then((made) => { if (made) publish(made.draft, made.pages); }); },
       note: <small data-testid="pack-note" role={factory.packError ? "alert" : undefined} style={{ fontSize: 12, lineHeight: 1.5, color: palette.textOnNavy }}>{factory.packError || (blocker ? fill(t.whyBlocked, { reason: blocker.text }) : t.finalCheck)}</small>,
     };
   }

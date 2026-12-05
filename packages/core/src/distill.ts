@@ -1,6 +1,16 @@
 import type { Page } from './index';
 import { classifyParagraphs, type Paragraph } from './prune';
 import { buildForbiddenDictionary, rescan, type ForbiddenDictionary } from './scrub';
+
+// rescan is pure for a fixed dictionary and the same sentences recur across paragraphs and pages.
+function memoRescan(forbidden: ForbiddenDictionary): (text: string) => number {
+  const seen = new Map<string, number>();
+  return (text) => {
+    let count = seen.get(text);
+    if (count === undefined) { count = rescan(text, forbidden); seen.set(text, count); }
+    return count;
+  };
+}
 import { resolveLink } from './links';
 
 export type DistilledField = 'symptom' | 'cause' | 'fix' | 'avoid' | 'verify';
@@ -55,6 +65,7 @@ export function distill(pages: Page[], paragraphs: Paragraph[] = classifyParagra
   const retainedIds = new Set(retained.map((paragraph) => paragraph.pageId));
   const derived = buildForbiddenDictionary(pages.filter((page) => !retainedIds.has(page.id)), retained.map((paragraph) => paragraph.markdown));
   const forbidden: ForbiddenDictionary = { terms: [...new Set([...derived.terms, ...(dictionary?.terms ?? [])])], shared: [] };
+  const scan = memoRescan(forbidden);
   const ids = result.nodes.map(({ id }) => id);
   const incoming = new Map(ids.map((id) => [id, 0]));
   for (const node of result.nodes) {
@@ -70,7 +81,7 @@ export function distill(pages: Page[], paragraphs: Paragraph[] = classifyParagra
     result.fields[field] = result.fields[field].slice(0, 3).flatMap((entry) => {
       if (entry.text.length <= 100) return [entry];
       result.omittedCount!++;
-      if (rescan(entry.text, forbidden) !== 0) return [];
+      if (scan(entry.text) !== 0) return [];
       let end = 99;
       if (/[\uD800-\uDBFF]/.test(entry.text[end - 1])) end--;
       for (const match of entry.text.matchAll(/\[REDACTED_[A-Z_]+(?:_\d+)?\]|~\//g)) {
@@ -88,11 +99,11 @@ export function distill(pages: Page[], paragraphs: Paragraph[] = classifyParagra
   const candidates = retained.flatMap((paragraph) => paragraph.markdown.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '')
     .split(/\r?\n/).filter((line) => !/^\s*#/.test(line)).join(' ')
     .split(/(?<=[。！？!?])\s*|(?<=\.)\s+/)
-    .map((text) => text.trim()).filter((text) => text && rescan(text, forbidden) === 0)
+    .map((text) => text.trim()).filter((text) => text && scan(text) === 0)
     .map((text) => ({ text, sourceId: paragraph.id, confidence: 0.5 })));
   result.fallbackCandidates = fields.filter((field) => result.fields[field].length === 0)
     .flatMap((field) => rankByField(candidates, field).slice(0, 5).map((candidate) => ({ field, ...candidate })));
-  result.errorSignatures = keywordPhrases(retained, pages, forbidden);
+  result.errorSignatures = keywordPhrases(retained, pages, scan);
   return result;
 }
 
@@ -115,14 +126,14 @@ const stopWords = new Set(['about', 'after', 'also', 'and', 'any', 'are', 'becau
 const fieldHeading = /症状|原因|直し方|避ける|確認|symptom|cause|fix|avoid|verify/i;
 
 // Short search keyword phrases: page titles and headings first, then the most shared content words of the retained pages.
-function keywordPhrases(retained: Paragraph[], pages: Page[], forbidden: ForbiddenDictionary): string[] {
+function keywordPhrases(retained: Paragraph[], pages: Page[], scan: (text: string) => number): string[] {
   const clean = (value: string) => value.replace(/`[^`]*`|\[\[[^\]]*\]\]|\S*[\\/]\S*|\d+/g, ' ')
     .replace(/[^\p{L}\s'-]/gu, ' ').replace(/\s+/g, ' ').trim();
   const pageIds = [...new Set(retained.map(({ pageId }) => pageId))];
   const phrases: string[] = [];
   const add = (value: string, limit: number) => {
     const phrase = clean(value);
-    if (phrase && phrase.length <= 40 && phrases.length < limit && rescan(phrase, forbidden) === 0
+    if (phrase && phrase.length <= 40 && phrases.length < limit && scan(phrase) === 0
       && !phrases.some((existing) => existing.toLowerCase() === phrase.toLowerCase())) phrases.push(phrase);
   };
   for (const id of pageIds) {
@@ -143,7 +154,7 @@ function keywordPhrases(retained: Paragraph[], pages: Page[], forbidden: Forbidd
     const body = paragraph.markdown.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '').split(/\r?\n/).filter((line) => !/^\s*#/.test(line)).join(' ');
     for (const sentence of body.split(/[.!?,;:。！？]+/)) {
       // Cleaning can join fragments into a forbidden term (digits removed), so check both forms.
-      if (rescan(sentence, forbidden) !== 0 || rescan(clean(sentence), forbidden) !== 0) continue;
+      if (scan(sentence) !== 0 || scan(clean(sentence)) !== 0) continue;
       const original = clean(sentence).split(' ');
       const words = original.map((word) => /^[a-z][a-z'-]{3,}$/i.test(word) && !stopWords.has(word.toLowerCase()) ? word.toLowerCase() : '');
       words.forEach((word, index) => {
