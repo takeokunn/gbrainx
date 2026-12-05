@@ -1,5 +1,6 @@
+import { Children, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Header } from "./header";
 import { getDict } from "./i18n";
 import { initialState, type DemoActions, type DemoState, type DemoView } from "./model";
@@ -21,6 +22,10 @@ describe("Header", () => {
     ["verified", { fPhase: 5 }, 1],
     ["published", { fPhase: 5, published: true }, 2],
     ["mounting without publication", { aPhase: "mounting" }, 3],
+    ["published and mounting", { published: true, aPhase: "mounting" }, 3],
+    ["published and running", { published: true, aPhase: "running" }, 3],
+    ["published and solved", { published: true, aPhase: "solved" }, 4],
+    ["verified and solved", { fPhase: 5, aPhase: "solved" }, 4],
     ["running", { aPhase: "running" }, 3],
     ["solved", { aPhase: "solved" }, 4],
   ] as const)("shows progress for %s", (_name, changes, current) => {
@@ -45,7 +50,26 @@ describe("Header", () => {
     ]);
     expect(html).toContain(`aria-label="${getDict("en").viewsLabel}"`);
     expect(html).toContain(`aria-label="${getDict("en").progressLabel}"`);
+    expect(html).toContain(`role="img" aria-label="${getDict("en").progressLabel}"`);
     expect(html).toContain(`aria-label="${getDict("en").restart}"`);
   });
 
+  it("passes the selected values to actions and no event to restart", () => {
+    const callbacks = { ...actions, setView: vi.fn(), setLang: vi.fn(), restart: vi.fn() };
+    const view = { state: initialState("ja"), t: getDict("ja"), actions: callbacks };
+    const buttons: Array<(event: object) => void> = [];
+    const visit = (node: ReactNode) => {
+      Children.forEach(node, (child) => {
+        if (!isValidElement<{ children?: ReactNode; onClick?: (event: object) => void }>(child)) return;
+        if (child.type === "button" && child.props.onClick) buttons.push(child.props.onClick);
+        visit(child.props.children);
+      });
+    };
+    visit(Header({ view }));
+    expect(buttons).toHaveLength(5);
+    for (const button of buttons) button({});
+    expect(callbacks.setView.mock.calls).toEqual([["factory"], ["agent"]]);
+    expect(callbacks.setLang.mock.calls).toEqual([["ja"], ["en"]]);
+    expect(callbacks.restart.mock.calls).toEqual([[]]);
+  });
 });

@@ -32,7 +32,7 @@ export function Header({ view }: { view: DemoView }) {
           <button type="button" onClick={() => actions.setView("agent")} aria-pressed={state.view === "agent"} style={tabStyle(state.view === "agent")}>{t.tabAgent}</button>
         </nav>
         <div style={{ flex: "1 1 auto" }} />
-        <div aria-label={t.progressLabel} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <div role="img" aria-label={t.progressLabel} style={{ display: "flex", alignItems: "center", gap: 6 }}>
           {t.steps.map((label, index) => (
             <span key={label} title={label} style={{ width: index === current ? 24 : 6, height: 6, borderRadius: 999, background: index < current ? "#3DDC97" : index === current ? "#EDEDED" : "#2A2A2E", transition: "all 300ms" }} />
           ))}
@@ -41,7 +41,7 @@ export function Header({ view }: { view: DemoView }) {
           <button type="button" onClick={() => actions.setLang("ja")} aria-pressed={state.lang === "ja"} style={langStyle(state.lang === "ja")}>JA</button>
           <button type="button" onClick={() => actions.setLang("en")} aria-pressed={state.lang === "en"} style={{ ...langStyle(state.lang === "en"), borderLeft: "1px solid #2A2A2E" }}>EN</button>
         </div>
-        <button type="button" onClick={actions.restart} aria-label={t.restart} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 36, height: 36, border: "1px solid #2A2A2E", background: "transparent", color: "#A9A9AE", borderRadius: 8, cursor: "pointer" }}>
+        <button type="button" onClick={() => actions.restart()} aria-label={t.restart} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 36, height: 36, border: "1px solid #2A2A2E", background: "transparent", color: "#A9A9AE", borderRadius: 8, cursor: "pointer" }}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
             <path d="M3 3v5h5" />
