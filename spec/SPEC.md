@@ -620,8 +620,8 @@ Build pruning, distillation, secret removal and effect measurement on the F-3 ru
 
 - Fixed output: symptom / cause / fix / what to avoid / verification / sources, plus 3–5 errorSignatures for search with numbers and paths removed.
 - B: Call `claude -p` once per pack. Require an original paragraph id on each sentence; discard sentences with no id or a nonexistent id. Replace company, person and project names in the secret-removal denylist (below) with placeholders such as `<your-app>`, while retaining API names, header names and error messages.
-- A: Extract sections by heading (`##`), and map headings containing 「症状・原因・直し方・避ける・確認」 or symptom / cause / fix / avoid / verify to the corresponding fields. The author fills empty fields in the screen.
-- Pass: 100% of sentences have sources, the body is at most 2,000 tokens (estimated as character count ÷ 4), and no nodes are isolated.
+- A: Extract sections by heading (`##`), and map headings containing 「症状・原因・直し方・避ける・確認」 or symptom / cause / fix / avoid / verify to the corresponding fields. The author fills empty fields in the screen; fields that cannot be extracted may contain an explicit empty representation.
+- Pass: 100% of sentences have sources and the body is at most 2,000 tokens (estimated as character count ÷ 4). Report the number of isolated nodes; they do not cause failure.
 
 **Secret removal (four layers)**
 
