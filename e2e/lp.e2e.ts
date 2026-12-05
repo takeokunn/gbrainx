@@ -59,11 +59,12 @@ for (const audience of ["buyer", "seller"] as const) {
         }
         const demos = page.locator('a[href^="/demo"]');
         await expect(page.locator("header nav")).toHaveCount(0);
-        const github = page.locator(".lp-primary a[aria-label='GitHub']");
+        const github = page.locator("header a[aria-label='GitHub']");
         await expect(github).toHaveAttribute("href", "https://github.com/takeokunn/gbrainx");
         await expect(github).toHaveAttribute("target", "_blank");
         await expect(github).toHaveAttribute("rel", "noopener noreferrer");
         await expect(github.locator("svg")).toBeVisible();
+        await expect(hero.locator("a[aria-label='GitHub']")).toHaveCount(0);
         await expect(demos).toHaveCount(2);
         for (const href of await demos.evaluateAll(nodes => nodes.map(node => (node as HTMLAnchorElement).href))) {
           expect(new URL(href).searchParams.get("lang") ?? "en").toBe(lang);

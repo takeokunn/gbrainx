@@ -41,4 +41,4 @@
 .sell-split > .sell-notes,.sell-split > .sell-result { flex-basis:420px; }
 .sell-result-total { align-items:center; flex-wrap:nowrap; }.sell-result-total strong { min-width:0; }.sell-result-total code { margin-left:auto; }
 .sell-final > div { display:flex; flex-direction:column; gap:18px; }.sell-final p { margin:0; }
-.lp-primary { display:inline-flex; align-items:center; gap:6px; min-width:0; }.lp-github { display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; flex:none; color:#C9D6E6; }.lp-github:hover { color:white; }
+.sell-header-cta { display:flex; align-items:center; gap:8px; } @media (max-width:760px) { .sell-header-inner { gap:4px; flex-wrap:nowrap; padding-left:10px; padding-right:10px; }.sell-header-cta { gap:4px; }.sell-header .sell-button { padding:0 8px; font-size:12px; white-space:nowrap; } }.lp-github { display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; flex:none; color:#C9D6E6; }.lp-github:hover { color:white; }
