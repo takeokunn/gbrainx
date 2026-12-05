@@ -32,6 +32,7 @@ include ops-denylist.test.js
 include guard-denylist.test.js
 include .github/workflows/deploy.yml
 include .github/workflows/npm-publish.yml
+# Include the factory and product for evaluation.
 include factory/
 include scenarios/
 include spec/
@@ -50,7 +51,5 @@ exclude .claude/commands/pitch.md
 exclude .claude/commands/publish.md
 exclude .claude/commands/retro.md
 exclude .claude/commands/submit-check.md
-exclude factory/*
-exclude scenarios/*
 exclude */node_modules/*
 map publish/README.md README.md
