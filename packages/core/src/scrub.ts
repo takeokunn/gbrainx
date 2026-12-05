@@ -90,7 +90,7 @@ export function scrubDetailed(input: string, dictionary: ForbiddenDictionary = {
     return record('ENTROPY', value);
   });
   for (const term of dictionary.terms) {
-    if (!term) continue;
+    if (!term || !markdown.includes(term)) continue;
     markdown = markdown.split(/(\[REDACTED_[A-Z_]+_\d+\])/g).map((part) => {
       if (/^\[REDACTED_[A-Z_]+_\d+\]$/.test(part)) return part;
       const pieces = part.split(term);

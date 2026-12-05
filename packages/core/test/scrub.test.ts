@@ -24,6 +24,18 @@ describe('layered scrubbing', () => {
     expect(result.remaining).toBe(0);
   });
 
+  it('preserves dictionary ordering, overlaps, duplicates and replacement labels', () => {
+    const dictionary = { terms: ['absent', 'AlphaBeta', 'Alpha', 'Beta', 'AlphaBeta', 'REDACTED'], shared: [] };
+    const result = scrubDetailed('AlphaBeta Alpha Beta AlphaBeta', dictionary);
+    expect(result.markdown).toBe('[REDACTED_NAME_1] [REDACTED_NAME_2] [REDACTED_NAME_3] [REDACTED_NAME_1]');
+    expect(result.changes.map(({ before, after }) => [before, after])).toEqual([
+      ['AlphaBeta', '[REDACTED_NAME_1]'], ['AlphaBeta', '[REDACTED_NAME_1]'],
+      ['Alpha', '[REDACTED_NAME_2]'], ['Beta', '[REDACTED_NAME_3]'],
+    ]);
+    expect(result.remaining).toBe(0);
+    expect(rescan(result.markdown, dictionary)).toBe(0);
+  });
+
   it('derives forbidden terms and reports terms shared with kept paragraphs', () => {
     const page: Page = { id: 'internal-note', title: 'ExampleProject', markdown: 'ExampleProject uses WidgetServer.', links: [], class: 'personal', keep: false };
     const dictionary = buildForbiddenDictionary([page], ['ExampleProject fixes timeouts.']);
