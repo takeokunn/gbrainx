@@ -24,7 +24,7 @@ description: 提出直前に、開発に使っている takeokunn/c0mpiled15 を
 
 ## 手順と承認の地点
 
-提出の作業は P1 から P5 までで約 15 分 [推測: P1 は 3 秒で終わった [確認済]、ほかは計測していない]。1 段のやり直しと会場の回線の遅さを見込み、締め切り（20:30）の 30 分前の 20:00（`times.submit_start`）を、遅くとも始める時刻にした。開発はそのあいだも止めない。
+提出の作業は P1 から P5 までで約 15 分 [推測。計測したのは P1 の 3 秒だけ]。1 段のやり直しと会場の回線の遅さを見込み、締め切り（20:30）の 30 分前の 20:00（`times.submit_start`）を、遅くとも始める時刻にした。開発はそのあいだも止めない。
 
 | 段 | 開始からの目安 | すること | 誰が | 承認 | 確かめ方 |
 | --- | --- | --- | --- | --- | --- |
@@ -35,9 +35,9 @@ description: 提出直前に、開発に使っている takeokunn/c0mpiled15 を
 | P4 確認 | 8 分 | `bash publish/smoke.sh <deploy.dev_url>` を実行する。人がログアウトした状態のブラウザで repo とアプリを開く | agent と発表担当 | なし | `smoke.sh` が `ok` だけを出す。repo の commit が 1 つだけ見える |
 | P5 URL の確定と提出 | 11 分 | repo、アプリ、動画の URL を `publish/config.json` の `submission` と `factory/DECISIONS.md` の G2 の行に書き、提出フォームに入力して 1 回だけ送る | 発表担当 | G2 | フォームの送信の確認画面 |
 
-- P1 のあとに誰かが ship すると、`push.sh` は置き換えずに止まる。P1 からやり直す。
+- 提出の作業のあいだも ship は止めない。P1 のあとに誰かが ship すると `push.sh` は置き換えずに止まるので、P1 からやり直す（数秒で終わる）。
 - P2 の push は `app/` を含むので、Actions が dev の Worker にデプロイし直す。中身は同じアプリになる。
-- P2 のあとの ship は、`main@origin` から作った新しい jj workspace で行う。古い workspace からは `ship.sh` が止める（古い commit を積み直すと、調査資料ごと公開されるため）。public にしたあとの ship は、公開の `main` にそのまま積まれる。
+- P2 のあとの ship は、`jj git fetch --remote origin --branch main` のあと `jj workspace add .work/<id> -r main@origin` で作った新しい workspace で行う。古い workspace からは `ship.sh` が止める（古い commit を積み直すと、調査資料ごと公開されるため）。public にしたあとの ship は公開の `main` にそのまま積まれる。
 - 送ったあとも URL は変わらないので、締め切りまで ship を続けてよい。送ったあとの更新を審査がどう扱うかは確かめていない [未確認]。
 - 20:20 までに P3 が済まなければ、操作者が提出の仕方を決める。agent は Terraform の外での変更を勧めない。
 
@@ -63,4 +63,4 @@ description: 提出直前に、開発に使っている takeokunn/c0mpiled15 を
 1. 段と結果（例: `P1 scan passed, 74 files`）
 2. 実行したコマンドと終了コード
 3. 人がすること（例: `端末で bash publish/push.sh を実行し、y を入力`）
-4. 次の段と時刻
+4. 次の段

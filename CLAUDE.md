@@ -14,6 +14,7 @@
 | --- | --- |
 | `app/` | アプリ（React Router、Cloudflare Workers）。デプロイの手順は `app/DEPLOY.md` |
 | `spec/SPEC.md` | 工場が受け取る仕様 |
+| `spec/design/` | Claude Design から書き出した画面（単体の HTML と画像）と、画面の一覧 `spec/design/README.md`。見た目の正はここ、振る舞いの正は `spec/SPEC.md` |
 | `scenarios/` | 隠しシナリオ。人だけが書く |
 | `factory/` | スクリプト、時刻と状態（`profile.json`、`state.json`）、決定の記録（`DECISIONS.md`）、計画（`plan.md`） |
 | `publish/` | 提出時に repo を public にする仕組み |
@@ -54,9 +55,9 @@
 - 並列の agent には別の jj workspace（`.work/<id>`）と重ならないパスを割り当てる。各 workspace から `ship.sh` で push する。
 - VCS の書き込みは jj で行い、コミットはパスを明示する。
 - Cloudflare と GitHub の認証、課金、repo の設定は人が行う（`cloudflare-deploy` の「操作者が事前に手作業ですること」）。
-- この repo は提出直前に public になる。次のものは、`docs/` を含むどのファイルにも、commit message にも書かない。ファイルの中身は `guard.sh` が編集のたびに、`ship.sh` が push のたびに止める。commit message は検査しない。
+- この repo は提出直前に public になる。次のものは `docs/` を含むどのファイルにも、commit message にも書かない。ファイルの中身は `guard.sh` が編集のたびに、`ship.sh` が push のたびに止める。commit message は検査しない。
   - 秘密の値（トークン、パスワード、`.env` の値）。変数や secret の名前だけを書く。
-  - 個人情報（氏名、メールアドレス、手元の絶対パス）、勤務先や取引先の名前、私的なホスト名、Luma の招待 URL のトークン。必要なら、追跡しない `publish/denylist.local` に置く。
+  - チームの個人情報（氏名、メールアドレス、手元の絶対パス）、勤務先や取引先の名前、私的なホスト名、Luma の招待 URL のトークン。必要なら、追跡しない `publish/denylist.local` に置く。
 - 調査資料、主催者と審査員の分析、内部のメモは `docs/` に置く。`docs/` は提出時の履歴の置き換えで消える。公開する範囲（`publish/manifest.txt`）には書かない。
 - 履歴の置き換え、branch と tag の削除、visibility の変更はしない。G2 で人が行う。
 

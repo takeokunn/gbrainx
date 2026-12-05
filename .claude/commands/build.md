@@ -6,9 +6,10 @@ argument-hint: "[回す周の数。省略すると 4 周]"
 `factory-core`、`factory-loop`、`cloudflare-deploy` の「アプリの形」を読む。
 
 0. セッションの開始: `factory-loop` の「セッション開始」に従う（`doctor.sh`、`event.sh cmd start build`、`plan.md`、`DECISIONS.md`、`state.json` の読み取り、`clock.sh`）。
-1. `factory-loop` の「ループ」を `$ARGUMENTS` の周の数だけ回す。時刻では止めない。候補は 2〜3 件を並列にし、各候補は `ship.sh` で push する。`adopt.sh` は ship の後に並行で回し、`revert` なら次の ship で `jj revert` を出す。dev の URL が壊れたら先に `bash factory/rollback.sh dev` を実行する。
-2. 周ごとに `factory/plan.md` の `Runs` に 1 行を足す。
-3. 終わったら `bash factory/event.sh cmd end build` を実行する。
+1. `spec/` に push していない編集（`/spec` の結果）があれば、`bash factory/ship.sh -m "spec: <要約>" spec` で先に push する。
+2. `factory-loop` の「ループ」を `$ARGUMENTS` の周の数だけ回す。時刻では止めない。候補は 2〜3 件を並列にし、各候補は `ship.sh` で push する。`adopt.sh` は ship の後に並行で回し、`revert` なら次の ship で `jj revert` を出す。dev の URL が壊れたら先に `bash factory/rollback.sh dev` を実行する。
+3. 周ごとに `factory/plan.md` の `Runs` に 1 行を足す。
+4. 終わったら `bash factory/event.sh cmd end build` を実行する。
 
 報告は 5 行以内にする。
 

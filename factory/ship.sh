@@ -2,9 +2,10 @@
 # One command from a local change to the dev URL. Works in the main checkout and in jj workspaces.
 #   1. commit the given paths (optional), rebase onto origin/main
 #   2. refuse the push if gitleaks finds a secret in the diff
-#   3. typecheck and build app/ when app/ changed
-#   4. push main; GitHub Actions builds again and deploys the dev Worker
-#   5. wait for that run and smoke-test the dev URL (SHIP_WAIT=0 skips)
+#   3. typecheck, lint, test and build app/ when app/ changed
+#   4. list the commits to push and refuse WIP or "do not push" ones (SHIP=0 stops here)
+#   5. push main; GitHub Actions builds again and deploys the dev Worker
+#   6. wait for that run and smoke-test the dev URL (SHIP_WAIT=0 skips)
 # Usage: bash factory/ship.sh                       ship @- (already committed)
 #        bash factory/ship.sh -m "<msg>" <paths>    commit the paths from @, then ship
 set -euo pipefail
@@ -65,6 +66,17 @@ else
   app_changed=0
 fi
 
+echo "ship: commits to push (main@origin..@-):"
+jj log --no-pager --no-graph -r 'main@origin..@-' -T '"  " ++ commit_id.short() ++ " " ++ description.first_line() ++ "\n"'
+# A local test commit once reached main; such commits are marked in their description and never pushed.
+if jj log --no-pager --no-graph -r 'main@origin..@-' -T 'description ++ "\n"' | grep -qiE '(^|[^[:alnum:]])wip([^[:alnum:]]|$)|do not push'; then
+  fail "a commit above is marked WIP or 'do not push'; drop it or reword it before shipping"
+fi
+if [ "${SHIP:-1}" = 0 ]; then
+  echo "ship: SHIP=0, checks passed; nothing was pushed"
+  exit 0
+fi
+
 jj --quiet bookmark set main -r @- --allow-backwards
 if ! jj git push --remote origin -b main >/dev/null 2>&1; then
   # Someone pushed in between: rebase once more and retry.
@@ -84,11 +96,18 @@ for _ in $(seq 1 30); do
   [ -n "$run_id" ] && break
   sleep 2
 done
-[ -n "$run_id" ] || fail "no "CI and Deploy" run appeared for $sha; check the Actions tab"
-gh run watch -R "$repo" "$run_id" --exit-status >/dev/null 2>&1 ||
-  fail "CI and Deploy run $run_id failed; the previous version is still live. See: gh run view -R $repo $run_id --log-failed"
+[ -n "$run_id" ] || fail "no 'CI and Deploy' run appeared for $sha; check the Actions tab"
+gh run watch -R "$repo" "$run_id" >/dev/null 2>&1 || true
 conclusion="$(gh run view -R "$repo" "$run_id" --json conclusion -q .conclusion)"
-[ "$conclusion" = success ] || fail "CI and Deploy run $run_id ended with '$conclusion'"
+case "$conclusion" in
+  success) ;;
+  # The deploy concurrency group drops a queued run when a newer push arrives; that newer run deploys this commit too.
+  cancelled)
+    echo "ship: run $run_id was cancelled by a newer run in the deploy queue; that run deploys this commit"
+    exit 0
+    ;;
+  *) fail "CI and Deploy run $run_id ended with '$conclusion'; the previous version is still live. See: gh run view -R $repo $run_id --log-failed" ;;
+esac
 # The deploy is a step of the ci job, so the run succeeds even when the step is skipped.
 step="$(gh run view -R "$repo" "$run_id" --json jobs -q '[.jobs[].steps[] | select(.name == "Deploy Worker") | .conclusion] | first // "missing"')"
 [ "$step" = success ] || fail "CI passed but the Deploy Worker step is '$step' (skipped means the CLOUDFLARE_ENV variable is unset); nothing was deployed"

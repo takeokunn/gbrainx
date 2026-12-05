@@ -12,13 +12,28 @@ pattern="$(jq -r '.tool_input.pattern // ""' <<<"$input")"
 cwd="$(jq -r '.cwd // ""' <<<"$input")"
 block() { echo "$1" >&2; exit 2; }
 
+# Only scenarios/ as a path counts; the word in a commit message or a Grep regex does not.
+scenario_block="scenarios/ is human-only. Add a row to factory/DECISIONS.md instead."
 case "$command" in
   *factory/verify.sh* | *factory/adopt.sh*) ;;
-  *scenarios*) block "scenarios/ is human-only. Add a row to factory/DECISIONS.md instead." ;;
+  *)
+    if grep -qE "(^|[^[:alnum:]_.-])scenarios/|(^|[[:space:]])scenarios[[:space:]]*($|[;|&])" <<<"$command"; then
+      block "$scenario_block"
+    fi
+    ;;
 esac
-case "$path $pattern" in
-  *scenarios*) block "scenarios/ is human-only. Add a row to factory/DECISIONS.md instead." ;;
-esac
+case "$path" in scenarios | scenarios/* | */scenarios | */scenarios/*) block "$scenario_block" ;; esac
+if [ "$tool" = Glob ]; then case "$pattern" in *scenarios*) block "$scenario_block" ;; esac; fi
+
+# Destructive commands. run.sh starts the builder with bypassPermissions, so settings.json does not stop these.
+if grep -qE "(^|[;&|[:space:]])(rm[[:space:]]+-[[:alpha:]]*[rR]|git[[:space:]]+(reset[[:space:]]+--hard|clean)|jj[[:space:]]+(abandon|undo|op[[:space:]]+(restore|revert))|sudo|dd[[:space:]]+if=|mkfs)" <<<"$command"; then
+  block "destructive command; a human runs it if it is needed"
+fi
+
+# The submission Worker and environment are gone; nothing builds, deploys or rolls back under that name.
+if grep -qE "CLOUDFLARE_ENV=submission|--env[= ]submission|-e[[:space:]]+submission|rollback\.sh[[:space:]]+submission|c0mpiled15-submission" <<<"$command"; then
+  block "the submission environment is not used; the dev Worker is the submitted one"
+fi
 
 # Every push to the private repo goes through factory/ship.sh, which scans for secrets and builds first.
 case "$command" in

@@ -6,6 +6,8 @@
       "Write",
       "Glob",
       "Grep",
+      "Bash(pnpm *)",
+      "Bash(pnpm --dir app *)",
       "Bash(pnpm -C app install*)",
       "Bash(pnpm -C app run *)",
       "Bash(pnpm -C app test*)",
@@ -72,7 +74,13 @@
       "Bash(pnpm -C app exec wrangler versions deploy*)",
       "Bash(pnpm exec wrangler d1 * --remote*)",
       "Bash(pnpm -C app exec wrangler d1 * --remote*)",
-      "Bash(gh workflow *)"
+      "Bash(gh workflow *)",
+      "Bash(pnpm --dir app run deploy*)",
+      "Bash(pnpm --dir app exec wrangler deploy*)",
+      "Bash(pnpm --dir app exec wrangler versions upload*)",
+      "Bash(pnpm --dir app exec wrangler versions deploy*)",
+      "Bash(pnpm --dir app exec wrangler d1 * --remote*)",
+      "Bash(pnpm deploy*)"
     ],
     "deny": [
       "Read(./scenarios/**)",
@@ -100,7 +108,19 @@
       "Bash(gh repo edit *)",
       "Bash(gh run delete*)",
       "Bash(gh api -X DELETE*)",
-      "Bash(gh api --method DELETE*)"
+      "Bash(gh api --method DELETE*)",
+      "Bash(pnpm --dir app exec wrangler login*)",
+      "Bash(pnpm --dir app exec wrangler secret*)",
+      "Bash(CLOUDFLARE_ENV=submission *)",
+      "Bash(* CLOUDFLARE_ENV=submission *)",
+      "Bash(* --env submission*)",
+      "Bash(* --env=submission*)",
+      "Bash(*c0mpiled15-submission*)",
+      "Bash(bash factory/rollback.sh submission*)",
+      "Bash(rm -r *)",
+      "Bash(rm -fr *)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean*)"
     ]
   },
   "hooks": {
