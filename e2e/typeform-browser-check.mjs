@@ -115,4 +115,29 @@ try {
     await context.close();
     console.log("import failure: fallback link opens a new tab");
   }
+
+  for (const [path, audience, jaLabel, enLabel, source] of [
+    ["/", "buyer", "早期アクセスに登録", "Join early access", "lp-buyer"],
+    ["/sell", "seller", "出品者として申し込む", "Apply as an author", "lp-seller"],
+  ]) {
+    const context = await contextFor({ failImport: true });
+    const page = await context.newPage();
+    await page.goto(`${base}${path}?utm_source=alpha&utm_medium=beta&utm_campaign=gamma`);
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: jaLabel }).first().click();
+    await page.getByRole("link", { name: jaLabel }).waitFor();
+    for (const [lang, label, control] of [["en", enLabel, "EN"], ["ja", jaLabel, "JA"]]) {
+      await page.getByRole("button", { name: control, exact: true }).click();
+      const link = page.getByRole("link", { name: label });
+      await link.waitFor();
+      const url = new URL(await link.getAttribute("href"));
+      const hidden = new URLSearchParams(url.hash.slice(1));
+      assert.equal(url.pathname, `/to/${seenIds[audience]}`);
+      assert.equal(hidden.get("lang"), lang);
+      assert.equal(hidden.get("source"), source);
+      for (const [key, value] of [["utm_source", "alpha"], ["utm_medium", "beta"], ["utm_campaign", "gamma"]]) assert.equal(hidden.get(key), value);
+    }
+    await context.close();
+    console.log(`${path}: fallback follows language changes and retains source and UTM`);
+  }
 } finally { await browser.close(); }

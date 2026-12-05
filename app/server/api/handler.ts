@@ -64,7 +64,7 @@ async function limitedRequest(request: Request, limit = MAX_BODY_BYTES): Promise
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  return new Request(request, { body: bytes });
+  return new Request(request, { method: request.method, body: bytes });
 }
 async function body(request: Request): Promise<Record<string, unknown> | null> {
   try { const value: unknown = await request.json(); return object(value) ? value : null; } catch { return null; }
