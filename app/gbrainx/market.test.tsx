@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buy, createInitialStore, recordSearch } from "../../packages/core/src/index";
+import { getDict } from "../demo/i18n";
 import { MarketScreen } from "./market";
 
 afterEach(() => { document.body.innerHTML = ""; });
@@ -21,14 +22,14 @@ describe("brain export", () => {
     document.body.appendChild(container);
     const root = createRoot(container);
     await act(async () => root.render(<MarketScreen query="retry" setQuery={() => {}} searched search={() => {}} results={[result]} store={bought.store} ready sessionId="session" buy={() => {}} download={download} markResult={() => {}} />));
-    const button = Array.from(container.querySelectorAll("button")).find((element) => element.textContent === "自分の GBrain に取り込む")!;
+    const button = Array.from(container.querySelectorAll("button")).find((element) => element.textContent === getDict("ja").importBtn)!;
     expect(button.disabled).toBe(false);
     await act(async () => button.click());
     expect(container.querySelector('[role="alert"]')?.textContent).toBe("ZIP failed");
     expect(button.disabled).toBe(false);
     await act(async () => button.click());
     expect(download).toHaveBeenCalledWith(result.id, "brain");
-    expect(button.textContent).toBe("取り込み済み ✓");
+    expect(button.textContent).toBe(getDict("ja").importDone);
     expect(button.disabled).toBe(true);
     expect(container.querySelector('[role="alert"]')).toBeNull();
     await act(async () => root.unmount());
