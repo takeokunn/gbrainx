@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+import fixtures from "../../demo/data/fixtures.json";
+import { DEMO_SECRET_COUNT, buildDemoSessionLog, demoMemoryPages } from "../demo-data";
+import { scrub } from "./scrub";
+
+// Fake secrets are assembled at runtime so no literal reaches a secret scanner.
+const AWS = "AKIA" + "IOSFODNN7EXAMPLE";
+const GH = "ghp" + "_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8";
+const KEY_BEGIN = "-----BEGIN RSA PRIVATE" + " KEY-----";
+const KEY_END = "-----END RSA PRIVATE" + " KEY-----";
+const KEY_BODY = ["MIIBVQIBADAN", "BgkqhkiG9w0B", "AQEFAASCAT8w"].join("") + "\n" + "ggE7AgEAAkEAu1SU";
+const RANDOM = "x9Kf2Lq8" + "Zr4Tn7Vb" + "3Wc6Yd1H" + "g5Js0Pa";
+
+describe("scrub detectors", () => {
+	it("replaces an AWS access key", () => {
+		const r = scrub(`key=${AWS} done`);
+		expect(r.text).toBe("key=[REDACTED_AWS_KEY] done");
+		expect(r.report).toEqual([{ kind: "AWS_KEY", count: 1 }]);
+		expect(r.rescan).toBe(0);
+	});
+
+	it("replaces GitHub tokens and counts each one", () => {
+		const r = scrub(`a ${GH} b ${GH}`);
+		expect(r.text).toBe("a [REDACTED_GH_TOKEN] b [REDACTED_GH_TOKEN]");
+		expect(r.report).toEqual([{ kind: "GH_TOKEN", count: 2 }]);
+		expect(r.rescan).toBe(0);
+	});
+
+	it("replaces a whole private key block", () => {
+		const r = scrub(`before\n${KEY_BEGIN}\n${KEY_BODY}\n${KEY_END}\nafter`);
+		expect(r.text).toBe("before\n[REDACTED_PRIVATE_KEY]\nafter");
+		expect(r.report).toEqual([{ kind: "PRIVATE_KEY", count: 1 }]);
+		expect(r.rescan).toBe(0);
+	});
+
+	it("replaces a truncated private key block up to the end of the text", () => {
+		const r = scrub(`${KEY_BEGIN}\n${KEY_BODY}`);
+		expect(r.text).toBe("[REDACTED_PRIVATE_KEY]");
+		expect(r.rescan).toBe(0);
+	});
+
+	it.each(["build-01.corp", "internal.corp.local", "nas.local", "Db-2.INTERNAL"])(
+		"replaces internal host %s",
+		(host) => {
+			const r = scrub(`ping ${host} now`);
+			expect(r.text).toBe("ping [REDACTED_HOST] now");
+			expect(r.report).toEqual([{ kind: "HOST", count: 1 }]);
+			expect(r.rescan).toBe(0);
+		},
+	);
+
+	it("replaces a high-entropy string", () => {
+		const r = scrub(`token: ${RANDOM}`);
+		expect(r.text).toBe("token: [REDACTED_SECRET]");
+		expect(r.report).toEqual([{ kind: "SECRET", count: 1 }]);
+		expect(r.rescan).toBe(0);
+	});
+
+	it("reports kinds in detector order with counts", () => {
+		const r = scrub(`${AWS} a.corp b.corp ${GH}`);
+		expect(r.report).toEqual([
+			{ kind: "AWS_KEY", count: 1 },
+			{ kind: "GH_TOKEN", count: 1 },
+			{ kind: "HOST", count: 2 },
+		]);
+	});
+
+	it("is idempotent", () => {
+		const once = scrub(`${AWS} nas.local`);
+		const twice = scrub(once.text);
+		expect(twice.text).toBe(once.text);
+		expect(twice.report).toEqual([]);
+	});
+});
+
+describe("scrub false positives", () => {
+	const untouched = [
+		"Linking fails with `cannot find -lssl` when pkg-config is missing.",
+		"+ nativeBuildInputs = [ pkg-config ];\n+ buildInputs = [ openssl ];",
+		'stdenv.mkDerivation { pname = "hello"; version = "1.0"; }',
+		"see https://nixos.org/manual/nixpkgs/stable/#sec-using-stdenv",
+		"cp .env.local src/config.local.json",
+		"/nix/store/0c7q1v8z3b5n9m2k4h6j8f0d2s4a6g8l-openssl-3.0.13-dev/include",
+		"theVeryLongCamelCaseIdentifierWithoutDigits",
+		"Contact the on-call engineer before 10:00 on Monday.",
+	];
+
+	it.each(untouched)("leaves %j unchanged", (text) => {
+		const r = scrub(text);
+		expect(r.text).toBe(text);
+		expect(r.report).toEqual([]);
+		expect(r.rescan).toBe(0);
+	});
+
+	it("leaves the demo diff unchanged", () => {
+		const diff = buildDemoSessionLog()
+			.split("\n")
+			.filter((l) => /^[+-]/.test(l))
+			.join("\n");
+		expect(scrub(diff).text).toBe(diff);
+	});
+
+	it("does not re-detect its own placeholders", () => {
+		const r = scrub("[REDACTED_AWS_KEY] [REDACTED_HOST] [REDACTED_GH_TOKEN]");
+		expect(r.report).toEqual([]);
+		expect(r.rescan).toBe(0);
+	});
+});
+
+describe("demo session log (T8 completion)", () => {
+	it("finds exactly the 3 planted secrets and rescans to 0", () => {
+		const r = scrub(buildDemoSessionLog());
+		expect(r.report).toEqual([
+			{ kind: "AWS_KEY", count: 1 },
+			{ kind: "GH_TOKEN", count: 1 },
+			{ kind: "HOST", count: 1 },
+		]);
+		expect(r.report.reduce((n, i) => n + i.count, 0)).toBe(DEMO_SECRET_COUNT);
+		expect(r.rescan).toBe(0);
+		expect(r.text).toContain("[REDACTED_AWS_KEY]");
+		expect(r.text).toContain("[REDACTED_HOST]");
+		expect(r.text).toContain("[REDACTED_GH_TOKEN]");
+	});
+
+	it("keeps the failures and the fix diff readable", () => {
+		const log = buildDemoSessionLog();
+		expect(log.match(/FAIL/g)).toHaveLength(2);
+		const r = scrub(log);
+		expect(r.text).toContain("attempt 3: OK");
+		expect(r.text).toContain("+ nativeBuildInputs = [ pkg-config ];");
+		expect(r.text).toContain("+ buildInputs = [ openssl ];");
+	});
+});
+
+describe("demo memory pages", () => {
+	it("match the fixed data ids, order and expertise flags", () => {
+		expect(demoMemoryPages.map((p) => p.id)).toEqual(fixtures.memoryPages.map((p) => p.id));
+		for (const [i, fx] of fixtures.memoryPages.entries()) {
+			expect(demoMemoryPages[i].keep).toBe(fx.expertise);
+			expect(demoMemoryPages[i].class === "expertise").toBe(fx.expertise);
+		}
+	});
+
+	it("cover personal, pii and secret classes and need no scrubbing", () => {
+		const classes = demoMemoryPages.map((p) => p.class);
+		for (const c of ["personal", "pii", "secret"] as const) expect(classes).toContain(c);
+		for (const p of demoMemoryPages) expect(scrub(p.markdown).report).toEqual([]);
+	});
+});
