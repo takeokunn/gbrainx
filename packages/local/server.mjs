@@ -7,8 +7,10 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Readable } from 'node:stream';
 import { createRequestHandler } from 'react-router';
-import { buildImportFiles, findImportConflicts, createInitialStore, parse, parseStore, serializeStore, buy, hasPurchased, load, recordSearch, search } from './dist/core.mjs';
+import { buildImportFiles, findImportConflicts, createInitialStore, parse, parseStore, serializeStore, buy, hasPurchased, load, recordSearch, search, classify, classifyParagraphs, buildForbiddenDictionary, scrubDetailed } from './dist/core.mjs';
 import { LegacyStoreError } from './startup-error.mjs';
+import { attackScrub, classifyWithClaude, distillWithClaude } from './gates.mjs';
+import { evaluateKnowledge } from './evaluation.mjs';
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const DEV_ORIGIN = 'https://c0mpiled15-dev.bararararatty.workers.dev';
@@ -104,7 +106,7 @@ async function readBrain(dir) {
   }
   return parse(files);
 }
-export async function start({ brainDir, storeDir = process.env.GBRAINX_STORE_DIR ?? join(homedir(), '.gbrainx'), port = 4747, webRoot = WEB_ROOT, serverRoot = SERVER_ROOT } = {}) {
+export async function start({ brainDir, storeDir = process.env.GBRAINX_STORE_DIR ?? join(homedir(), '.gbrainx'), port = 4747, webRoot = WEB_ROOT, serverRoot = SERVER_ROOT, claudeRun } = {}) {
   await mkdir(storeDir, { recursive: true, mode: 0o700 });
   const path = join(storeDir, 'store.json');
   let store;
@@ -152,6 +154,59 @@ export async function start({ brainDir, storeDir = process.env.GBRAINX_STORE_DIR
       if (req.method === 'PUT' && route === '/api/store') {
         const data = await readJson(req); try { parseStore(JSON.stringify(data)); } catch { throw new HttpError(400, 'invalid_store'); }
         const { result } = await mutate(() => ({ next: data, result: { ok: true } })); return send(200, result);
+      }
+      if (req.method === 'POST' && ['/api/claude/classify', '/api/claude/scrub', '/api/claude/distill', '/api/claude/evaluate'].includes(route)) {
+        const data = await readJson(req);
+        const runOptions = claudeRun ? { runClaude: claudeRun } : {};
+        await queue;
+        const eligiblePages = store.brain.pages.filter((page) => page.keep && page.class === 'expertise' && classify(page) === 'expertise');
+        const excluded = store.brain.pages.filter((page) => !page.keep || page.class !== 'expertise' || classify(page) !== 'expertise');
+        const excludedIds = new Set(excluded.map((page) => page.id));
+        const counts = new Map();
+        for (const page of store.brain.pages) counts.set(page.id, (counts.get(page.id) ?? 0) + 1);
+        const eligibleIds = new Set(eligiblePages.filter((page) => !excludedIds.has(page.id) && counts.get(page.id) === 1).map((page) => page.id));
+        if (route === '/api/claude/scrub') {
+          if (!keys(data, ['markdown', 'forbiddenTerms']) || !text(data.markdown) || !Array.isArray(data.forbiddenTerms) || data.forbiddenTerms.length > 1000 || !data.forbiddenTerms.every((term) => text(term) && term.length > 0 && term.length <= 1024)) throw new HttpError(400, 'invalid_request');
+          const dictionary = buildForbiddenDictionary(excluded, [data.markdown]);
+          dictionary.terms = [...new Set([...dictionary.terms, ...data.forbiddenTerms])].sort((a, b) => b.length - a.length);
+          const cleaned = scrubDetailed(data.markdown, dictionary);
+          if (cleaned.remaining) return send(200, { ok: false, code: 'needs_review' });
+          const result = await attackScrub(cleaned.markdown, runOptions);
+          return send(200, { ...result, fallback: cleaned });
+        }
+        if (route === '/api/claude/evaluate') {
+          if (!keys(data, ['packId', 'version', 'task', 'markdown', 'keywords']) || !id(data.packId) || !text(data.version) || !data.version || !text(data.task) || !data.task.trim() || !text(data.markdown) || !data.markdown.trim() || !Array.isArray(data.keywords) || data.keywords.length < 2 || data.keywords.length > 3 || !data.keywords.every((word) => text(word) && word.trim())) throw new HttpError(400, 'invalid_request');
+          const dictionary = buildForbiddenDictionary(excluded, [data.task, data.markdown, ...data.keywords]);
+          if ([data.task, data.markdown, ...data.keywords].some((value) => { const result = scrubDetailed(value, dictionary); return result.remaining || result.changes.length; })) return send(200, { ok: false, code: 'sensitive_input' });
+          return send(200, await evaluateKnowledge(data, { storeDir, forbiddenTerms: dictionary.terms, ...(claudeRun ? { run: claudeRun } : {}) }));
+        }
+        const all = classifyParagraphs(store.brain.pages);
+        const allowed = all.filter((paragraph) => paragraph.keep && paragraph.class === 'expertise' && eligibleIds.has(paragraph.pageId));
+        const dictionary = buildForbiddenDictionary(excluded, allowed.map((paragraph) => paragraph.markdown));
+        const clean = (paragraph) => { const result = scrubDetailed(paragraph.markdown, dictionary); return result.remaining ? null : { ...paragraph, markdown: result.markdown }; };
+        if (route === '/api/claude/classify') {
+          if (!keys(data, ['pageId']) || !id(data.pageId)) throw new HttpError(400, 'invalid_request');
+          const page = store.brain.pages.find((item) => item.id === data.pageId);
+          if (!page) throw new HttpError(404, 'not_found');
+          const source = all.filter((paragraph) => paragraph.pageId === page.id);
+          const eligible = allowed.filter((paragraph) => paragraph.pageId === page.id).map(clean);
+          if (eligible.some((paragraph) => paragraph === null)) return send(200, { ok: false, code: 'needs_review', fallback: source });
+          if (!eligible.length) return send(200, { ok: true, paragraphs: source });
+          const result = await classifyWithClaude({ id: page.id }, eligible, runOptions);
+          if (!result.ok) return send(200, { ...result, fallback: source });
+          const byId = new Map(result.paragraphs.map((paragraph) => [paragraph.id, paragraph]));
+          return send(200, { ok: true, paragraphs: source.map((paragraph) => byId.has(paragraph.id) ? { ...byId.get(paragraph.id), markdown: paragraph.markdown } : paragraph) });
+        }
+        if (!keys(data, ['paragraphIds']) || !Array.isArray(data.paragraphIds) || data.paragraphIds.length > 10000 || !data.paragraphIds.every((value) => text(value) && value.length > 0 && value.length <= 256) || new Set(data.paragraphIds).size !== data.paragraphIds.length) throw new HttpError(400, 'invalid_request');
+        const selected = data.paragraphIds.map((id) => allowed.find((paragraph) => paragraph.id === id));
+        if (selected.some((paragraph) => !paragraph)) return send(200, { ok: false, code: 'needs_review' });
+        const cleaned = selected.map(clean);
+        if (cleaned.some((paragraph) => paragraph === null)) return send(200, { ok: false, code: 'needs_review' });
+        const result = await distillWithClaude(cleaned, { ...runOptions, forbiddenTerms: dictionary.terms });
+        if (!result.ok) return send(200, result);
+        const outputs = [...Object.values(result.fields).flat().map((entry) => entry.text), ...result.errorSignatures];
+        if (outputs.some((value) => { const check = scrubDetailed(value, dictionary); return check.remaining || check.changes.length; })) return send(200, { ok: false, code: 'needs_review' });
+        return send(200, result);
       }
       if (req.method === 'POST' && route === '/api/import') {
         const data = await readJson(req);
