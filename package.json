@@ -5,14 +5,14 @@
   "description": "Build a full-stack web application with React Router.",
   "type": "module",
   "scripts": {
-    "build": "tsc -b packages/core && react-router build",
+    "build": "tsc -b packages/core packages/web && react-router build",
     "cf-typegen": "wrangler types && react-router typegen",
     "check": "tsc && react-router build && wrangler deploy --dry-run",
     "deploy": "wrangler deploy",
     "dev": "react-router dev",
     "e2e": "playwright test",
     "format": "oxfmt app workers vite.config.ts vitest.config.ts react-router.config.ts",
-    "lint": "oxlint app workers mcp packages/core/src packages/core/test vite.config.ts vitest.config.ts react-router.config.ts",
+    "lint": "oxlint app workers mcp packages/core/src packages/core/test packages/web/src packages/web/test vite.config.ts vitest.config.ts react-router.config.ts",
     "preview": "pnpm build && vite preview",
     "test": "vitest run",
     "typecheck": "react-router typegen && tsc -b"

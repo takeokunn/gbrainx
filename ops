@@ -14,7 +14,7 @@ case "${1:-}" in help|-h|--help|clock|log|"") ;; *)
 esac
 app_rel=.
 app="$root"
-app_paths=(app public workers packages/core package.json pnpm-lock.yaml pnpm-workspace.yaml .node-version react-router.config.ts vite.config.ts vitest.config.ts tsconfig.json tsconfig.cloudflare.json tsconfig.node.json worker-configuration.d.ts wrangler.json)
+app_paths=(app public workers packages/core packages/web package.json pnpm-lock.yaml pnpm-workspace.yaml .node-version react-router.config.ts vite.config.ts vitest.config.ts tsconfig.json tsconfig.cloudflare.json tsconfig.node.json worker-configuration.d.ts wrangler.json)
 profile="$root/factory/profile.json"
 # Lanes are jj workspaces at <home>/.work/lane-<n>. The log, state.json and the locks they share live in
 # the orchestrator's checkout (home), so every lane reads and writes the same ones.

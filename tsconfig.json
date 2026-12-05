@@ -3,7 +3,8 @@
 	"references": [
 		{ "path": "./tsconfig.node.json" },
 		{ "path": "./tsconfig.cloudflare.json" },
-		{ "path": "./packages/core" }
+		{ "path": "./packages/core" },
+		{ "path": "./packages/web" }
 	],
 	"compilerOptions": {
 		"checkJs": true,
