@@ -5,9 +5,11 @@ import {
 	Outlet,
 	Scripts,
 	ScrollRestoration,
+	useLocation,
 } from "react-router";
 
 import type { Route } from "./+types/root";
+import { errorMessages, getLang } from "./root-i18n";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -24,8 +26,9 @@ export const links: Route.LinksFunction = () => [
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
+	const lang = getLang(useLocation().search);
 	return (
-		<html lang="en">
+		<html lang={lang}>
 			<head>
 				<meta charSet="utf-8" />
 				<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -46,16 +49,18 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-	let message = "Oops!";
-	let details = "An unexpected error occurred.";
+	const lang = getLang(useLocation().search);
+	const t = errorMessages[lang];
+	let message: string = t.error;
+	let details: string = t.unexpected;
 	let stack: string | undefined;
 
 	if (isRouteErrorResponse(error)) {
-		message = error.status === 404 ? "404" : "Error";
+		message = error.status === 404 ? "404" : t.error;
 		details =
 			error.status === 404
-				? "The requested page could not be found."
-				: error.statusText || details;
+				? t.notFound
+				: details;
 	} else if (import.meta.env.DEV && error && error instanceof Error) {
 		details = error.message;
 		stack = error.stack;

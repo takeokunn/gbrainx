@@ -1,0 +1,22 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { Seller, sellerCopy, type SellerLang } from "./seller";
+import { meta } from "../routes/sell";
+
+describe("seller landing page", () => {
+  it.each(["ja", "en"] as const)("renders the sections and navigation in %s", (lang: SellerLang) => {
+    const t = sellerCopy(lang);
+    const html = renderToStaticMarkup(<Seller lang={lang} onLang={() => {}} />);
+    expect(html.match(/<h1[ >]/g)).toHaveLength(1);
+    expect(html).toContain(`lang="${lang}"`);
+    for (const key of ["h1a", "h1b", "pT", "sT", "howTitle", "s1t", "s2t", "s3t", "s4t", "safeTitle", "k1t", "k2t", "k3t", "footer"] as const) expect(html).toContain(t[key]);
+    expect(html).not.toContain("undefined");
+    expect(html).toContain(`href="${lang === "en" ? "/demo?lang=en" : "/demo"}"`);
+    expect(html).toContain(`href="${lang === "en" ? "/?lang=en" : "/"}"`);
+    expect(html).toContain(`aria-pressed="true">${lang.toUpperCase()}</button>`);
+  });
+  it("uses the requested language in metadata", () => {
+    expect(meta({ location: { search: "?lang=en" } })[1].content).toBe(sellerCopy("en").sub);
+    expect(meta({ location: { search: "" } })[1].content).toBe(sellerCopy("ja").sub);
+  });
+});

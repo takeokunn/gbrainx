@@ -40,6 +40,8 @@ jobs:
       cancel-in-progress: true
     env:
       CLOUDFLARE_ENV: ${{ vars.CLOUDFLARE_ENV }}
+      NEXT_PUBLIC_TYPEFORM_WAITLIST_ID: ${{ vars.NEXT_PUBLIC_TYPEFORM_WAITLIST_ID }}
+      NEXT_PUBLIC_TYPEFORM_AUTHOR_ID: ${{ vars.NEXT_PUBLIC_TYPEFORM_AUTHOR_ID }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: pnpm/action-setup@v6.1.1

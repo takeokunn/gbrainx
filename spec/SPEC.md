@@ -180,22 +180,72 @@ interface DemoState {
 | 0:44–1:10 | ライブ | ④ 購入してホットスワップ | 詰まった Claude Code が実行中に自分で見つけて買い、その場で装着して解決する |
 | 1:10–1:30 | ライブ（解決後） | なし | 作者には $0.45。デバッグの苦労が資産になる。GbrainX |
 
-## A-5 LP（ランディングページ）
+## A-5 LP: エージェントを使う人へ（/）
 
-LP は `/` に置く 1ページで、目的は審査員を `/demo` に送ることです。見た目の正本はキャンバスの「06 LP」アートボード、文言は下の表で固定です（日本語・英語の両方）。ボタンの行き先はすべて `/demo` です。
+使う人向け LP は `/` に置き、「GbrainX は GBrain の拡張で、汎用 AI が知らない深い専門知識を、専門家の GBrain から Claude Code が買って装着し、専門家のやり方で仕事を進める」ことを伝えます。見出しは日本語表示でも英語のまま「Work with an expert brain. / Ship like an expert.」。見た目の正本はキャンバスの「06 LP」です。主ボタン ctaForm は A-7 の早期アクセス用 Typeform、ctaDemo は `/demo`、navOther は `/sell` へ移動します。
 
-| 順 | セクション | 日本語 | English |
-| --- | --- | --- | --- |
-| 1 | ヘッダー | ロゴ「GbrainX」、リンク「仕組み」「安全性」、言語切替 JA / EN、ボタン「デモを見る」 | Logo, links “How it works” “Safety”, JA / EN switch, button “Watch the demo” |
-| 2 | ヒーロー | 小見出し「Claude Code 向けの知識マーケット」、見出し「詰まった AI に、／検証済みの知識を。」（2行目はグレー）、説明「Claude Code が実行中に詰まったら、マーケットから検証済みの解決策を買い、その場で装着する。」、ボタン「デモを見る」「メモリを出品する」、コマンド `$ claude mcp add gbrainx` -- npx -y gbrainx-mcp | “A knowledge market for Claude Code” / “When your agent is stuck, / it buys a fix that works.” / “Claude Code finds a verified fix on the market mid-run, pays for it, and mounts it on the spot.” / “Watch the demo” “List your memory” |
-| 3 | 製品画面 | ライブ画面を 3列で静止表示（試行ログ、98% と $0.50、マウントした知識と差分）、下に「デモ画面。2回失敗した Claude Code が、パックを買って 3回目で通る。」 | Same frame, caption “Demo screen. Claude Code fails twice, buys a pack, and passes on the third try.” |
-| 4 | 課題 | 「エージェントは同じエラーでループする」「解決策は誰かのメモの中にある」「メモには鍵や社内情報が混ざっていて共有できない」 | “Agents retry the same error in a loop” “The fix lives in someone’s notes” “Those notes are full of keys and internal hosts” |
-| 5 | 仕組み（#how） | 見出し「一度解かれた問題を、次の AI がそのまま使えるように。」、3列「アップロードして枝刈り」「秘密を消して、効果を測る」「実行中に買って装着」、各列に実データの短いモノスペース表示 | “A problem solved once stays solved for every agent after.” / “Upload and prune” “Scrub secrets, measure the effect” “Buy and mount mid-run” |
-| 6 | 数字 | 0 → 3/3 テスト合格数、1.2s 装着から解決まで、$0.50 1回の装着、90% 作者の取り分、注記「数値はデモのシナリオ値です。」 | tests passed / from mount to fix / per mount / to the author / “Figures are from the demo scenario.” |
-| 7 | 安全性（#safety） | 見出し「共有しても、漏れない。」、「枝刈りしたページは送信しない」「鍵と社内ホストを伏せ字にする」と各 1文 | “Shared, not leaked.” / “Pruned pages are never sent” “Keys and internal hosts are redacted” |
-| 8 | 締めとフッター | 「あなたが一度解いた問題は、もう誰の AI も詰まらせない。」＋ボタン、フッター「GbrainX · c0mpiled ハッカソン作品 · 2026」 | “Solve it once. No one’s agent gets stuck on it again.” / “GbrainX · built at the c0mpiled hackathon · 2026” |
+| 順 | セクション | 中身（辞書のキー） |
+| --- | --- | --- |
+| 1 | ヘッダー | ネイビーの帯。ロゴ、navHow・navSafety・navOther、JA / EN、白い丸ボタン ctaForm |
+| 2 | ヒーロー | GitHub アイコン付きの eyebrow（GitHub の GBrain リポジトリ検索へのリンク）、h1a / h1b、sub、ctaForm と ctaDemo、formNote、MCP コマンド。下に 3段の図 f1〜f3（専門家の GBrain → GbrainX → あなたの Claude Code。イラストは線でつながったノート、4つのチェック、脳を装着中のロボット）と flowNote |
+| 3 | よくある場面 | pK・pT・pD と、ネイビーのターミナル見本（tStuck、tA1・tA2 は「order #1042 · 2 charges」、tLoop、tA3） |
+| 4 | GbrainX があると | sK・sT・sD、アイコン付きの b1〜b3、Expert brain の見本「Stripe Double-Charge Prevention」（symptom / cause / fix / avoid、タグ eval passed・sources・secrets 0） |
+| 5 | 使い方（#how） | howTitle・howSub、カード 3枚 s1〜s3 |
+| 6 | 安全性（#safety） | safeTitle、アイコン付き k1〜k3 |
+| 7 | Built on GBrain | 公式 README の一文の引用（原文のまま）、gbSrc、gbBody、GitHub の GBrain リポジトリ検索と GBrain 公式サイトへのボタン、gbNote |
+| 8 | 締め | ネイビーの枠に h1a / h1b、endSub、ctaForm と ctaDemo、解決状態のロボット |
+| 9 | フッター | footer、navOther |
 
-配色は背景 #0B0B0C、文字 #EDEDED、補助文字 #8F8F94 と #A9A9AE、罫線 #1F1F22。色の意味は「成功・保持 = #3DDC97」「失敗 = #FF6B6B」「ループ = #E5B85C」の 3つだけで、装飾には使いません。スマートフォン幅では各セクションを縦 1列にし、ヘッダーのページ内リンクを隠します。
+根拠のある統計がないため、数字だけを並べる帯は置きません。価格と上限は使い方の説明文の中でだけ示します。
+
+```json
+{"ja": {"navLabel": "ページ内", "footer": "GbrainX · c0mpiled ハッカソン作品 · 2026", "gbSrc": "GBrain 公式リポジトリの README より", "gbNote": "GbrainX は GBrain の形式を使う独立したハッカソン作品で、GBrain の公式製品ではありません。", "gbBody": "GBrain は公開されたオープンソースのメモリ。メモは Markdown のまま保存され、[[wikilink]] で知識グラフになり、答えには出典が付く。GbrainX はその上に「専門知識の出品と購入」を足す拡張です。", "navHow": "使い方", "navSafety": "安全性", "navOther": "出品者の方へ", "eyebrow": "GBrain の拡張 · Claude Code 対応", "h1a": "Work with an expert brain.", "h1b": "Ship like an expert.", "sub": "GbrainX は GBrain の拡張です。汎用 AI が知らない深い専門知識を、その領域の専門家が GBrain に貯めた記録から買い、Claude Code に装着して、専門家と同じやり方で仕事を進めます。", "f1t": "専門家の GBrain", "f1d": "その領域の専門家が積み上げた知識と手順。Markdown と [[リンク]] と出典。", "f2t": "GbrainX", "f2d": "専門知識だけを切り出し、秘密を消し、効くかを確かめて出品する。", "f3t": "あなたの Claude Code", "f3d": "専門知識が要る場面で自分で探して買い、装着して進める。", "flowNote": "GBrain が記憶を、GbrainX がその記憶の流通を担う。", "pK": "よくある場面", "pT": "汎用 AI は、深い専門領域でつまずく。", "pD": "Claude Code は一般的なコードには強い。でも決済の二重課金、規制対応、組み込み、大規模なデータ移行のように、経験者しか知らない知識が要る領域では、一般論の修正を繰り返して止まってしまう。", "tStuck": "つまずき", "tA1": "試行 1 · 決済ボタンの連打を防ぐ", "tA2": "試行 2 · リトライ回数を減らす", "tLoop": "まだ二重課金", "tA3": "試行 3 · 専門知識がなく進めない", "sK": "GbrainX があると", "sT": "その領域の専門家の脳と、一緒に働ける。", "sD": "Expert brain は、専門家の GBrain から切り出した知識のパック。何が起きていて、なぜそうなり、どう進め、何を避けるかが、出典つきで入っている。", "b1t": "専門家の実体験から", "b1d": "その領域で実際に仕事をしてきた人の記録が元になっている。", "b2t": "効果を検証済み", "b2d": "Brain あり・なしで同じ課題を解かせ、合格数が増えたものだけ。", "b3t": "秘密は除去済み", "b3d": "鍵・社内ホスト・個人情報は伏せ字にして再確認してある。", "howTitle": "設定は一度。あとは Claude Code が自分でやる。", "howSub": "人が操作するのは最初の 2つだけ。専門知識が要る場面での検索・購入・装着は自動で進む。", "s1t": "MCP を追加", "s1d": "claude mcp add gbrainx -- npx -y gbrainx-mcp を 1回実行する。", "s2t": "予算を決める", "s2d": "1回 $1.00・1セッション $3.00 が初期値。超える購入はあなたに確認する。", "s3t": "必要なときに自動で装着", "s3d": "専門知識が要る場面を検知すると検索し、解決予測が高ければ購入して読み込む。", "safeTitle": "任せて大丈夫な理由", "k1t": "効くものだけ", "k1d": "効果が確認できなかった知識は出品されない。", "k2t": "他人の秘密は入っていない", "k2d": "出品前に秘密を伏せ字にし、再スキャンで 0件を確認する。", "k3t": "上限を超えない", "k3d": "自動で買えるのは決めた上限まで。同じパックを 2回は買わない。", "endSub": "専門性の高い仕事も、エージェントに任せられる。", "ctaForm": "早期アクセスに登録", "ctaDemo": "デモを見る", "formNote": "Typeform が開きます · 質問は 4つ"}, "en": {"navLabel": "On this page", "footer": "GbrainX · built at the c0mpiled hackathon · 2026", "gbSrc": "From the official GBrain README", "gbNote": "GbrainX is an independent hackathon project built on the GBrain format. It is not an official GBrain product.", "gbBody": "GBrain is an open-source memory. Notes stay Markdown, [[wikilinks]] turn them into a knowledge graph, and answers come with sources. GbrainX adds listing and buying expertise on top of it.", "navHow": "How it works", "navSafety": "Safety", "navOther": "For authors", "eyebrow": "An extension for GBrain · works with Claude Code", "h1a": "Work with an expert brain.", "h1b": "Ship like an expert.", "sub": "GbrainX is an extension for GBrain. When a task needs deep domain expertise a general AI lacks, Claude Code buys it from an expert’s GBrain, mounts it, and works the way that expert would.", "f1t": "An expert’s GBrain", "f1d": "Know-how an expert built up in their domain, in Markdown with [[links]] and sources.", "f2t": "GbrainX", "f2d": "Cuts out only the expertise, removes secrets, proves it helps, and lists it.", "f3t": "Your Claude Code", "f3d": "When a task needs expertise, it finds, buys and mounts it, then carries on.", "flowNote": "GBrain keeps the memory. GbrainX moves it to where it is needed.", "pK": "THE SITUATION", "pT": "General AI stalls where deep expertise is needed.", "pD": "Claude Code is strong at everyday code. In areas like double charges in payments, compliance, embedded systems or large data migrations, where only experienced people know the answer, it keeps trying generic fixes and stalls.", "tStuck": "stalled", "tA1": "Attempt 1 · block double clicks", "tA2": "Attempt 2 · fewer retries", "tLoop": "still double-charged", "tA3": "Attempt 3 · no expertise to go on", "sK": "WITH GBRAINX", "sT": "It works with the brain of an expert in that domain.", "sD": "An expert brain is a knowledge pack cut from an expert’s GBrain: what is happening, why, how to proceed and what to avoid, with sources.", "b1t": "From real experience", "b1d": "Built from the records of someone who has done this work.", "b2t": "Proven to help", "b2d": "Listed only if it passes more tasks than without the brain.", "b3t": "Secrets removed", "b3d": "Keys, internal hosts and personal data are redacted and re-checked.", "howTitle": "Set it up once. Claude Code does the rest.", "howSub": "You do the first two steps. When a task needs expertise, search, purchase and mounting happen on their own.", "s1t": "Add the MCP server", "s1d": "Run claude mcp add gbrainx -- npx -y gbrainx-mcp once.", "s2t": "Set a budget", "s2d": "$1.00 per purchase and $3.00 per session by default. Above that, it asks you.", "s3t": "Auto-mount when needed", "s3d": "When a task needs expertise it searches, and buys when the predicted fix is high.", "safeTitle": "Why it is safe to let it buy", "k1t": "Only what works", "k1d": "Knowledge without a proven effect is never listed.", "k2t": "No one else’s secrets", "k2d": "Secrets are redacted and re-scanned to zero before listing.", "k3t": "Never over budget", "k3d": "Auto-buy stops at your cap, and never buys the same pack twice.", "endSub": "Even deep-domain work can be left to your agent.", "ctaForm": "Join early access", "ctaDemo": "Watch the demo", "formNote": "Opens in Typeform · 4 questions"}}
+```
+
+## A-6 LP: 出品する人へ（/sell）
+
+出品者向け LP は `/sell` に置き、「GBrain に貯めた深い専門知識だけを安全に出品でき、汎用 AI が知らない領域で使われるたびに 90% が入る」ことを伝えます。見出しは英語のまま「Let every agent work with your brain. / Get paid like an expert.」。見た目の正本はキャンバスの「07 LP」です。主ボタン ctaForm は A-7 の出品者申し込み用 Typeform、ctaDemo は `/demo`、navOther は `/` へ移動します。
+
+| 順 | セクション | 中身（辞書のキー） |
+| --- | --- | --- |
+| 1 | ヘッダー | A-5 と同じ形 |
+| 2 | ヒーロー | eyebrow、h1a / h1b、sub、ctaForm と ctaDemo、formNote。下に 3段の図 f1〜f3（あなたの GBrain → GbrainX → 世界中の Claude Code）と flowNote |
+| 3 | よくある状況 | pK・pT・pD と、\~/brain の見本（iMeta、専門知識 3ページ＋顧客情報・本番アカウントなど外に出せないページ、iNote） |
+| 4 | GbrainX があると | sK・sT・sD と、ファクトリーの見本（g1〜g4 がすべて通過、パック名と「$0.50 → +$0.45」） |
+| 5 | 出品の流れ（#how） | howTitle・howSub、カード 4枚 s1〜s4 |
+| 6 | 安全性（#safety） | safeTitle、k1〜k3 |
+| 7 | Built on GBrain | A-5 と同じ |
+| 8 | 締め | h1a / h1b、endSub、ctaForm と ctaDemo、ノートの図 |
+| 9 | フッター | footer、navOther |
+
+```json
+{"ja": {"navLabel": "ページ内", "footer": "GbrainX · c0mpiled ハッカソン作品 · 2026", "gbSrc": "GBrain 公式リポジトリの README より", "gbNote": "GbrainX は GBrain の形式を使う独立したハッカソン作品で、GBrain の公式製品ではありません。", "gbBody": "GBrain は公開されたオープンソースのメモリ。メモは Markdown のまま保存され、[[wikilink]] で知識グラフになり、答えには出典が付く。GbrainX はその上に「専門知識の出品と購入」を足す拡張です。", "navHow": "出品の流れ", "navSafety": "安全性", "navOther": "エージェントを使う人へ", "eyebrow": "GBrain の拡張 · 出品者向け", "h1a": "Let every agent work with your brain.", "h1b": "Get paid like an expert.", "sub": "GbrainX は GBrain の拡張です。あなたが GBrain に貯めた深い専門知識だけを出品し、汎用 AI が知らない領域で Claude Code がそれを必要としたときに使われ、そのたびに受け取れます。", "f1t": "あなたの GBrain", "f1d": "あなたが専門領域で積み上げてきた知識。個人のメモも混ざっている。", "f2t": "GbrainX", "f2d": "専門知識だけを選び、秘密を消し、効くかを確かめて出品する。", "f3t": "世界中の Claude Code", "f3d": "専門知識が必要になったときに装着され、そのたびに 90% があなたへ。", "flowNote": "GBrain に貯めた経験が、GbrainX を通じて他の人の AI で働く。", "pK": "よくある状況", "pT": "汎用 AI が持っていない知識を、あなたは持っている。", "pD": "長年の経験で身につけた専門知識は GBrain に残っても、他の人の AI には届かない。共有しようにも鍵や顧客情報が混ざっていて出せず、役に立っても見返りはない。", "iMeta": "8 ページ", "iNote": "専門知識と、外に出せないページが混ざっている。", "sK": "GbrainX があると", "sT": "専門知識だけが、安全に出品される。", "sD": "残すページを選ぶだけで、秘密除去と効果検証が自動で走る。通ったものだけが Expert brain として並ぶ。", "g1": "枝刈り", "g2": "蒸留", "g3": "秘密除去", "g4": "効果検証", "howTitle": "出品まで 4ステップ", "howSub": "あなたが操作するのは最初の 2つ。残りは自動で進む。", "s1t": "アップロード", "s1d": "~/brain を読み込む。ページはまず端末の中で分類される。", "s2t": "残すページを選ぶ", "s2d": "専門知識だけが初期選択。個人のメモや顧客情報は外したまま。", "s3t": "自動で秘密除去と検証", "s3d": "鍵や社内ホストを伏せ字にし、Brain あり・なしで同じ課題を解かせる。", "s4t": "出品して受け取る", "s4d": "$0.50 で並び、装着ごとに $0.45 があなたに入る。", "safeTitle": "あなたのメモリは漏れない", "k1t": "選ばないページは送らない", "k1d": "出品に使うのは、残すと決めたページだけ。", "k2t": "秘密は伏せ字にして再確認", "k2d": "置き換えたあとに再スキャンし、0件のときだけ進む。", "k3t": "効かないものは出さない", "k3d": "効果が確認できなければ出品されず、理由が表示される。", "endSub": "あなたの専門知識が、他の人の AI の中で働き続ける。", "ctaForm": "出品者として申し込む", "ctaDemo": "デモを見る", "formNote": "Typeform が開きます · 質問は 5つ"}, "en": {"navLabel": "On this page", "footer": "GbrainX · built at the c0mpiled hackathon · 2026", "gbSrc": "From the official GBrain README", "gbNote": "GbrainX is an independent hackathon project built on the GBrain format. It is not an official GBrain product.", "gbBody": "GBrain is an open-source memory. Notes stay Markdown, [[wikilinks]] turn them into a knowledge graph, and answers come with sources. GbrainX adds listing and buying expertise on top of it.", "navHow": "How listing works", "navSafety": "Safety", "navOther": "For agent users", "eyebrow": "An extension for GBrain · for authors", "h1a": "Let every agent work with your brain.", "h1b": "Get paid like an expert.", "sub": "GbrainX is an extension for GBrain. List only the deep expertise you kept in your GBrain. When Claude Code needs it in a domain general AI does not know, it is used, and you get paid each time.", "f1t": "Your GBrain", "f1d": "Expertise you built up in your domain, mixed with personal notes.", "f2t": "GbrainX", "f2d": "Keeps only the expertise, removes secrets, proves it helps, and lists it.", "f3t": "Claude Code everywhere", "f3d": "Mounted when expertise is needed. 90% of each mount goes to you.", "flowNote": "Experience you kept in GBrain goes to work in other people’s agents through GbrainX.", "pK": "THE SITUATION", "pT": "You know what general AI does not.", "pD": "Years of domain expertise stay in your GBrain where no one else’s agent can reach them. Sharing means sharing keys and customer data, and when it helps, nothing comes back.", "iMeta": "8 pages", "iNote": "Expertise mixed with pages that must not leave.", "sK": "WITH GBRAINX", "sT": "Only the expertise gets listed, safely.", "sD": "Choose the pages to keep; scrubbing and verification run on their own. Only what passes is listed as an expert brain.", "g1": "Prune", "g2": "Distill", "g3": "Scrub", "g4": "Verify", "howTitle": "Four steps to list", "howSub": "You do the first two. The rest runs on its own.", "s1t": "Upload", "s1d": "Load ~/brain. Pages are classified on your machine first.", "s2t": "Choose pages", "s2d": "Only expertise starts selected. Personal notes and customer data stay out.", "s3t": "Auto scrub and verify", "s3d": "Keys and hosts are redacted; the same tasks run with and without the brain.", "s4t": "List and get paid", "s4d": "Listed at $0.50, with $0.45 to you per mount.", "safeTitle": "Your memory does not leak", "k1t": "Unchosen pages stay local", "k1d": "Only the pages you choose to keep are used.", "k2t": "Secrets redacted, re-checked", "k2d": "Scanned again after replacement; moves on only at zero.", "k3t": "No effect, no listing", "k3d": "If no effect is shown, it is held back and you see why.", "endSub": "Your expertise keeps working in other people’s agents.", "ctaForm": "Apply as an author", "ctaDemo": "Watch the demo", "formNote": "Opens in Typeform · 5 questions"}}
+```
+
+## A-7 Typeform の導線
+
+LP の主ボタンは Typeform のフォームをポップアップで開きます。使う人向けは「早期アクセス」、出品者向けは「出品者申し込み」の 2つのフォームで、どちらも質問は日本語と英語を併記した 1つのフォームにします（言語は hidden field で記録）。
+
+| 項目 | 早期アクセス（/ の ctaForm） | 出品者申し込み（/sell の ctaForm） |
+| --- | --- | --- |
+| フォーム ID の環境変数 | `NEXT_PUBLIC_TYPEFORM_WAITLIST_ID` | `NEXT_PUBLIC_TYPEFORM_AUTHOR_ID` |
+| キャンバス上の仮 URL | https://form.typeform.com/to/GBX\_WAITLIST | https://form.typeform.com/to/GBX\_AUTHOR |
+| 質問 1 | メールアドレス（必須） | メールアドレス（必須） |
+| 質問 2 | 使っている AI エージェント（複数選択: Claude Code / Cursor / Codex / その他） | 名前またはハンドル（必須） |
+| 質問 3 | 汎用 AI では足りないと感じる専門領域（自由記述） | 専門領域（複数選択: 決済 / 規制対応 / 組み込み / データ基盤 / インフラ / セキュリティ / その他） |
+| 質問 4 | チームの人数（1人 / 2〜10 / 11〜50 / 51 以上） | GBrain の利用状況（使っている / これから / 使っていない） |
+| 質問 5 | なし | 出品したい知識の例（自由記述） |
+| hidden fields | lang（ja / en）、source（lp-buyer） | lang（ja / en）、source（lp-seller） |
+| 送信後の画面 | 「登録ありがとうございます。デモを見る」と /demo へのボタン | 「お申し込みありがとうございます。審査後にご連絡します」 |
+
+実装の要件:
+
+- 公式の React ライブラリ `@typeform/embed-react` の `PopupButton` を使い、`id` に環境変数のフォーム ID、`hidden` に lang と source を渡す。`transitiveSearchParams` を有効にして、ページ URL の utm\_source・utm\_medium・utm\_campaign をそのままフォームへ渡す（フォーム側にも同名の hidden field を作る）
+- ボタンの見た目は LP の主ボタンと同じ白またはネイビーの丸ボタンで、文言は ctaForm
+- 環境変数が未設定のときは、ctaForm のボタンを出さず ctaDemo だけを表示する
+- ポップアップを開けない環境（スクリプトの読み込み失敗など）では、`https://form.typeform.com/to/<フォーム ID>` を新しいタブで開く
+- Typeform のスクリプトはボタンが押されたときに初めて読み込む。LP の初回表示では Typeform へ通信しない
+- フォーム本体（質問・選択肢・送信後の画面）は Typeform の管理画面で作る。リポジトリに含めるのは ID の参照と hidden field の受け渡しだけ
 
 ## B-0 実装: モックからの置き換え方
 
@@ -342,9 +392,9 @@ Exchange API（画面と MCP サーバーが使う）:
 
 | 要件 | 内容 |
 | --- | --- |
-| URL | `/` が LP（A-5）、`/demo` がモック（A-1〜A-3） |
+| URL | `/` が使う人向け LP（A-5）、/sell が出品者向け LP（A-6）、`/demo` がモック（A-1〜A-3） |
 | モード | `/demo?mode=mock`（既定）と `/demo?mode=live`。不明な値は mock として扱う |
-| モックと LP の動作 | ブラウザだけで完結。フォント以外の通信をしない。静的サイトとして公開できること |
+| モックと LP の動作 | ブラウザだけで完結。フォントと Typeform（A-7、ボタンを押したときだけ）以外の通信をしない。静的サイトとして公開できること |
 | 保存 | モックと LP は何も保存しない。再読み込みで初期状態 |
 | 状態の持ち方 | 画面は A-3 の DemoState だけから描く。タイマーは ↻ と「この画面をリセット」で必ず止められること |
 | データの差し替え | mock と live が同じ形のデータを返し、画面はどちらかを知らない。live で取得に失敗した部品は mock の値を表示する |
@@ -354,6 +404,7 @@ Exchange API（画面と MCP サーバーが使う）:
 | 予備 | 公開 URL で A-4 を通した 90秒の録画を 1本用意する |
 | 多言語 | LP とモックは日本語・英語の両方に対応する。既定は日本語、ヘッダーの JA / EN で切替、URL の ?lang=en でも指定できる。画面の文言はすべて言語ごとの辞書から引き、コードに直書きしない。数値・コマンド・エラーメッセージ・パック名は翻訳しない。\<html lang> を表示言語に合わせる |
 | デザイン原則（AI Slop の排除） | グラデーション文字・発光や光彩・紫や青のグラデーション背景・ドット柄の背景・NEW バッジ・絵文字・意味のないアイコン・中央寄せの定型ヒーローを使わない。色は意味（成功・失敗・ループ）にだけ使う。見せるのは実際の画面とデータ。文言は短く具体的にし、「次世代」「革新的」「シームレス」などの形容をしない。架空の顧客ロゴ・推薦文・数字を載せない |
+| トーン | LP とモックで共通。ネイビー（#062544）のヘッダーと強調面、明るい本文、白いカード、ピル型ボタン。イラストは独自の箱型ロボット（顔を描かず、バイザーの光で状態を示す）と脳の線画だけ。実在の人物の写真と他社のロゴは使わない |
 
 ## D 決定事項
 
@@ -375,9 +426,12 @@ Exchange API（画面と MCP サーバーが使う）:
 | 保存 | モックと LP は何も保存しない。実装はサーバー側に永続化（方式は既存リポジトリに合わせる） |
 | 対応ブラウザ | 最新の Chrome。発表画面は 1440×900 以上 |
 | 言語 | 日本語と英語。既定は日本語。発表は審査員に合わせて当日切替 |
-| 見た目 | C のデザイン原則に従う。LP はダーク単色（06 LP が正本）。モック画面も同じ原則で揃える |
+| 見た目 | C のデザイン原則に従う。LP とモック画面はネイビー #062544 を基調にした明るいトーンで揃える（06 LP・07 LP・00 デモが正本） |
 | MCP の登録方法 | 手元で動かす stdio サーバーとして「claude mcp add gbrainx -- npx -y gbrainx-mcp」で登録する。npm パッケージ名は gbrainx-mcp。モックと LP ではコマンドを表示するだけ |
 | デモ題材の技術的な中身 | クロスビルドでは pkg-config を nativeBuildInputs、openssl を buildInputs に置くのが nixpkgs の定石。パックの修正差分はこの 2行にする |
+| LP の主ボタン | Typeform（使う人向けは早期アクセス、出品者向けは申し込み）。デモへのリンクは副ボタン |
+| Typeform のフォーム | 2つ（A-7）。質問は日英併記で 1フォームずつ。ID は環境変数で渡し、未設定ならボタンを出さない |
+| 数字の表示 | LP には根拠のない統計を載せない。価格・取り分・上限はルールとして説明文の中でだけ示す。モックの数値はデモのシナリオ |
 
 ## E タスク分解（オーケストレータ向け）
 
@@ -389,7 +443,7 @@ Exchange API（画面と MCP サーバーが使う）:
 | T2 | ヘッダー | T1 | A-1 のヘッダー行と進行ドット行のとおりに動く | A-1 | A |
 | T3 | ファクトリー画面 | T1 | A-1 の表の全行が再現される | A-1, A-3 | A |
 | T4 | ライブ画面 | T1 | A-2 の表の全セルが時間どおり再現される | A-2, A-3 | A |
-| T5 | LP | なし | A-5 の 8セクションがあり、全ボタンが `/demo` へ遷移、スマートフォン幅で 1列 | A-5 | A |
+| T5 | LP | なし | A-5 と A-6 の全セクションがあり、2つの LP の間をヘッダーとフッターから行き来でき、ボタンの行き先が A-5・A-6 のとおり（デモは `/demo`）、スマートフォン幅で 1列 | A-5, A-6 | A |
 | T6 | 公開と予備 | T2〜T5 | 公開 URL で A-4 の台本を最後まで通せる、90秒の録画がある | A-4, C | A |
 | T7 | データの差し替え口 | T3, T4 | `?mode=` で mock と live を切替。mock での表示が T3・T4 と完全に同じ | B-0, C | B |
 | T8 | 秘密除去 | T7 | デモ用ログから 3件検出し、再スキャン 0件 | B-1 | B |
@@ -401,3 +455,4 @@ Exchange API（画面と MCP サーバーが使う）:
 | T14 | 通しテスト | T12, T13 | 2回失敗 → 購入 → 試行 3 成功 が 2回連続で通る | B-0, D | B |
 | T15 | 日英対応 | T2〜T5 | LP とモックの全文言が日本語・英語の辞書から出る。JA / EN と ?lang=en で切替わり、切替で状態（進行中の演出を含む）が失われない | A-5, C | A |
 | T16 | デザイン原則の点検 | T15 | C のデザイン原則の禁止項目が LP とモックのどこにも無い | C | A |
+| T17 | Typeform の導線 | T5 | 2つのフォームが A-7 の質問で作られ、ctaForm がポップアップで開く。送信結果に lang・source・utm が入る。環境変数がないときは ctaForm が消える | A-7 | A |
