@@ -249,14 +249,28 @@ export function FactoryView({ view, data }: { view: DemoView; data: FactoryData 
                   {t.legendPrune}
                 </span>
               </div>
-              <div style={{ border: `1px solid ${palette.border}`, borderRadius: 12, padding: 12 }}>
-                <strong>{t.paraTitle}</strong> · {state.review === null ? t.reviewPending : t.reviewDone}
-                <div><code>stripe-idempotency#4</code> · {t.tagDropAuto}<br />{t.para1}</div>
-                <div style={{ background: palette.yellowPale, padding: 8, margin: "8px 0" }}>
-                  <code>webhook-dedupe#3</code> · {state.review === null ? t.tagAsk : state.review === "keep" ? t.tagKeepOk : t.tagDropOk}<br />{t.para2}
-                  <div><button type="button" disabled={busy} aria-pressed={state.review === "keep"} onClick={() => actions.reviewParagraph("keep")}>{t.keepBtn}</button>{" "}<button type="button" disabled={busy} aria-pressed={state.review === "drop"} onClick={() => actions.reviewParagraph("drop")}>{t.dropBtn}</button></div>
+              <div style={{ borderTop: `1px solid ${palette.border}`, paddingTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <strong style={{ fontSize: 13, fontWeight: 800 }}>{t.paraTitle}</strong>
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: state.review === null ? "#B45309" : palette.greenText }}>{state.review === null ? t.reviewPending : t.reviewDone}</span>
                 </div>
-                <div><code>payment-retries#2</code> · {t.tagKeepAuto}<br />{t.para3}</div>
+                {([
+                  { id: "stripe-idempotency#4", tag: t.tagDropAuto, reason: t.para1, kind: "drop" },
+                  { id: "webhook-dedupe#3", tag: state.review === null ? t.tagAsk : state.review === "keep" ? t.tagKeepOk : t.tagDropOk, reason: t.para2, kind: state.review ?? "ask" },
+                  { id: "payment-retries#2", tag: t.tagKeepAuto, reason: t.para3, kind: "keep" },
+                ] as const).map(({ id, tag, reason, kind }) => (
+                  <div key={id} style={{ display: "flex", flexDirection: "column", gap: 6, padding: "9px 11px", borderRadius: 12, background: kind === "ask" ? "#FFFBEB" : "#FFFFFF", border: `1px solid ${kind === "ask" ? "#FCD34D" : palette.border}` }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                      <code style={{ fontSize: 11.5, fontWeight: 600, color: "#1E5AA8" }}>{id}</code>
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: "1px 8px", borderRadius: 999, background: kind === "ask" ? "#FEF3C7" : kind === "keep" ? "#E3F6EC" : "#EEF2F7", color: kind === "ask" ? "#B45309" : kind === "keep" ? palette.greenText : palette.muted }}>{tag}</span>
+                    </div>
+                    <span style={{ fontSize: 12, color: palette.muted, lineHeight: 1.5 }}>{reason}</span>
+                    {id === "webhook-dedupe#3" && <div style={{ display: "flex", gap: 6 }}>
+                      <button type="button" disabled={busy} aria-pressed={state.review === "keep"} onClick={() => actions.reviewParagraph("keep")} style={{ flex: "1 1 0", minHeight: 34, border: "1.5px solid #062544", background: "#FFFFFF", color: "#062544", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: busy ? "not-allowed" : "pointer" }}>{t.keepBtn}</button>
+                      <button type="button" disabled={busy} aria-pressed={state.review === "drop"} onClick={() => actions.reviewParagraph("drop")} style={{ flex: "1 1 0", minHeight: 34, border: 0, background: "#062544", color: "#FFFFFF", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: busy ? "not-allowed" : "pointer" }}>{t.dropBtn}</button>
+                    </div>}
+                  </div>
+                ))}
               </div>
             </>
           ) : (
