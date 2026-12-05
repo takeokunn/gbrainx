@@ -14,6 +14,7 @@ include packages/
 include samples/
 include playwright.config.ts
 include nix/
+include LICENSE
 include package.json
 include pnpm-lock.yaml
 include pnpm-workspace.yaml

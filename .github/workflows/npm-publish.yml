@@ -21,12 +21,22 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           PUBLIC_REPOSITORY: ${{ github.event.repository.private == false }}
         run: |
+          set -euo pipefail
           if [ -z "$NODE_AUTH_TOKEN" ]; then
             echo '::warning::NPM_TOKEN is not configured; package publishing is skipped.'
-          elif [ "$PUBLIC_REPOSITORY" != true ]; then
-            echo '::warning::The repository is private; package publishing is skipped.'
           else
-            echo 'available=true' >> "$GITHUB_OUTPUT"
+            status=$(printf 'header = "Authorization: Bearer %s"\n' "$NODE_AUTH_TOKEN" | \
+              curl --config - --silent --show-error --output /dev/null --write-out '%{http_code}' https://registry.npmjs.org/-/whoami)
+            if [ "$status" != 200 ]; then
+              echo "::error::npm token authentication failed (HTTP $status)."
+              exit 1
+            fi
+            echo 'npm token authentication succeeded (HTTP 200).'
+            if [ "$PUBLIC_REPOSITORY" != true ]; then
+              echo '::warning::The repository is private; package publishing is skipped.'
+            else
+              echo 'available=true' >> "$GITHUB_OUTPUT"
+            fi
           fi
       - uses: pnpm/action-setup@v6.1.1
         if: steps.token.outputs.available == 'true'

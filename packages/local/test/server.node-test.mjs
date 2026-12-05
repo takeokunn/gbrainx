@@ -69,7 +69,7 @@ test('search, purchase, load, SSE, and restart preserve state', async () => {
     assert.equal((await post(f.base, '/api/load', { packId: found.results[0].id, sessionId: 'session' })).status, 402);
     const requests = await Promise.all(Array.from({ length: 3 }, () => post(f.base, '/api/buy', { packId: found.results[0].id, sessionId: 'session', score: found.results[0].score })));
     assert.deepEqual(requests.map((r) => r.status).sort(), [200, 200, 200]);
-    const beforeLoad = await (await fetch(f.base + '/api/store')).json();
+    const beforeLoad = JSON.parse(await readFile(join(f.dir, 'store.json'), 'utf8'));
     beforeLoad.ledger[0].result = 'solved';
     const update = await fetch(f.base + '/api/store', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(beforeLoad) });
     assert.equal(update.status, 200);
@@ -89,6 +89,23 @@ test('search, purchase, load, SSE, and restart preserve state', async () => {
     const restarted = await start({ storeDir: f.dir, port: 0 });
     const restored = await (await fetch(`http://127.0.0.1:${restarted.address().port}/api/store`)).json();
     assert.deepEqual(restored, stored); restarted.closeAllConnections(); await new Promise((done) => restarted.close(done));
+  } finally { await f.close(); }
+});
+
+test('store response excludes unpurchased pack content and reveals purchased content', async () => {
+  const f = await fixture();
+  try {
+    const original = JSON.parse(await readFile(join(f.dir, 'store.json'), 'utf8'));
+    const before = await (await fetch(f.base + '/api/store')).json();
+    assert.equal(before.packs.length, original.packs.length);
+    for (const pack of before.packs) {
+      for (const field of ['markdown', 'summary', 'pages', 'content']) assert.equal(Object.hasOwn(pack, field), false);
+    }
+    const packId = original.packs[0].id;
+    assert.equal((await post(f.base, '/api/buy', { packId, sessionId: 'buyer', score: 1 })).status, 200);
+    const after = await (await fetch(f.base + '/api/store')).json();
+    assert.deepEqual(after.packs[0], original.packs[0]);
+    for (const field of ['markdown', 'summary', 'pages', 'content']) assert.equal(Object.hasOwn(after.packs[1], field), false);
   } finally { await f.close(); }
 });
 
@@ -113,7 +130,7 @@ test('rejects untrusted origin, host, malformed and oversized input', async () =
 test('persists purchased pages and validates pack pages', async () => {
   const f = await fixture();
   try {
-    const store = await (await fetch(f.base + '/api/store')).json();
+    const store = JSON.parse(await readFile(join(f.dir, 'store.json'), 'utf8'));
     store.brain.pages.push({ id: 'purchased', title: 'Purchased', markdown: 'content', links: [], class: 'purchased', keep: true });
     store.packs[0].pages = [{ id: 'page', markdown: 'content' }];
     const put = (value) => fetch(f.base + '/api/store', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });
@@ -127,7 +144,7 @@ test('persists purchased pages and validates pack pages', async () => {
 test('imports purchased pages, refuses conflicts without writes, and permits force', async () => {
   const f = await fixture();
   try {
-    const store = await (await fetch(f.base + '/api/store')).json();
+    const store = JSON.parse(await readFile(join(f.dir, 'store.json'), 'utf8'));
     const pack = store.packs[0];
     pack.pages = [{ id: 'first', markdown: '# First\n[[second]]' }, { id: 'second', markdown: '# Second' }, { id: '日本語', markdown: '日本語の本文' }];
     await fetch(f.base + '/api/store', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(store) });

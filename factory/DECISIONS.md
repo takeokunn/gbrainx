@@ -32,7 +32,6 @@
 | D23 | 15:46 | - | 同じセッションで購入済みのパックを再購入した場合はどうするか | A: 課金せず既存の取引を成功として返す、B: 重複として拒否する | A。MCP の再送を冪等にする | 16:01 |
 | D24 | 15:46 | - | 名前変更と public 化をいつ行うか | A: G2 でまとめ、レベル A が公開 URL で通った時点で G2 を前倒しで開始する、B: 今すぐ行う | A。P2 は全レーンの作り直しを強いるため、作業中は避ける | 16:01 |
 | D26 | 15:40 | - | `app/welcome/`（React Router のスターターの残りで、自分のテスト以外から参照されない）を消すか | A: 人が `rm -r app/welcome` を実行して消す、B: 残す | B。削除は hook が止める操作で、人が実行するときだけ進める | 15:55 |
-| D28 | 15:56 | G2 | 公開時のライセンスをどうするか | A: ルートに MIT の `LICENSE` を置き、`gbrainx` と `gbrainx-mcp` の両パッケージを MIT とする、B: UNLICENSED として公開する | A を推奨。利用条件を明示できる。人の回答まで適用しない | |
 
 ## Decided
 
@@ -43,6 +42,7 @@
 | D21 | 15:28 | - | 架空メールは A: 予約ドメインだけ除外する。B: サンプルのメールを読み込み時に組み立てる | orchestrator |
 | D25 | 15:46 | - | private-terraform の `github_actions_secret` に `var.NPM_TOKEN` を追加し、P3 の apply で登録する | operator |
 | D27 | 15:50 | - | `typeform-button.tsx` のクリックのテストに jsdom を使う。A: `jsdom` を devDependency に足し、テストを `// @vitest-environment jsdom` で書く | orchestrator |
+| D28 | 16:17 | G2 | A: ルートと両 npm パッケージのライセンスを MIT とする | operator |
 
 ## Stops
 

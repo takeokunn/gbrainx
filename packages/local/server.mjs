@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Readable } from 'node:stream';
 import { createRequestHandler } from 'react-router';
-import { buildImportFiles, findImportConflicts, createInitialStore, parse, parseStore, serializeStore, buy, load, recordSearch, search } from './dist/core.mjs';
+import { buildImportFiles, findImportConflicts, createInitialStore, parse, parseStore, serializeStore, buy, hasPurchased, load, recordSearch, search } from './dist/core.mjs';
 import { LegacyStoreError } from './startup-error.mjs';
 
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -137,7 +137,15 @@ export async function start({ brainDir, storeDir = process.env.GBRAINX_STORE_DIR
     try {
       const url = new URL(req.url, 'http://127.0.0.1'); const route = url.pathname;
       if (req.method === 'GET' && route === '/api/health') return send(200, { ok: true, version: 1 });
-      if (req.method === 'GET' && route === '/api/store') { await queue; return send(200, store); }
+      if (req.method === 'GET' && route === '/api/store') {
+        await queue;
+        const packs = store.packs.map((pack) => {
+          if (hasPurchased(store, pack.id)) return pack;
+          const { markdown, summary, pages, content, ...metadata } = pack;
+          return metadata;
+        });
+        return send(200, { ...store, packs });
+      }
       if (req.method === 'GET' && route === '/api/events') {
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' }); res.write(': connected\n\n'); clients.add(res); req.on('close', () => clients.delete(res)); return;
       }
