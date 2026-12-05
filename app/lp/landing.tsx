@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { hasTypeform, TypeformButton } from "../components/typeform-button";
+import { LanguageButtons } from "../components/lp-header";
 import { getLpDict, type LpLang } from "./i18n";
 import { ArrowArt, BookIcon, BoltIcon, BrainIcon, BudgetIcon, CheckIcon, ChecksArt, GaugeIcon, GitHubDarkIcon, GitHubIcon, GlobeIcon, LockIcon, Logo, NotesArt, PlugIcon, RobotArt, SafetyCheckIcon, ShieldIcon, SolvedArt } from "./art";
 
@@ -27,7 +28,7 @@ export function Landing({ lang, onLang }: { lang: LpLang; onLang: (lang: LpLang)
     <header className="buyer-header"><div className="buyer-wrap buyer-head">
       <a href="#top" style={{color:"white",fontWeight:700,fontSize:17,whiteSpace:"nowrap",display:"flex",alignItems:"center",gap:10}}><Logo />GbrainX</a>
       <nav className="buyer-nav" aria-label={t.navLabel}><a href="#how">{t.navHow}</a><a href="#safety">{t.navSafety}</a><Link to={sell}>{t.navOther}</Link></nav>
-      <div style={{flex:1}}/><div className="buyer-lang" role="group" aria-label="Language">{(["en","ja"] as const).map(value => <button key={value} type="button" aria-pressed={lang===value} onClick={() => onLang(value)} style={{background:lang===value?"white":"transparent",color:lang===value?"#062544":"#C9D6E6"}}>{value.toUpperCase()}</button>)}</div>{form}
+      <div style={{flex:1}}/><LanguageButtons className="buyer-lang" lang={lang} onLang={onLang} buttonStyle={active => ({background:active?"white":"transparent",color:active?"#062544":"#C9D6E6"})}/>{form}
     </div></header>
     <main><section id="top" className="buyer-hero"><div className="buyer-wrap buyer-hero-inner">
       <a href="https://github.com/garrytan/gbrain" style={{display:"inline-flex",alignItems:"center",gap:10,border:"1px solid #2B4A6B",borderRadius:999,padding:"6px 14px",color:"#C9D6E6",fontSize:13}}><GitHubIcon />{t.eyebrow}</a>
