@@ -6,6 +6,12 @@
 # 1 on failure, 2 on bad usage. Run ./ops help for the list.
 set -uo pipefail
 root="$(cd "$(dirname "$0")" && pwd)"
+# A bare shell has no node or pnpm: re-run inside the repo's devShell (nix/flake.nix). OPS_IN_NIX stops a loop.
+case "${1:-}" in help|-h|--help|clock|log|"") ;; *)
+  if ! command -v pnpm >/dev/null 2>&1 && command -v nix >/dev/null 2>&1 && [ -z "${OPS_IN_NIX:-}" ]; then
+    OPS_IN_NIX=1 exec nix develop "path:$root/nix" -c "$0" "$@"
+  fi ;;
+esac
 app_rel=.
 app="$root"
 app_paths=(app public workers package.json pnpm-lock.yaml pnpm-workspace.yaml .node-version react-router.config.ts vite.config.ts vitest.config.ts tsconfig.json tsconfig.cloudflare.json tsconfig.node.json worker-configuration.d.ts wrangler.json)
@@ -204,7 +210,12 @@ cmd_ship() (
   if [ "${1:-}" = -m ]; then
     [ $# -ge 3 ] || usage "ship -m <msg> <paths>"
     msg="$2"; shift 2
-    jj --quiet commit --no-pager -m "$msg" "$@"
+    # A rerun after a failed check finds nothing new; committing again would push an empty commit.
+    if [ -n "$(jj diff --no-pager --name-only -r @ "$@")" ]; then
+      jj --quiet commit --no-pager -m "$msg" "$@"
+    else
+      echo "nothing new to commit; shipping what is already in @-"
+    fi
   fi
   # One lane at a time from fetch to push, so each ship rebases onto the commit the previous one pushed and
   # runs the checks on the tree that is pushed. The deploy wait below runs outside the lock.
