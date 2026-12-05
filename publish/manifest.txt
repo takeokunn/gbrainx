@@ -50,5 +50,7 @@ exclude .claude/commands/pitch.md
 exclude .claude/commands/publish.md
 exclude .claude/commands/retro.md
 exclude .claude/commands/submit-check.md
+exclude factory/*
+exclude scenarios/*
 exclude */node_modules/*
 map publish/README.md README.md
