@@ -1,0 +1,20 @@
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
+import { expect, it } from "vitest";
+
+it("serves initialize and tools/list over process stdio", async () => {
+  const child = spawn(process.execPath, ["mcp/bin.js"], { stdio: ["pipe", "pipe", "pipe"] });
+  const lines = createInterface({ input: child.stdout });
+  const replies = [];
+  const done = new Promise((resolve, reject) => {
+    child.on("error", reject);
+    child.on("exit", (code) => code === 0 ? resolve() : reject(new Error(`child exited ${code}`)));
+    lines.on("line", (line) => replies.push(JSON.parse(line)));
+  });
+  child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "test", version: "1" } } })}\n`);
+  child.stdin.end(`${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" })}\n`);
+  await done;
+  expect(replies).toHaveLength(2);
+  expect(replies.find((reply) => reply.id === 1).result.serverInfo.name).toBe("gbrainx-mcp");
+  expect(replies.find((reply) => reply.id === 2).result.tools.map((tool) => tool.name).sort()).toEqual(["buy", "mount", "search", "simulate"]);
+});

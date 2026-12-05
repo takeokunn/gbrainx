@@ -12,7 +12,7 @@
     "dev": "react-router dev",
     "e2e": "playwright test",
     "format": "oxfmt app workers vite.config.ts vitest.config.ts react-router.config.ts",
-    "lint": "oxlint app workers vite.config.ts vitest.config.ts react-router.config.ts",
+    "lint": "oxlint app workers mcp vite.config.ts vitest.config.ts react-router.config.ts",
     "preview": "pnpm build && vite preview",
     "test": "vitest run",
     "typecheck": "react-router typegen && tsc -b"

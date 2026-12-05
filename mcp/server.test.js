@@ -1,0 +1,94 @@
+import { describe, expect, it, vi } from "vitest";
+import { createServer } from "./server.js";
+
+const request = (id, method, params) => ({ jsonrpc: "2.0", id, method, params });
+const call = (server, id, name, args) => server.handle(request(id, "tools/call", { name, arguments: args }));
+const content = (response) => JSON.parse(response.result.content[0].text);
+
+describe("MCP JSON-RPC", () => {
+  it("initializes, lists exactly four tools, handles ping and ignores notifications", async () => {
+    const server = createServer({ fetch: vi.fn(), apiUrl: "https://example.test", sessionId: "session-1" });
+    const initialized = await server.handle(request(1, "initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "test", version: "1" } }));
+    expect(initialized.jsonrpc).toBe("2.0");
+    expect(initialized.id).toBe(1);
+    expect(initialized.result.serverInfo.name).toBe("gbrainx-mcp");
+    expect(initialized.result.capabilities.tools).toBeDefined();
+    const listed = await server.handle(request(2, "tools/list"));
+    expect(listed.result.tools.map((tool) => tool.name).sort()).toEqual(["buy", "mount", "search", "simulate"]);
+    expect(listed.result.tools.find((tool) => tool.name === "buy").description).toMatch(/shouldBuy/);
+    expect((await server.handle(request(3, "ping"))).result).toEqual({});
+    expect(await server.handle({ jsonrpc: "2.0", method: "notifications/initialized" })).toBeUndefined();
+  });
+
+  it("returns a supported protocol version when the requested version is unknown", async () => {
+    const server = createServer({ fetch: vi.fn(), apiUrl: "https://example.test", sessionId: "session-1" });
+    const response = await server.handle(request(1, "initialize", { protocolVersion: "2099-01-01", capabilities: {}, clientInfo: { name: "test", version: "1" } }));
+    expect(["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"]).toContain(response.result.protocolVersion);
+  });
+
+  it("forwards each tool to the API and preserves responses and session", async () => {
+    const fetch = vi.fn(async (url, options = {}) => {
+      const path = new URL(url).pathname;
+      if (path.endsWith("/search")) return Response.json({ candidates: [{ id: "pack-1", title: "Pack", lift: 1, price: 0.5 }] });
+      if (path.endsWith("/simulate")) return Response.json({ prediction: 0.9, reason: "match", shouldBuy: true });
+      if (path.endsWith("/buy")) return Response.json({ transactionId: "tx-1", balanceUsd: 9.5, alreadyPurchased: false });
+      if (path.endsWith("/mount")) return Response.json({ markdown: "# Pack", tokens: 2 });
+      throw new Error(`Unexpected ${options.method} ${path}`);
+    });
+    const server = createServer({ fetch, apiUrl: "https://example.test", sessionId: "session-1" });
+    expect(content(await call(server, 1, "search", { errorSignature: "error x", repoContext: { language: "js" } }))).toEqual({ candidates: [{ id: "pack-1", title: "Pack", lift: 1, price: 0.5 }] });
+    expect(content(await call(server, 2, "simulate", { packId: "pack-1", errorSignature: "error x" }))).toEqual({ prediction: 0.9, reason: "match", shouldBuy: true });
+    expect(content(await call(server, 3, "buy", { packId: "pack-1" }))).toEqual({ transactionId: "tx-1", balanceUsd: 9.5, alreadyPurchased: false });
+    expect(content(await call(server, 4, "mount", { packId: "pack-1" }))).toEqual({ markdown: "# Pack", tokens: 2 });
+    expect(fetch).toHaveBeenCalledTimes(4);
+    const [search, simulate, buy, mount] = fetch.mock.calls;
+    expect(new URL(search[0]).pathname).toBe("/api/packs/search");
+    expect(new URL(search[0]).searchParams.get("errorSignature")).toBe("error x");
+    expect(new URL(search[0]).searchParams.get("sessionId")).toBe("session-1");
+    expect(new URL(simulate[0]).pathname).toBe("/api/packs/pack-1/simulate");
+    expect(simulate[1].method).toBe("POST");
+    expect(JSON.parse(simulate[1].body)).toMatchObject({ errorSignature: "error x", sessionId: "session-1" });
+    expect(new URL(buy[0]).pathname).toBe("/api/packs/pack-1/buy");
+    expect(buy[1].method).toBe("POST");
+    expect(JSON.parse(buy[1].body)).toMatchObject({ sessionId: "session-1" });
+    expect(new URL(mount[0]).pathname).toBe("/api/packs/pack-1/mount");
+    expect(new URL(mount[0]).searchParams.get("sessionId")).toBe("session-1");
+  });
+
+  it("refuses a purchase after a negative simulation without calling buy", async () => {
+    const fetch = vi.fn(async () => Response.json({ prediction: 0.7, reason: "below threshold", shouldBuy: false }));
+    const server = createServer({ fetch, apiUrl: "https://example.test", sessionId: "session-1" });
+    await call(server, 1, "simulate", { packId: "pack-1", errorSignature: "error" });
+    const result = await call(server, 2, "buy", { packId: "pack-1" });
+    expect(result.result.isError).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("continues to refuse a pack after a later positive simulation", async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({ prediction: 0.7, reason: "below threshold", shouldBuy: false }))
+      .mockResolvedValueOnce(Response.json({ prediction: 0.9, reason: "match", shouldBuy: true }));
+    const server = createServer({ fetch, apiUrl: "https://example.test", sessionId: "session-1" });
+    await call(server, 1, "simulate", { packId: "pack-1", errorSignature: "first" });
+    await call(server, 2, "simulate", { packId: "pack-1", errorSignature: "second" });
+    const result = await call(server, 3, "buy", { packId: "pack-1" });
+    expect(result.result.isError).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns a purchase-required tool error for mount HTTP 402", async () => {
+    const server = createServer({ fetch: vi.fn(async () => Response.json({ error: "not_purchased" }, { status: 402 })), apiUrl: "https://example.test", sessionId: "session-1" });
+    const response = await call(server, 1, "mount", { packId: "pack-1" });
+    expect(response.result.isError).toBe(true);
+    expect(response.result.content[0].text).toMatch(/purchas|buy|購入/i);
+  });
+
+  it("returns a readable network error and stays usable", async () => {
+    const fetch = vi.fn().mockRejectedValueOnce(new Error("connection failed")).mockResolvedValueOnce(Response.json({ candidates: [] }));
+    const server = createServer({ fetch, apiUrl: "https://example.test", sessionId: "session-1" });
+    const failed = await call(server, 1, "search", { errorSignature: "x", repoContext: {} });
+    expect(failed.result.isError).toBe(true);
+    expect(failed.result.content[0].text).toContain("connection failed");
+    expect(content(await call(server, 2, "search", { errorSignature: "x", repoContext: {} }))).toEqual({ candidates: [] });
+  });
+});
