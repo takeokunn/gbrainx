@@ -2,17 +2,28 @@ import { type SearchResult, type Store } from "../../packages/core/src/index";
 import { calculateEarnings } from "../../packages/web/src/index";
 import { palette } from "../demo/palette";
 import { getDict } from "../demo/i18n";
+import { useState } from "react";
 
 const card = { background: palette.white, border: `1px solid ${palette.border}`, borderRadius: 14, padding: 22 } as const;
 
 export function MarketScreen({ query, setQuery, searched, search, results, store, ready, sessionId, buy, download, markResult }: {
   query: string; setQuery: (value: string) => void; searched: boolean; search: () => void; results: SearchResult[];
   store: Store; ready: boolean; sessionId: string; buy: (pack: SearchResult) => void;
-  download: (packId: string, kind: "skill" | "brain") => void; markResult: (txId: string, result: "solved" | "unsolved") => void;
+  download: (packId: string, kind: "skill" | "brain") => { ok: true } | { ok: false; reason: string }; markResult: (txId: string, result: "solved" | "unsolved") => void;
 }) {
+  const [imported, setImported] = useState<Set<string>>(() => new Set());
+  const [downloadError, setDownloadError] = useState("");
+  function importBrain(packId: string) {
+    const result = download(packId, "brain");
+    if (!result.ok) { setDownloadError(result.reason); return; }
+    setDownloadError("");
+    const transaction = store.ledger.find((tx) => tx.packId === packId);
+    if (transaction) setImported((previous) => new Set(previous).add(transaction.id));
+  }
   return <section aria-labelledby="market" style={{ padding: "28px 24px 48px", background: palette.background, color: palette.navy }}><h2 id="market">Claude Code</h2><div style={{ ...card, background: palette.navy, color: palette.white, fontFamily: "ui-monospace, monospace" }}><p>● ● ●　Claude Code</p><form onSubmit={(event) => { event.preventDefault(); search(); }}><label>検索 <input value={query} onChange={(event) => setQuery(event.target.value)} /></label> <button type="submit">検索する</button></form>
+    {downloadError && <p role="alert">{downloadError}</p>}
     {searched && results.length === 0 && <p>一致するパックはありません。</p>}
-    <ul>{results.map((pack) => <li key={pack.id}><strong>{pack.title}</strong> · 一致度 {Math.round(pack.score * 100)}% · ${pack.priceUsd.toFixed(2)} <button type="button" onClick={() => buy(pack)} disabled={!ready || !sessionId}>購入する</button> <button type="button" disabled={!pack.owned} onClick={() => download(pack.id, "skill")}>スキルを書き出す</button> <button type="button" disabled={!pack.owned} onClick={() => download(pack.id, "brain")}>{getDict("ja").importBtn}</button>
+    <ul>{results.map((pack) => <li key={pack.id}><strong>{pack.title}</strong> · 一致度 {Math.round(pack.score * 100)}% · ${pack.priceUsd.toFixed(2)} <button type="button" onClick={() => buy(pack)} disabled={!ready || !sessionId}>購入する</button> <button type="button" disabled={!pack.owned} onClick={() => download(pack.id, "skill")}>スキルを書き出す</button> <button type="button" disabled={!pack.owned || store.ledger.some((tx) => tx.packId === pack.id && imported.has(tx.id))} onClick={() => importBrain(pack.id)}>{store.ledger.some((tx) => tx.packId === pack.id && imported.has(tx.id)) ? getDict("ja").importDone : getDict("ja").importBtn}</button>
       {store.ledger.filter((tx) => tx.packId === pack.id).map((tx) => <div key={tx.id} data-testid="transaction-result">利用結果: {tx.result === "solved" ? "解決" : tx.result === "unsolved" ? "未解決" : "実行中"} <button type="button" disabled={!ready} aria-pressed={tx.result === "solved"} onClick={() => markResult(tx.id, "solved")}>解決</button> <button type="button" disabled={!ready} aria-pressed={tx.result === "unsolved"} onClick={() => markResult(tx.id, "unsolved")}>未解決</button></div>)}
     </li>)}</ul><p>ローカルでは <code>gbrainx import</code> を使えます。同名ファイルがある場合は取り込みが止まります。内容を確認してから操作してください。</p></div>
   </section>;

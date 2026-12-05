@@ -53,14 +53,26 @@ export function useStore() {
   function download(packId: string, kind: "skill" | "brain") {
     const tx = store.ledger.find((item) => item.packId === packId);
     const pack = store.packs.find((item) => item.id === packId);
-    if (!tx || !pack || !hasPurchased(store, packId)) { setMessage("書き出すには購入が必要です。"); return; }
+    if (!tx || !pack || !hasPurchased(store, packId)) {
+      const reason = "書き出すには購入が必要です。";
+      setMessage(reason); return { ok: false as const, reason };
+    }
     try {
       const loaded = load(store, packId);
-      if (!loaded.ok) { setMessage(`パックを読み込めませんでした: ${loaded.code}`); return; }
+      if (!loaded.ok) {
+        const reason = `パックを読み込めませんでした: ${loaded.code}`;
+        setMessage(reason); return { ok: false as const, reason };
+      }
       const bytes = Uint8Array.from(kind === "skill" ? createSkillZip(pack) : createImportZip(pack, tx.at));
       const url = URL.createObjectURL(new Blob([bytes.buffer], { type: "application/zip" }));
-      const link = document.createElement("a"); link.href = url; link.download = kind === "skill" ? `${packId}.zip` : `${packId}-gbrain.zip`; link.click(); URL.revokeObjectURL(url);
-    } catch (error) { setMessage(error instanceof Error ? error.message : "書き出しに失敗しました。"); }
+      try {
+        const link = document.createElement("a"); link.href = url; link.download = kind === "skill" ? `${packId}.zip` : `${packId}-gbrain.zip`; link.click();
+      } finally { URL.revokeObjectURL(url); }
+      return { ok: true as const };
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "書き出しに失敗しました。";
+      setMessage(reason); return { ok: false as const, reason };
+    }
   }
   function markResult(txId: string, result: "solved" | "unsolved") {
     const updated = setTxResult(store, txId, result);

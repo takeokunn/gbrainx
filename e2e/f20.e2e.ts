@@ -80,6 +80,7 @@ test("sample pack can be published, found, purchased, and earned from", async ({
   const brainZipPromise = page.waitForEvent("download");
   await result.getByRole("button", { name: "自分の GBrain に取り込む" }).click();
   const brainZip = await brainZipPromise;
+  await expect(result.getByRole("button", { name: "取り込み済み ✓" })).toBeDisabled();
   expect(brainZip.suggestedFilename()).toBe("e2e-duplicate-charge-prevention-gbrain.zip");
   expect(await brainZip.failure()).toBeNull();
   const archive = await brainZip.path();
