@@ -42,9 +42,7 @@ Inbox for questions to the human. Agents add one row to `Pending` and continue w
 | D36 | 19:16 | - | Which LLM should the Worker use? | A: OpenAI API, B: Workers AI (the binding needs no API key; `@cf/meta/llama-3.1-8b-instruct` supports JSON Mode, has a free allowance of 10,000 Neurons per day, and does not guarantee schema compliance) | A. Use the current OpenAI API implementation | 19:31 |
 | D38 | 20:55 | - | Which form should the seller CTA open until a dedicated seller form exists? | A: Keep the waitlist form as the fallback, B: The operator creates a dedicated seller form and sets `NEXT_PUBLIC_TYPEFORM_AUTHOR_ID` | A. Applied so sellers can open a form now; the dedicated form takes precedence when configured | 21:10 |
 | D39 | 00:35 | - | How should `/app` import Markdown files with the same name in different folders, which core treats as one page id? | A: Keep the first and show the excluded count (current), B: Import both under folder-qualified ids | A. It is the current behaviour and keeps page ids and wikilink resolution unchanged | 00:50 |
-| D40 | 00:49 | - | How should `/app` publish a pack larger than browser localStorage holds (about 5 M characters; a brain at the 8 MB import limit builds a pack of about 14 M)? | A: Keep localStorage and show why the publish failed (current), B: Move pack bodies to IndexedDB | A. A brain of a few hundred KB publishes fine, and B changes the store layer that the agent and earnings steps read | 01:04 |
 | D41 | 01:47 | - | What should "Start over" in `/app` reset? | A: The whole browser store (wallet, ledger and packs published in this browser) so every run starts from the same state (current), B: Only the screens, keeping the wallet, ledger and published packs | A. A recorded demo can be repeated with the same balance and one pack row, and the store is browser-local prototype data | 02:02 |
-| D42 | 02:02 | - | How should `/app` handle person or company names that appear only in kept pages, which the forbidden dictionary (built from excluded pages in `buildForbiddenDictionary`) does not redact? | A: Keep the dictionary built from excluded pages only and state on screen that names in kept pages are not redacted automatically, B: Also show a warning listing proper-noun candidates found in kept pages | A. The author reviews kept text at the final check, and B adds a new review surface during recording | 02:17 |
 
 ## Decided
 
@@ -57,6 +55,8 @@ Inbox for questions to the human. Agents add one row to `Pending` and continue w
 | D27 | 15:50 | - | Use jsdom for the `typeform-button.tsx` click test. A: Add `jsdom` as a devDependency and write the test with `// @vitest-environment jsdom` | orchestrator |
 | D28 | 16:17 | G2 | A: License the root and both npm packages under MIT | operator |
 | D37 | 19:56 | - | A-mode distillation accepts explicit empty fields, bounds summaries, and reports isolated nodes as a count | orchestrator |
+| D40 | 11:11 | - | A: Keep localStorage and fail a pack too large for it with the reason shown; no IndexedDB | operator |
+| D42 | 11:11 | - | A: Build the forbidden dictionary from excluded pages only, and state on the review screen that names in kept pages are not redacted automatically | operator |
 
 - The core time-limit tests (`packages/core/test/regression.test.ts`, `packages/core/test/search-input.test.ts`) fail under machine-wide load. Use an isolated CI run as the pass criterion and leave the tests unchanged.
 
