@@ -276,7 +276,7 @@ function MemoryBody({ factory, chips, onStartOver }: { factory: Factory; chips: 
             id={paragraph.id}
             tag={{ recKeep: t.recKeep, recDrop: t.recDrop, keepOk: dt.tagKeepOk, dropOk: dt.tagDropOk, keptIsolated: t.tagKeptIsolated }[tag]}
             kind={wanted && tag !== "keptIsolated" ? "keep" : "drop"}
-            reason={<>{t.askReason}<br />“{excerpt}”{wanted && !paragraph.keep && gate === 5 && <><br />{t.isolatedNote}</>}{!wanted && gate === 5 && wouldBeIsolated(paragraph.pageId) && <><br />{t.keepNoEffect}</>}</>}
+            reason={<>{t.askReason}<br />“{excerpt}”{wanted && !paragraph.keep && gate === 5 && <><br /><span className="app-phrase">{t.isolatedNote}</span></>}{!wanted && gate === 5 && wouldBeIsolated(paragraph.pageId) && <><br /><span className="app-phrase">{t.keepNoEffect}</span></>}</>}
             controls={<AskButtons t={dt} disabled={busy} selected={wanted ? "keep" : "drop"} onKeep={() => factory.choose([paragraph.id], true)} onDrop={() => factory.choose([paragraph.id], false)} />}
           />
         </div>;
@@ -328,6 +328,7 @@ function ScrubBody({ state, lang }: { state: FactoryState; lang: Lang }) {
     {rows.slice(0, ROWS_SHOWN).map((row) => <div key={`${row.after}-${row.before}`}><span style={{ color: palette.redText, textDecoration: "line-through" }}>{maskSecret(row.kind, row.before)}</span>{" → "}<span>{row.after}</span></div>)}
     {total > ROWS_SHOWN && <div style={{ color: palette.muted }}>{fill(t.moreChips, { n: total - ROWS_SHOWN })}</div>}
     <div>{layers.map((layer) => <span key={layer} style={{ display: "inline-block", padding: 4, background: palette.bluePale, borderRadius: 6, marginRight: 4 }}>{layer}</span>)}</div>
+    <div data-testid="scrub-names-note" style={{ fontSize: 12, color: palette.muted, lineHeight: 1.5 }}>{t.scrubNamesNote}</div>
   </>;
 }
 
@@ -409,9 +410,12 @@ export function FactoryScreen({ factory, ready, publish, onStartOver }: { factor
     // The chip list scrolls after about six rows, so the sample still fits; the padding keeps a focused chip's ring inside the clipped box.
     + `.app-chips{max-height:272px;overflow-y:auto;overscroll-behavior:contain;padding:4px;margin:-4px}.app-chips:focus-visible{outline:2px solid ${palette.navy};outline-offset:2px}`
     // A tall memory card would stretch the gates card and centre the gates below the fold; when the cards stack, the gates come first once a brain is loaded.
-    + `.app-center{max-height:max(400px,calc(100vh - 140px))}@media(max-width:907px){.app-factory[data-phase] .app-center{order:-1}}`
+    // The pack card gets the same cap, or a tall memory card stretches it and pushes Confirm and publish below the fold.
+    + `.app-center,.app-factory [data-pack=verified]{max-height:max(400px,calc(100vh - 140px))}@media(max-width:907px){.app-factory[data-phase] .app-center{order:-1}}`
     // The navy ring of /demo is invisible on the navy pack card.
-    + `.app-factory [data-pack=verified] button:focus-visible{outline:2px solid ${palette.white};outline-offset:3px}`;
+    + `.app-factory [data-pack=verified] button:focus-visible{outline:2px solid ${palette.white};outline-offset:3px}`
+    // Japanese notes break between phrases, not inside a word such as つながって.
+    + `.app-phrase{word-break:auto-phrase}`;
   return <section className="app-factory" aria-labelledby="factory" data-testid={loaded ? "review-screen" : undefined} data-phase={loaded ? (finished ? "ready" : "running") : undefined}>
     <style>{css}</style>
     <h2 id="factory" className="app-vh">{t.factoryTitle}</h2>

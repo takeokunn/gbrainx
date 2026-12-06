@@ -57,6 +57,11 @@ describe("step 1", () => {
   });
 });
 
+const NAMES_NOTE = {
+  en: "Names written in kept pages are not redacted automatically. Check the kept pages' text before publishing.",
+  ja: "残すページに書かれた名前は自動では伏せ字になりません。公開する前に、残すページの本文を確認してください。",
+} as const;
+
 describe.each([["en", "Confirm and publish", "Verified"], ["ja", "確認して出品する", "検証済み"]] as const)("sample run in %s", (lang, confirm, done) => {
   it("runs the four gates by itself, then publishes a secret-free pack on one click", async () => {
     const published: Published[] = [];
@@ -71,6 +76,7 @@ describe.each([["en", "Confirm and publish", "Verified"], ["ja", "確認して�
     expect(screen().getAttribute("data-phase")).toBe("ready");
     expect(Array.from(container.querySelectorAll("[data-gate]")).map((gate) => gate.getAttribute("data-status"))).toEqual(["passed", "passed", "passed", "passed"]);
     expect(container.textContent).toContain(done);
+    expect(container.querySelector('[data-card="scrub"] [data-testid="scrub-names-note"]')?.textContent).toBe(NAMES_NOTE[lang]);
     // No manual pipeline buttons remain.
     const labels = Array.from(container.querySelectorAll("button")).map((element) => element.textContent);
     for (const gone of ["Classify", "Keep all remaining", "Compile & verify", "Create pack", "分類する", "パックを作る"]) expect(labels.some((label) => label?.includes(gone))).toBe(false);
@@ -111,11 +117,13 @@ it("says before the click that Keep changes nothing, then counts the kept-but-is
   await runSeconds(6);
   const card = () => container.querySelector('[data-testid="paragraph-oncall-rotation#1"]')!;
   expect(card().textContent).toContain("Keeping changes nothing");
+  expect(card().querySelector(".app-phrase")?.textContent).toBe("Keeping changes nothing: no kept page links to this one.");
   const packLines = () => Array.from(container.querySelectorAll("div")).filter((element) => element.children.length === 0).map((element) => element.textContent ?? "");
   expect(packLines().some((line) => /^\d+ paragraphs left out$/.test(line))).toBe(true);
   await act(async () => Array.from(card().querySelectorAll("button")).find((element) => element.textContent === "Keep")!.click());
   await runSeconds(2);
   expect(card().textContent).toContain("stays out of the pack");
+  expect(card().querySelector(".app-phrase")?.textContent).toBe("Not linked to another kept page, so it stays out of the pack.");
   expect(card().textContent).not.toContain("Keeping changes nothing");
   expect(container.textContent).toMatch(/\d+ paragraphs left out \(1 marked Keep but dropped for having no links\)/);
 });

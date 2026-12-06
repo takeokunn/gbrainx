@@ -40,6 +40,7 @@ test("the sample runs by itself, a yellow paragraph can be toggled, and the path
   await expect(page.getByTestId("review-screen")).toHaveAttribute("data-phase", "running");
   await expect(ready(page)).toBeVisible({ timeout: 15_000 });
   for (const gone of ["Classify", "分類する", "コンパイル＆検証", "パックを作る", "確認した"]) await expect(page.getByRole("button", { name: gone })).toHaveCount(0);
+  await expect(page.locator("[data-card='scrub']").getByText("残すページに書かれた名前は自動では伏せ字になりません。公開する前に、残すページの本文を確認してください。")).toBeVisible();
 
   const card = page.getByTestId("paragraph-oncall-rotation#1");
   const keep = card.getByRole("button", { name: "残す" });
@@ -104,6 +105,9 @@ test("a real folder upload of samples/brain goes through to the purchase and Ear
   await page.getByLabel("Choose a folder", { exact: true }).setInputFiles(SAMPLE_DIR);
   await expect(ready(page)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("upload-summary").getByTestId("upload-loaded")).toHaveText("8");
+  // The upload summary makes the memory card taller; Confirm and publish still sits in the first 1440x900 viewport.
+  const confirm = (await page.getByRole("button", { name: WORDS.en.confirm }).boundingBox())!;
+  expect(confirm.y + confirm.height).toBeLessThanOrEqual(900);
   await page.getByRole("button", { name: WORDS.en.confirm }).click();
   await buyAndOpenEarnings(page, "en");
   expect((await ledger(page)).map((tx) => tx.result)).toEqual(["solved"]);
@@ -213,6 +217,7 @@ test("the gate count, the pack line and the Secrets removed rows come from the s
   await expect(page.getByText(`${rows} redactions · rescan 0`)).toBeVisible();
   await expect(page.getByText(`${rows} removed`)).toBeVisible();
   await expect(page.getByText("No secrets found in the kept text.")).toBeVisible();
+  await expect(page.locator("[data-card='scrub']").getByText("Names written in kept pages are not redacted automatically. Check the kept pages' text before publishing.")).toBeVisible();
 });
 
 test("a Keep that cannot change the pack says so before the click and after it", async ({ page }) => {
